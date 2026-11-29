@@ -16,9 +16,70 @@ interface InstallState {
   canPrompt: boolean;
   /** 설치한 앱으로 열려 있다 (주소창 없이) */
   standalone: boolean;
+  /** 첫 화면 설치 안내 띠를 ✕로 닫았다 (이 기기 - P64) */
+  hintOff: boolean;
 }
 
-export const useInstall = create<InstallState>(() => ({ canPrompt: false, standalone: false }));
+const HINT_OFF_KEY = 'sp5-install-hint-off';
+const readHintOff = () => {
+  try {
+    return localStorage.getItem(HINT_OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const useInstall = create<InstallState>(() => ({ canPrompt: false, standalone: false, hintOff: readHintOff() }));
+
+/** 첫 화면 설치 안내 띠 닫기 - 이 기기에서 다시 뜨지 않는다(환경설정 '앱' 탭 단추는 그대로) */
+export function hideInstallHint() {
+  try {
+    localStorage.setItem(HINT_OFF_KEY, '1');
+  } catch {
+    /* 저장이 막혀도 이번에는 닫는다 */
+  }
+  useInstall.setState({ hintOff: true });
+}
+
+// ── 어떤 길로 설치하나 (P64 - 주소로 처음 들어온 선생님이 크롬 메뉴를 찾지 않게) ──
+/** 카카오톡·네이버·인스타그램·페이스북·라인·밴드 등 앱 안 브라우저 - 설치 창이 없고 구글 로그인도 막힌다 */
+export function isInAppBrowser(ua: string) {
+  return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\/|DaumApps|everytimeApp|BAND\//i.test(ua);
+}
+export function isKakaoTalk(ua: string) {
+  return /KAKAOTALK/i.test(ua);
+}
+export function isIos(ua: string, touchPoints = 0) {
+  // 아이패드 사파리는 맥처럼 자신을 알린다 - 손가락 화면이면 아이패드
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
+}
+export function isAndroid(ua: string) {
+  return /Android/i.test(ua);
+}
+
+/** 'prompt' = 설치 창을 띄울 수 있다 · 'ios' = 공유 → 홈 화면에 추가 · 'inapp' = 크롬(사파리)으로 열어야 한다 · null = 안내 없음(이미 앱·설치했거나 설치를 지원하지 않음) */
+export type InstallWay = 'prompt' | 'ios' | 'inapp' | null;
+export function installWay(s: { canPrompt: boolean; standalone: boolean }, ua: string, touchPoints = 0): InstallWay {
+  if (s.standalone) return null;
+  if (isInAppBrowser(ua)) return 'inapp';
+  if (s.canPrompt) return 'prompt';
+  if (isIos(ua, touchPoints)) return 'ios';
+  return null;
+}
+
+/** 앱 안 브라우저에서 지금 주소를 바깥 브라우저로 연다 - 카카오톡은 제 주소 꼴, 안드로이드는 크롬 intent. 길이 없으면 false */
+export function openInBrowser(ua: string, href: string): boolean {
+  if (isKakaoTalk(ua)) {
+    window.location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(href);
+    return true;
+  }
+  if (isAndroid(ua)) {
+    const u = new URL(href);
+    window.location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;end`;
+    return true;
+  }
+  return false;
+}
 
 let deferred: InstallPromptEvent | null = null;
 

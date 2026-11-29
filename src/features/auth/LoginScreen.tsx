@@ -1,4 +1,5 @@
 import { useGoogleLogin } from './login';
+import InstallBanner from '../../app/InstallBanner';
 
 export default function LoginScreen() {
   const { loginWithGoogle, signingIn } = useGoogleLogin();
@@ -26,6 +27,8 @@ export default function LoginScreen() {
           <p className="mt-4 text-sm text-slate-500">구글 로그인 창이 열립니다. 창이 안 보이면 팝업 차단을 확인해 주세요.</p>
         )}
       </div>
+      {/* 📱 앱으로 설치 · 카카오톡 같은 앱 안 브라우저면 크롬으로 열기 (P64 - 앱 안 브라우저는 구글 로그인을 막는다) */}
+      <InstallBanner place="login" />
     </div>
   );
 }

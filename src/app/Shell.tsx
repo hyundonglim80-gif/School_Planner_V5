@@ -35,6 +35,7 @@ import DraftsBanner from '../features/drafts/DraftsBanner';
 import NewYearBanner from '../features/newYear/NewYearBanner';
 import { useShareReceiver } from '../features/share/receive';
 import NewBuildBanner from './NewBuildBanner';
+import InstallBanner from './InstallBanner';
 import PendingWritesBanner from './PendingWritesBanner';
 import ShortcutRecordGate from './ShortcutRecordGate';
 import { startRecordFromPopup } from './shortcutRecord';
@@ -189,6 +190,8 @@ export default function Shell() {
           머리줄을 접으면 위 여백을 손잡이 높이보다 넉넉히 둔다(휴대폰 12px → 20px - 맨 위에서는 손잡이가 내용을 가리지 않게) */}
       <main ref={mainRef} className={`@container px-3 py-3 sm:p-5 ${folded ? 'pt-5' : ''} ${scope === 'board' ? '' : 'max-w-7xl'} mx-auto pb-24 sm:pb-5`}>
         <NewBuildBanner />
+        {/* 📱 앱으로 설치 안내 (P64 - 설치하지 않은 기기, ✕ = 이 기기에서 다시 뜨지 않음) */}
+        <InstallBanner place="shell" />
         <AutoBackupBanner />
         {/* 📎 예전 저장소(Firebase Storage) 첨부 n개 - 드라이브로 모으기 (P32-1, PC·개인 공간) */}
         <StorageAttachBanner />
