@@ -58,7 +58,8 @@ describe('관리자 계정 (P33-1)', () => {
     expect(rules).toMatch(/function isAdmin\(\)/);
     expect(rules).toContain('/admin/admins');
     expect(rules).toContain(`request.resource.data.emails.size() <= ${MAX_EXTRA_ADMINS}`);
-    // isDeveloper를 직접 쓰는 곳은 isAdmin 안 한 곳뿐 (공휴일·관리자 문서·나이스 키·오류 기록은 isAdmin)
-    expect(rules.match(/isDeveloper\(\)/g)).toHaveLength(2);
+    // isDeveloper를 직접 쓰는 곳은 isAdmin 안 한 곳 + hasSp5 맨 앞(P65 - 기본 셋은 서버 읽기 없이 곧바로)뿐 (공휴일·관리자 문서·나이스 키·오류 기록 쓰기는 isAdmin)
+    expect(rules.match(/isDeveloper\(\)/g)).toHaveLength(3);
+    expect(rules).toMatch(/function hasSp5\(\) \{\s*return isDeveloper\(\)/);
   });
 });

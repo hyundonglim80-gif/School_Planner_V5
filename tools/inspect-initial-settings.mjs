@@ -9,6 +9,7 @@
 // ⚠️ 에뮬레이터만. 끝에 처음 설정·관리자 목록·바꾼 설정 문서를 되돌린다.
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
+import { approveNewAccount } from './lib/sp5Emu.mjs';
 
 const r = report();
 const em = emulator();
@@ -36,8 +37,8 @@ await setDoc(initialRef, { common: {}, at: 1, mobile: MOBILE });
 await deleteDoc(logRef);
 await deleteDoc(adminsRef);
 
-/** Auth 에뮬레이터에 새 계정 (verify = 메일 확인 표시 - 관리자 규칙이 본다) */
-async function makeAccount(tag, verify = false) {
+/** Auth 에뮬레이터에 새 계정 - 메일 확인 표시(관리자 규칙이 본다) + SP5 승인(P65 - 승인 없이는 개인 공간을 만들지 못한다) */
+async function makeAccount(tag) {
   const who = `new-${tag}-${Date.now().toString(36)}`;
   const email = `${who}@example.com`;
   const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
@@ -46,13 +47,7 @@ async function makeAccount(tag, verify = false) {
     body: JSON.stringify({ email, password: 'test1234', returnSecureToken: true }),
   });
   const body = await res.json();
-  if (verify) {
-    await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/schoolplannerv3/accounts:update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
-      body: JSON.stringify({ localId: body.localId, emailVerified: true }),
-    });
-  }
+  if (res.ok) await approveNewAccount(body.localId, email);
   return { who, email, uid: body.localId, ok: res.ok };
 }
 
@@ -142,7 +137,7 @@ try {
   r.check(await waitFor(async () => (await fontOf(b.page)) === '1.1', 8000), `다시 열면 그 계정 값(110%) - 처음 설정을 다시 입히지 않는다 (${await fontOf(b.page)})`);
 
   r.section('다른 관리자가 다시 저장하면 그것이 이긴다');
-  const a2 = await makeAccount('p333adm', true);
+  const a2 = await makeAccount('p333adm');
   await setDoc(adminsRef, { emails: [a2.email], updatedAt: Date.now(), updatedBy: ADMIN });
   const c = await newPage(browser);
   await open(c.page, '#/day/2026-10-08', { as: a2.who });

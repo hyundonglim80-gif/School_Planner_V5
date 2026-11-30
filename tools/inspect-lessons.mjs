@@ -98,6 +98,15 @@ try {
   {
     // 사본이 빈 새 창 + Firestore 통로를 붙잡아 두면 시간표가 오기 전 모습이다. 풀면 지금과 같다
     const { page: p4, errors: e4 } = await newPage(browser);
+    // SP5 사용 권한(P65): 이 브라우저에서 들어온 적 있는 계정(사본만 빈 기기)으로 - 처음 보는 브라우저는 들어오기 전에 서버에 권한을 묻는데,
+    // 통로를 붙잡아 두면 그 물음이 '연결 없음'(10초)으로 끝난 뒤에야 들어가 Firestore가 이미 끊김 상태다(받는 중 대신 빈 목록 - 이 묶음이 보려는 때가 지난다)
+    await p4.addInitScript((u) => {
+      try {
+        localStorage.setItem(`sp5-access:${u}`, 'ok');
+      } catch {
+        /* about:blank */
+      }
+    }, uid);
     let release;
     const gate = new Promise((res) => (release = res));
     await p4.route(/127\.0\.0\.1:8080\/google\.firestore/, async (route) => {

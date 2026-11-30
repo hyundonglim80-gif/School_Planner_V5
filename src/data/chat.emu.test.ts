@@ -4,6 +4,7 @@
 // 고른 사람 방(P19-4 - 첫 글이 만들기 · 이름 · 그룹 밖 사람 더하기 막힘 · 나가기) · 내 글 지우기(마지막 글이면 미리 보기도 · 남의 글은 막힘) · 나간 B는 그룹 방이 빠진다.
 // 점검 전용 계정(chattest-a@·chattest-b@ / chattest-x@)에만 쓰고 끝에 지운다(대화는 지우기 규칙이 없다 - 에뮬레이터 관리자 'Bearer owner').
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { approveEmuAccount } from '../test/sp5Emu';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, serverTimestamp, terminate, Timestamp, writeBatch } from 'firebase/firestore';
 import { deleteApp, initializeApp } from 'firebase/app';
@@ -49,6 +50,8 @@ async function signInAs(key: 'a' | 'b' | 'x') {
     await signInWithEmailAndPassword(auth, email, PASSWORD);
   }
   const u = auth.currentUser!;
+  // SP5 사용 권한(P65): 시험 계정도 메일 확인 + 승인이 있어야 개인 공간을 쓴다
+  await approveEmuAccount(u);
   users[key] = { uid: u.uid, email, displayName: `${key.toUpperCase()}선생`, photoURL: '' };
   useSession.setState({ loading: false, user: users[key] });
   useMySpaces.setState({ groups: [], loaded: true });

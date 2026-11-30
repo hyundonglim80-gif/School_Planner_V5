@@ -14,6 +14,7 @@
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { approveSp5 } from './lib/sp5Emu.mjs';
 
 const PASSWORD = 'test1234';
 // 교사 유형(settings/common.teaching - P6-1): 고르지 않은 계정은 하루 화면 맨 위에 '교사 유형을 골라 주세요' 띠가 떠
@@ -58,7 +59,7 @@ const personalSpace = (uid) => ({
 });
 
 async function main() {
-  for (const { email, note, teaching, verified } of ACCOUNTS) {
+  for (const { email, note, teaching } of ACCOUNTS) {
     let uid;
     try {
       uid = (await signInWithEmailAndPassword(auth, email, PASSWORD)).user.uid;
@@ -67,7 +68,10 @@ async function main() {
       uid = (await createUserWithEmailAndPassword(auth, email, PASSWORD)).user.uid;
       console.log(`${email} 계정이 없어 만들었습니다`);
     }
-    if (verified) await markEmailVerified(uid);
+    // SP5 사용 권한(P65 - firestore.rules hasSp5): 승인 문서는 메일 확인된 계정에서만 들어 모두 확인됨으로, 그 뒤 승인 - 그래야 개인 공간을 만든다
+    await markEmailVerified(uid);
+    await approveSp5(email);
+    await auth.currentUser.getIdToken(true);
     await setDoc(doc(db, 'spaces', `u_${uid}`), personalSpace(uid));
     // 드라이브 자동 백업(P8-3)은 1년 동안 할 때가 아니게 - 마지막 백업을 앞날로 둔다. 구글 토큰을 심는 점검(첨부·사진·캘린더)에
     // 자동 백업이 끼어들어 드라이브 흉내에 백업 파일을 올리지 않게. 자동 백업은 tools/inspect-backup.mjs가 이 기록을 바꿔 본 뒤 되돌린다.

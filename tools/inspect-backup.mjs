@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, emulatorAdmin, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
+import { approveNewAccount } from './lib/sp5Emu.mjs';
 
 const r = report();
 const DAYMS = 86400000;
@@ -262,6 +263,8 @@ try {
     body: JSON.stringify({ email: `${who}@example.com`, password: 'test1234', returnSecureToken: true }),
   });
   const newUid = (await made.json()).localId;
+  // 새 계정은 SP5 승인이 있어야 개인 공간을 만든다(P65)
+  await approveNewAccount(newUid, `${who}@example.com`);
   const n = await newPage(browser);
   await mockDrive(n.ctx);
   await open(n.page, `#/day/${DAY}`, { as: who });

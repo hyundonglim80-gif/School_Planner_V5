@@ -38,6 +38,25 @@ describe('App 껍데기', () => {
     expect(container.querySelector('[data-login-google]')).toBeInTheDocument();
   });
 
+  it('구글로 들어왔지만 SP5 사용 권한이 없으면 권한 화면 - 껍데기·기기 사본은 돌지 않는다 (P65)', async () => {
+    useMirrorSync.mockClear();
+    useSession.setState({
+      loading: false,
+      user: null,
+      pending: { uid: 'u9', email: 'new@example.com', displayName: '', photoURL: '' },
+      gate: 'blocked',
+      access: null,
+    });
+    const { container } = render(<App />);
+    // 권한 화면은 막힌 계정만 받는다(나눠 받기) - 뜰 때까지
+    expect(await screen.findByText('SP5 사용 신청', {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(container.querySelector('[data-session="blocked"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-login-google]')).toBeNull();
+    expect(container.querySelector('[data-session="signed-in"]')).toBeNull();
+    expect(useMirrorSync).toHaveBeenLastCalledWith(undefined);
+    useSession.setState({ pending: null, gate: null });
+  });
+
   it('로그인하면 껍데기(SP5·화면 탭)와 빌드 번호', async () => {
     useSession.setState({
       loading: false,

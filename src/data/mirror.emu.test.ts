@@ -3,6 +3,7 @@
 // 사본에서 꺼낸 문서(Timestamp를 되살린 것)로 영구 지우기·되돌리기가 규칙을 지나며, 다시 열면 닫힌 동안의 것을 겹쳐 받는다.
 // IndexedDB는 jsdom의 fake-indexeddb. 점검 전용 계정(mirrortest@)의 개인 공간에만 쓰고 끝에 지운다.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { approveEmuAccount } from '../test/sp5Emu';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   collection,
@@ -76,6 +77,8 @@ beforeAll(async () => {
     }
     await signInWithEmailAndPassword(auth, EMAIL, PASSWORD);
   }
+  // SP5 사용 권한(P65): 시험 계정도 메일 확인 + 승인이 있어야 개인 공간을 쓴다
+  await approveEmuAccount(auth.currentUser!);
   uid = auth.currentUser!.uid;
   sid = personalSpaceId(uid);
   useSession.setState({ loading: false, user: { uid, email: EMAIL, displayName: '', photoURL: '' } });
