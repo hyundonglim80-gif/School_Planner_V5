@@ -6,6 +6,8 @@ import { auth } from './firebase';
 import { ensurePersonalSpace, personalSpaceId } from './space';
 import { chooseSpace, useMySpaces, useSpaceChoice } from './spaceChoice';
 import { showErrorToast } from '../app/toast';
+import type { Sp5Access } from '../domain/sp5Access';
+import { checkSp5, watchMyAccess } from './sp5Access';
 
 export interface SessionUser {
   uid: string;
@@ -17,10 +19,18 @@ export interface SessionUser {
 interface SessionState {
   /** 새로고침 직후 로그인 상태를 아직 모른다 */
   loading: boolean;
+  /** SP5에 들어온 사람 - 이 값이 있어야 서버 구독(설정·사본·그룹·대화 …)이 돈다 */
   user: SessionUser | null;
+  /**
+   * 구글로 들어왔지만 SP5 사용 권한을 아직 모르거나 없다(P65) - 이 동안 user는 없다(막힌 계정은 서버를 하나도 부르지 않는다).
+   * gate: 'checking' = 확인하는 중 · 'blocked' = 권한 없음(권한 화면). access = 막혔을 때 내 권한 문서(없으면 신청 전)
+   */
+  pending?: SessionUser | null;
+  gate?: 'checking' | 'blocked' | null;
+  access?: Sp5Access | null;
 }
 
-export const useSession = create<SessionState>(() => ({ loading: true, user: null }));
+export const useSession = create<SessionState>(() => ({ loading: true, user: null, pending: null, gate: null, access: null }));
 
 const toSessionUser = (u: User): SessionUser => ({
   uid: u.uid,
@@ -56,21 +66,105 @@ export function usePersonalSpaceId(): string | null {
   return uid ? personalSpaceId(uid) : null;
 }
 
-/** 로그인 상태를 store에 옮기고, 들어오면 개인 공간을 챙긴다. 끊는 함수를 돌려준다. */
+// ── SP5 사용 권한 문지기 (P65 - PLAN 5장 'P65·P66 정한 것' ⑥) ─────────────
+// 이 기기에서 들어온 적 있는 계정은 곧바로 들이고 뒤에서 다시 본다(첫 화면이 늦지 않게·끊겨도 쓰게). 빠졌으면 그때 권한 화면으로.
+const GATE_KEY = (uid: string) => `sp5-access:${uid}`;
+function recallGate(uid: string): 'ok' | 'blocked' | null {
+  try {
+    const v = localStorage.getItem(GATE_KEY(uid));
+    return v === 'ok' || v === 'blocked' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function rememberGate(uid: string, v: 'ok' | 'blocked') {
+  try {
+    localStorage.setItem(GATE_KEY(uid), v);
+  } catch {
+    /* 사생활 보호 창 - 다음에 다시 본다 */
+  }
+}
+
+/** 들인다 - user를 두면 서버 구독이 돌기 시작한다. 개인 공간은 들인 뒤에 챙긴다(새 계정은 승인 뒤에야 만들 수 있다) */
+function admit(su: SessionUser) {
+  const was = useSession.getState().user;
+  useSession.setState({ loading: false, user: su, pending: null, gate: null, access: null });
+  rememberGate(su.uid, 'ok');
+  if (was?.uid === su.uid) return;
+  ensurePersonalSpace(su.uid).catch((err: unknown) => {
+    // 인터넷이 없으면 다음 로그인에 다시 한다. 그 밖(권한 거부 등)은 알린다.
+    if ((err as { code?: string })?.code === 'unavailable') {
+      console.warn('[space] 개인 공간 확인을 미룹니다(연결 없음).', err);
+      return;
+    }
+    showErrorToast('개인 공간을 준비하지 못했습니다. 잠시 뒤 다시 들어와 주세요.', err);
+  });
+}
+
+function block(su: SessionUser, access: Sp5Access | null) {
+  useSession.setState({ loading: false, user: null, pending: su, gate: 'blocked', access });
+  rememberGate(su.uid, 'blocked');
+}
+
+/** 이 계정의 권한을 보고 들이거나 막는다. 막힌 동안은 내 문서를 듣다가 승인되면 들인다. 끊는 함수를 돌려준다 */
+function startGate(su: SessionUser): () => void {
+  let stopped = false;
+  let stopWatch: (() => void) | null = null;
+  const remembered = recallGate(su.uid);
+  if (remembered === 'ok') admit(su);
+  else useSession.setState({ loading: false, user: null, pending: su, gate: 'checking', access: null });
+  checkSp5(su)
+    .then((r) => {
+      if (stopped) return;
+      if (r.kind === 'ok') return admit(su);
+      block(su, r.access);
+      stopWatch = watchMyAccess(su.email, (access) => {
+        if (stopped) return;
+        if (access?.status === 'approved') {
+          stopWatch?.();
+          stopWatch = null;
+          admit(su);
+        } else if (!useSession.getState().user) useSession.setState({ access });
+      });
+    })
+    .catch((e: unknown) => {
+      // 연결이 없거나 모르는 오류 - 이 기기 기억대로, 기억이 없으면 들인다(서버 자료는 규칙이 지킨다)
+      if (stopped) return;
+      console.warn('[sp5] 사용 권한을 확인하지 못했습니다 - 이 기기 기억대로 합니다.', e);
+      if (remembered === 'blocked') block(su, null);
+      else admit(su);
+    });
+  return () => {
+    stopped = true;
+    stopWatch?.();
+  };
+}
+
+/** 로그인 상태를 store에 옮기고, SP5 권한을 보고 들인 뒤 개인 공간을 챙긴다. 끊는 함수를 돌려준다. */
 export function watchSession(): () => void {
   let lastUid: string | null = null;
-  return onAuthStateChanged(auth, (u) => {
-    useSession.setState({ loading: false, user: u ? toSessionUser(u) : null });
-    if (u && u.uid !== lastUid) {
-      ensurePersonalSpace(u.uid).catch((err: unknown) => {
-        // 인터넷이 없으면 다음 로그인에 다시 한다. 그 밖(권한 거부 등)은 알린다.
-        if ((err as { code?: string })?.code === 'unavailable') {
-          console.warn('[space] 개인 공간 확인을 미룹니다(연결 없음).', err);
-          return;
-        }
-        showErrorToast('개인 공간을 준비하지 못했습니다. 잠시 뒤 다시 들어와 주세요.', err);
-      });
+  let stopGate: (() => void) | null = null;
+  const stop = onAuthStateChanged(auth, (u) => {
+    if (!u) {
+      stopGate?.();
+      stopGate = null;
+      lastUid = null;
+      useSession.setState({ loading: false, user: null, pending: null, gate: null, access: null });
+      return;
     }
-    lastUid = u?.uid ?? null;
+    const su = toSessionUser(u);
+    if (u.uid === lastUid) {
+      // 같은 계정 - 이름·사진만 바꾼다(들인 상태는 그대로)
+      const st = useSession.getState();
+      useSession.setState(st.user ? { user: su } : { pending: su });
+      return;
+    }
+    lastUid = u.uid;
+    stopGate?.();
+    stopGate = startGate(su);
   });
+  return () => {
+    stopGate?.();
+    stop();
+  };
 }

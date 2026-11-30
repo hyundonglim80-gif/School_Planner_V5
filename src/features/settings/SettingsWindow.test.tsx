@@ -30,6 +30,8 @@ vi.mock('../../data/mirror/sync', () => ({ resetMirror }));
 vi.mock('../../data/errorReport', () => ({ loadErrorReports: vi.fn(async () => []), deleteErrorReports: vi.fn() }));
 // 관리자 계정 목록도 서버를 읽는다 - 더한 관리자 없음 (관리자인가는 data/admins.test)
 vi.mock('../../data/admins', async (orig) => ({ ...(await orig<typeof import('../../data/admins')>()), loadAdmins: vi.fn(async () => []) }));
+// SP5 사용 권한 목록(P65)도 서버를 듣는다 - 빈 목록 (칸은 Sp5AccessSection.test)
+vi.mock('../../data/sp5Admin', async (orig) => ({ ...(await orig<typeof import('../../data/sp5Admin')>()), watchAllAccess: (onList: (l: never[]) => void) => (onList([]), () => {}) }));
 // 내 초기화 설정(P33-2)은 서버에 적는다 - 받은 것만 모은다
 const savedReset = vi.hoisted(() => [] as Array<{ uid: string; data: Record<string, unknown> }>);
 // 관리자 '처음 설정'(P33-3)도 - 적은 것만 모으고, 누가 저장했나 기록은 비어 있다

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useAskClose, type WindowProps } from '../../app/windows';
 import { useIsAdmin } from '../../data/admins';
+import { useSp5Pending } from '../../data/sp5Access';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
 import AppTab from './AppTab';
 import DevTab from './DevTab';
@@ -36,6 +37,8 @@ export default function SettingsWindow({ params, close, raise }: WindowProps<{ t
   // 창 안 탭 단축키(P18-2) - 단축키 설정이 고르는 표시 + 키가 있으면 툴팁
   const tabTarget = useTabTarget();
   const developer = useIsAdmin();
+  // 기다리는 SP5 사용 신청 수 (P65 - 관리자 탭 이름 옆 점, 글은 탭 이름 그대로 - 단축키·점검이 '관리자'를 본다)
+  const sp5Pending = useSp5Pending((s) => s.count);
   const shownTabs = TABS.filter((t) => t.ready && (!t.dev || developer));
   const first = shownTabs.find((t) => t.id === params?.tab)?.id ?? 'view';
   const [tab, setTab] = useState<SettingsTabId>(first);
@@ -75,6 +78,15 @@ export default function SettingsWindow({ params, close, raise }: WindowProps<{ t
               }`}
             >
               {t.label}
+              {t.id === 'dev' && sp5Pending > 0 && (
+                <span
+                  data-sp5-pending-dot={sp5Pending}
+                  role="img"
+                  aria-label={`기다리는 SP5 사용 신청 ${sp5Pending}건`}
+                  title={`기다리는 SP5 사용 신청 ${sp5Pending}건`}
+                  className="ml-1 inline-block size-2 rounded-full bg-red-500 align-middle"
+                />
+              )}
             </button>
           ))}
         </div>

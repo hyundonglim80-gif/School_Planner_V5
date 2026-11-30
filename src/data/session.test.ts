@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// 로그인 상태 문지기 (P65 - SP5 사용 권한을 보고 들이거나 막는다). Firebase·권한 확인·개인 공간은 흉내.
+vi.mock('./firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
+const authCb = vi.hoisted(() => ({ fn: null as null | ((u: unknown) => void) }));
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: (_auth: unknown, cb: (u: unknown) => void) => {
+    authCb.fn = cb;
+    return () => {};
+  },
+}));
+const gate = vi.hoisted(() => ({
+  checkSp5: vi.fn(),
+  watch: null as null | ((a: unknown) => void),
+  watchMyAccess: vi.fn(),
+}));
+vi.mock('./sp5Access', () => ({
+  checkSp5: gate.checkSp5,
+  watchMyAccess: (email: string, cb: (a: unknown) => void) => {
+    gate.watch = cb;
+    gate.watchMyAccess(email);
+    return () => {};
+  },
+}));
+const space = vi.hoisted(() => ({ ensurePersonalSpace: vi.fn() }));
+vi.mock('./space', () => ({ ensurePersonalSpace: space.ensurePersonalSpace, personalSpaceId: (uid: string) => `u_${uid}` }));
+
+import { useSession, watchSession } from './session';
+
+const fbUser = { uid: 'u1', email: 'new@example.com', displayName: '새', photoURL: '' };
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => {
+  localStorage.clear();
+  gate.checkSp5.mockReset();
+  gate.watchMyAccess.mockReset();
+  gate.watch = null;
+  space.ensurePersonalSpace.mockReset().mockResolvedValue('exists');
+  useSession.setState({ loading: true, user: null, pending: null, gate: null, access: null });
+  watchSession();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('로그인 상태 문지기 - SP5 사용 권한 (P65)', () => {
+  it('처음 보는 계정: 확인하는 동안 user 없이 pending · 권한이 있으면 들이고 개인 공간을 챙긴다', async () => {
+    let done!: (v: unknown) => void;
+    gate.checkSp5.mockReturnValue(new Promise((r) => (done = r)));
+    authCb.fn!(fbUser);
+    expect(useSession.getState()).toMatchObject({ loading: false, user: null, gate: 'checking' });
+    expect(useSession.getState().pending?.email).toBe('new@example.com');
+    expect(space.ensurePersonalSpace).not.toHaveBeenCalled();
+    done({ kind: 'ok' });
+    await flush();
+    expect(useSession.getState()).toMatchObject({ user: { uid: 'u1' }, pending: null, gate: null });
+    expect(space.ensurePersonalSpace).toHaveBeenCalledWith('u1');
+    expect(localStorage.getItem('sp5-access:u1')).toBe('ok');
+  });
+
+  it('막히면 권한 화면 상태로 - 개인 공간을 만들지 않고, 내 문서를 듣다가 승인되면 들인다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: null });
+    authCb.fn!(fbUser);
+    await flush();
+    expect(useSession.getState()).toMatchObject({ user: null, gate: 'blocked', access: null });
+    expect(space.ensurePersonalSpace).not.toHaveBeenCalled();
+    expect(gate.watchMyAccess).toHaveBeenCalledWith('new@example.com');
+    gate.watch!({ email: 'new@example.com', status: 'requested', via: 'request' });
+    expect(useSession.getState().access?.status).toBe('requested');
+    gate.watch!({ email: 'new@example.com', status: 'approved', via: 'request' });
+    expect(useSession.getState()).toMatchObject({ user: { uid: 'u1' }, pending: null, gate: null });
+    expect(space.ensurePersonalSpace).toHaveBeenCalledWith('u1');
+  });
+
+  it('이 기기에서 들어온 적 있는 계정은 곧바로 들이고 뒤에서 다시 본다 - 빠졌으면 그때 막는다', async () => {
+    localStorage.setItem('sp5-access:u1', 'ok');
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: { email: 'new@example.com', status: 'revoked', via: 'request' } });
+    authCb.fn!(fbUser);
+    expect(useSession.getState().user?.uid).toBe('u1');
+    await flush();
+    expect(useSession.getState()).toMatchObject({ user: null, gate: 'blocked', access: { status: 'revoked' } });
+    expect(localStorage.getItem('sp5-access:u1')).toBe('blocked');
+  });
+
+  it('확인하지 못하면(연결 없음) 이 기기 기억대로 - 기억이 없으면 들인다(서버 자료는 규칙이 지킨다)', async () => {
+    gate.checkSp5.mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    authCb.fn!(fbUser);
+    await flush();
+    expect(useSession.getState().user?.uid).toBe('u1');
+
+    authCb.fn!(null);
+    localStorage.setItem('sp5-access:u1', 'blocked');
+    authCb.fn!(fbUser);
+    await flush();
+    expect(useSession.getState()).toMatchObject({ user: null, gate: 'blocked' });
+  });
+
+  it('로그아웃하면 모두 비운다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: null });
+    authCb.fn!(fbUser);
+    await flush();
+    authCb.fn!(null);
+    expect(useSession.getState()).toMatchObject({ loading: false, user: null, pending: null, gate: null, access: null });
+  });
+});
