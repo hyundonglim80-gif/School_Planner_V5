@@ -1,5 +1,5 @@
 // 관리자 탭 'SP5 사용 권한' (P65 - 11-30 사용자 'SP5는 관리자가 권한을 주거나 사용자가 신청해 승인받아야').
-//   기다리는 신청(승인·거절) · 메일로 곧바로 주기 · 승인된 사람(빼기) · 거절·뺀 사람(다시 승인, 접힘).
+//   기다리는 신청(승인·거절) · 메일로 곧바로 주기 · 승인된 사람(빼기, 접힘 - 많아지면 탭이 길어진다) · 거절·뺀 사람(다시 승인, 접힘).
 //   셈은 domain/sp5Access, 서버는 data/sp5Access, 막는 것은 규칙 hasSp5. 누르는 즉시 서버에 쓴다(저장 단추 없음).
 import { useEffect, useMemo, useState } from 'react';
 import { showErrorToast, showToast } from '../../app/toast';
@@ -22,6 +22,7 @@ export default function Sp5AccessSection() {
   const [failed, setFailed] = useState('');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showApproved, setShowApproved] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
 
   useEffect(
@@ -134,9 +135,17 @@ export default function Sp5AccessSection() {
               </button>
             </form>
 
-            <p className={HEAD}>승인된 사람 {approved.length}</p>
+            <button
+              type="button"
+              data-sp5-approved-toggle
+              aria-expanded={showApproved}
+              onClick={() => setShowApproved((v) => !v)}
+              className={`${HEAD} flex items-center gap-1 cursor-pointer hover:text-slate-800`}
+            >
+              <Glyph e={showApproved ? '▼' : '▶'} /> 승인된 사람 {approved.length}
+            </button>
             <div className="space-y-1.5">
-              {approved.map((a) => (
+              {showApproved && approved.map((a) => (
                 <div key={a.email} data-sp5-row={a.email} data-sp5-status="approved" className={ROW}>
                   <span className="text-xs font-bold text-slate-700 flex-1 min-w-0 truncate">
                     {a.email}
