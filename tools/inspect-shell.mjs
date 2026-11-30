@@ -14,6 +14,7 @@
 // 끝에는 이 점검이 '가운데 창'을 시험하며 올린 것도 걷는다(P4-1 - 남겨 두면 다음 점검들이 가운데 창으로 열렸다).
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { emulator, hashOf, launch, newPage, open, report, sel, serverUntil, waitFor } from './lib/probe.mjs';
+import { approveNewAccount } from './lib/sp5Emu.mjs';
 
 const r = report();
 const em = emulator();
@@ -382,6 +383,8 @@ try {
     body: JSON.stringify({ email: `${who}@example.com`, password: 'test1234', returnSecureToken: true }),
   });
   r.check(made.ok, '새 계정을 만든다', made.status);
+  // 새 계정은 SP5 승인이 있어야 개인 공간을 만든다(P65)
+  if (made.ok) await approveNewAccount((await made.json()).localId, `${who}@example.com`);
   const fresh = await newPage(browser);
   const fp = fresh.page;
   await open(fp, `#/day/${new Date().toISOString().slice(0, 10)}`, { as: who });

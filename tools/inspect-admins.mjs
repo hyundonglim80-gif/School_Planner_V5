@@ -8,6 +8,7 @@
 // ⚠️ 에뮬레이터만. 끝에 admin/admins를 지운다.
 import { deleteDoc, doc, getDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
+import { approveSp5 } from './lib/sp5Emu.mjs';
 
 const r = report();
 const em = emulator();
@@ -35,6 +36,8 @@ const verified = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.c
   headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
   body: JSON.stringify({ localId: madeBody.localId, emailVerified: true }),
 });
+// 새 계정은 SP5 승인이 있어야 개인 공간을 만든다(P65 - firestore.rules hasSp5)
+await approveSp5(email);
 
 const toastHas = (page, text) => waitFor(async () => (await page.locator(sel('toast')).allTextContents()).some((t) => t.includes(text)), 5000);
 const openAdminTab = async (page) => {

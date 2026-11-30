@@ -19,6 +19,7 @@ import {
 import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, createUserWithEmailAndPassword,
 } from 'firebase/auth';
+import { approveNewAccount, ownerWrite } from './lib/sp5Emu.mjs';
 
 let pass = 0;
 let fail = 0;
@@ -32,9 +33,14 @@ function client(name) {
   return { app, db, auth };
 }
 
-async function login(c, email) {
+// approve = 메일 확인됨 + SP5 승인(P65 - 승인 없이는 서버 자료를 쓰지 못한다). 메일 확인이 안 된 계정 시험·SP5 묶음만 false
+async function login(c, email, { approve = true } = {}) {
   try { await createUserWithEmailAndPassword(c.auth, email, 'test1234'); } catch { /* 이미 있음 */ }
   const cred = await signInWithEmailAndPassword(c.auth, email, 'test1234');
+  if (approve) {
+    await approveNewAccount(cred.user.uid, email);
+    await c.auth.currentUser.getIdToken(true);
+  }
   return cred.user.uid;
 }
 
@@ -122,10 +128,130 @@ async function run() {
   });
 
   await runV5({ A, B, X, D, aUid, bUid, xUid });
+  await runSp5({ D, X });
 
   console.log(`\n───────── ${pass}개 통과 / ${fail}개 실패 ─────────`);
   for (const c of [A, B, X, D]) await deleteApp(c.app).catch(() => {});
   process.exit(fail === 0 ? 0 : 1);
+}
+
+// ─── SP5 사용 권한 (P65 - sp5Access · hasSp5) ─────────────────────────
+// 새 계정은 승인 전에는 서버 자료를 쓰지 못하고, 신청·관리자 결정·메일로 주기·빼기가 모양대로만 된다.
+// P65 전에 들어온 기존 사용자(개인 공간만 있다)는 그대로 쓰고, 빠지면 막힌다. 계정 메일은 돌릴 때마다 새로(권한 문서가 남는다).
+async function runSp5({ D, X }) {
+  const DEV = D.auth.currentUser.email.toLowerCase();
+  const tag = Date.now().toString(36);
+  const access = (c, email) => doc(c.db, 'sp5Access', email);
+  const personalOf = (uid) => ({ kind: 'personal', name: '', ownerId: uid, members: { [uid]: 'owner' }, createdAt: Date.now(), updatedAt: Date.now(), v: 1 });
+  const memo = (text) => ({ kind: 'note', date: null, text, labelIds: [], order: 'a0', createdAt: Date.now(), authorId: 'rc', deletedAt: null, updatedAt: serverTimestamp(), v: 1 });
+  const decide = (status, by = DEV) => ({ status, decidedBy: by, decidedAt: serverTimestamp() });
+  const existingOf = (email, uid, extra = {}) => ({ email, status: 'approved', via: 'existing', uid, name: '', at: serverTimestamp(), ...extra });
+
+  console.log('\n[SP5 사용 권한 sp5Access] — 승인한 계정만 서버를 쓴다 · 기존 사용자는 그대로 (P65)');
+  const Y = client('sp5New');
+  const yEmail = `rc-sp5-${tag}@example.com`;
+  const yUid = await login(Y, yEmail, { approve: false });
+  await verifyEmail(Y, yUid);
+  const ys = `u_${yUid}`;
+  const yItem = doc(Y.db, 'spaces', ys, 'items', 'rc_y');
+  const req = (extra = {}) => ({ email: yEmail, status: 'requested', via: 'request', uid: yUid, name: '새 선생님', note: '3학년 담임입니다', at: serverTimestamp(), ...extra });
+
+  await must('새 계정: 내 권한 문서를 읽어 본다 (없어도 된다)', () => getDoc(access(Y, yEmail)));
+  await mustNot('새 계정: 승인 없이 개인 공간을 만든다', () => setDoc(doc(Y.db, 'spaces', ys), personalOf(yUid)));
+  await mustNot('새 계정: 승인 없이 내 공간에 항목을 쓴다', () => setDoc(yItem, memo('몰래')));
+  await mustNot('새 계정: 승인 없이 내 공간 설정을 읽는다', () => getDoc(doc(Y.db, 'spaces', ys, 'settings', 'common')));
+  await mustNot('새 계정: 승인 없이 공휴일을 읽는다', () => getDoc(doc(Y.db, 'holidays', '2026')));
+  await mustNot('새 계정: 승인 없이 나이스 키를 읽는다', () => getDoc(doc(Y.db, 'sharedConfig', 'neis')));
+  await mustNot('새 계정: 승인 없이 오류를 보낸다', () => setDoc(doc(Y.db, 'v5Errors', `rc_sp5_${tag}`), { kind: 'error' }));
+  await mustNot('새 계정: 스스로 승인 문서를 만든다', () => setDoc(access(Y, yEmail), { email: yEmail, status: 'approved', via: 'admin', decidedBy: yEmail, decidedAt: serverTimestamp() }));
+  await mustNot('새 계정: 기존 사용자라며 승인 문서를 만든다 (개인 공간 없음)', () => setDoc(access(Y, yEmail), existingOf(yEmail, yUid)));
+  await mustNot('새 계정: 남의 메일로 신청한다', () => setDoc(access(Y, `rc-other-${tag}@example.com`), req({ email: `rc-other-${tag}@example.com` })));
+  await mustNot('새 계정: 신청에 모르는 칸', () => setDoc(access(Y, yEmail), req({ extra: 1 })));
+  await mustNot('새 계정: 남길 말 301자', () => setDoc(access(Y, yEmail), req({ note: 'x'.repeat(301) })));
+  await mustNot('새 계정: 신청 시각을 기기 시각으로', () => setDoc(access(Y, yEmail), req({ at: deviceTime() })));
+  await mustNot('새 계정: 신청을 승인 상태로', () => setDoc(access(Y, yEmail), req({ status: 'approved' })));
+  await mustNot('새 계정: 권한 목록을 읽는다', () => getDocs(collection(Y.db, 'sp5Access')));
+  await must('새 계정: SP5 사용을 신청한다', () => setDoc(access(Y, yEmail), req()));
+  await mustNot('새 계정: 기다리는 동안 스스로 승인으로 바꾼다', () => updateDoc(access(Y, yEmail), { status: 'approved' }));
+  await mustNot('새 계정: 기다리는 동안 신청을 덮어쓴다', () => setDoc(access(Y, yEmail), req({ note: '다시' })));
+  await mustNot('새 계정: 신청을 지운다', () => deleteDoc(access(Y, yEmail)));
+  await mustNot('신청만으로는 개인 공간을 만들지 못한다', () => setDoc(doc(Y.db, 'spaces', ys), personalOf(yUid)));
+
+  await mustNot('관리자가 아닌 계정이 권한 목록을 읽는다', () => getDocs(collection(X.db, 'sp5Access')));
+  await mustNot('관리자가 아닌 계정이 남의 신청을 읽는다', () => getDoc(access(X, yEmail)));
+  await mustNot('관리자가 아닌 계정이 승인한다', () => updateDoc(access(X, yEmail), decide('approved', 'stranger@example.com')));
+  await must('관리자가 권한 목록을 읽는다', async () => {
+    const snap = await getDocs(collection(D.db, 'sp5Access'));
+    if (!snap.docs.some((d) => d.id === yEmail)) throw new Error('신청이 목록에 없다');
+  });
+  await must('관리자가 기다리는 신청만 묻는다', () => getDocs(query(collection(D.db, 'sp5Access'), where('status', '==', 'requested'))));
+  await mustNot('관리자: 결정하며 신청 글을 바꾼다', () => updateDoc(access(D, yEmail), { ...decide('approved'), note: '바꿈' }));
+  await mustNot('관리자: 누가를 남으로', () => updateDoc(access(D, yEmail), decide('approved', 'someone@example.com')));
+  await mustNot('관리자: 모르는 상태', () => updateDoc(access(D, yEmail), decide('maybe')));
+  await mustNot('관리자: 결정 시각을 기기 시각으로', () => updateDoc(access(D, yEmail), { status: 'approved', decidedBy: DEV, decidedAt: deviceTime() }));
+  await must('관리자가 신청을 승인한다', () => updateDoc(access(D, yEmail), decide('approved')));
+  await must('승인되면 개인 공간을 만들고 항목을 쓰고 읽는다', async () => {
+    await setDoc(doc(Y.db, 'spaces', ys), personalOf(yUid));
+    await setDoc(yItem, memo('승인 뒤 메모'));
+    if (!(await getDoc(yItem)).exists()) throw new Error('못 읽었다');
+  });
+  await must('승인되면 공휴일을 읽는다', () => getDoc(doc(Y.db, 'holidays', '2026')));
+  await mustNot('승인된 계정도 남의 권한 문서를 읽지 못한다', () => getDoc(access(Y, DEV)));
+  await must('관리자가 뺀다', () => updateDoc(access(D, yEmail), decide('revoked')));
+  await mustNot('빠지면 개인 공간이 있어도 항목을 읽지 못한다', () => getDoc(yItem));
+  await mustNot('빠지면 개인 공간 문서도 읽지 못한다', () => getDoc(doc(Y.db, 'spaces', ys)));
+  await mustNot('빠지면 스스로 기존 사용자로 다시 오르지 못한다', () => setDoc(access(Y, yEmail), existingOf(yEmail, yUid)));
+  await must('빠진 뒤 다시 신청한다', () => setDoc(access(Y, yEmail), req({ note: '다시 부탁드립니다' })));
+  await mustNot('다시 신청해도 승인 전에는 막힌다', () => getDoc(yItem));
+  await must('관리자가 거절한다', () => updateDoc(access(D, yEmail), decide('denied')));
+  await must('거절된 뒤 다시 신청한다', () => setDoc(access(Y, yEmail), req()));
+  await mustNot('관리자도 권한 문서를 지우지 못한다 (지우면 기존 사용자처럼 되살아난다)', () => deleteDoc(access(D, yEmail)));
+
+  console.log('\n[SP5 메일로 곧바로 주기] — 관리자만, 아직 신청하지 않은 사람에게');
+  const zEmail = `rc-sp5z-${tag}@example.com`;
+  const grant = (extra = {}) => ({ email: zEmail, status: 'approved', via: 'admin', decidedBy: DEV, decidedAt: serverTimestamp(), ...extra });
+  await mustNot('관리자가 아닌 계정이 메일로 권한을 준다', () => setDoc(access(X, zEmail), grant({ decidedBy: 'stranger@example.com' })));
+  await mustNot('관리자: 대문자가 든 메일 문서', () => setDoc(access(D, `RC-SP5Z-${tag}@example.com`), grant({ email: `RC-SP5Z-${tag}@example.com` })));
+  await mustNot('관리자: 메일 모양이 아닌 문서', () => setDoc(access(D, `rc-sp5z-${tag}`), grant({ email: `rc-sp5z-${tag}` })));
+  await mustNot('관리자: 주면서 거절 상태', () => setDoc(access(D, zEmail), grant({ status: 'denied' })));
+  await mustNot('관리자: 주면서 신청 칸을 꾸민다', () => setDoc(access(D, zEmail), grant({ note: '꾸민 글' })));
+  await must('관리자가 메일로 곧바로 권한을 준다', () => setDoc(access(D, zEmail), grant()));
+  const Z = client('sp5Granted');
+  const zUid = await login(Z, zEmail, { approve: false });
+  await verifyEmail(Z, zUid);
+  await must('받은 계정이 처음 들어와 개인 공간을 만든다', () => setDoc(doc(Z.db, 'spaces', `u_${zUid}`), personalOf(zUid)));
+  await must('받은 계정이 내 권한 문서를 읽는다', async () => {
+    if ((await getDoc(access(Z, zEmail))).data()?.status !== 'approved') throw new Error('승인이 아니다');
+  });
+
+  console.log('\n[SP5 기존 사용자] — P65 전에 개인 공간이 있던 계정은 승인 없이 그대로, 빠지면 막힌다');
+  const gEmail = `rc-sp5g-${tag}@example.com`;
+  const G = client('sp5Existing');
+  const gUid = await login(G, gEmail, { approve: false });
+  await verifyEmail(G, gUid);
+  await ownerWrite(`spaces/u_${gUid}`, { kind: 'personal', name: '', ownerId: gUid, members: { [gUid]: 'owner' }, v: 1 });
+  const gItem = doc(G.db, 'spaces', `u_${gUid}`, 'items', 'rc_g');
+  await must('기존 사용자: 권한 문서 없이 제 공간을 쓰고 읽는다', async () => {
+    await setDoc(gItem, memo('기존 사용자 메모'));
+    if (!(await getDoc(gItem)).exists()) throw new Error('못 읽었다');
+  });
+  await mustNot('기존 사용자: 올리며 모르는 칸', () => setDoc(access(G, gEmail), existingOf(gEmail, gUid, { note: 'x' })));
+  await mustNot('기존 사용자: 남의 uid로 올린다', () => setDoc(access(G, gEmail), existingOf(gEmail, 'someone')));
+  await must('기존 사용자: 스스로 승인 목록에 오른다 (via existing)', () => setDoc(access(G, gEmail), existingOf(gEmail, gUid, { name: '기존 선생님' })));
+  await must('기존 사용자: 오른 뒤에도 제 공간을 쓴다', () => getDoc(gItem));
+  await must('관리자가 기존 사용자를 뺀다', () => updateDoc(access(D, gEmail), decide('revoked')));
+  await mustNot('빠진 기존 사용자는 제 공간을 쓰지 못한다', () => getDoc(gItem));
+
+  console.log('\n[SP5 메일 확인 안 된 계정] — 승인 문서는 메일 확인된 계정에서만 듣는다');
+  const hEmail = `rc-sp5h-${tag}@example.com`;
+  const H = client('sp5Unverified');
+  const hUid = await login(H, hEmail, { approve: false });
+  await mustNot('메일 확인이 안 된 계정은 신청하지 못한다', () =>
+    setDoc(access(H, hEmail), { email: hEmail, status: 'requested', via: 'request', uid: hUid, name: '', note: '', at: serverTimestamp() }));
+  await must('관리자가 그 메일에 권한을 준다', () => setDoc(access(D, hEmail), { email: hEmail, status: 'approved', via: 'admin', decidedBy: DEV, decidedAt: serverTimestamp() }));
+  await mustNot('메일 확인이 안 된 계정은 승인 문서가 있어도 개인 공간을 만들지 못한다', () => setDoc(doc(H.db, 'spaces', `u_${hUid}`), personalOf(hUid)));
+
+  for (const c of [Y, Z, G, H]) await deleteApp(c.app).catch(() => {});
 }
 
 // ─── V5: spaces · spaceInvites · v5alarms · v5Errors · v5Mail · 대화(runChat) ─
@@ -469,7 +595,7 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
     await deleteDoc(errDoc(A, 'rc_e1'));
   });
   const U = client('unverifiedDeveloper');
-  await login(U, 'hyundonglim.work@gmail.com');
+  await login(U, 'hyundonglim.work@gmail.com', { approve: false });
   await mustNot('메일 확인이 안 된 계정은 개발자 메일이어도 목록을 읽지 못한다', async () => {
     await getDocs(query(collection(U.db, 'v5Errors'), limit(1)));
   });
@@ -508,7 +634,7 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await mustNot('관리자가 아니면 목록을 읽지 못한다', () => getDoc(adminsDoc(X)));
   await mustNot('관리자가 아니면 목록을 지우지 못한다', () => deleteDoc(adminsDoc(X)));
   const E2 = client('extraAdminUnverified');
-  await login(E2, 'rc-admin2@example.com');
+  await login(E2, 'rc-admin2@example.com', { approve: false });
   await mustNot('메일 확인이 안 된 계정은 목록에 있어도 오류 기록을 읽지 못한다', () => getDocs(query(collection(E2.db, 'v5Errors'), limit(1))));
   await mustNot('메일 확인이 안 된 계정은 목록에 있어도 공휴일을 쓰지 못한다', () => setDoc(doc(E2.db, 'holidays', '1998'), { days: [] }));
   await must('더한 관리자가 다른 관리자를 뺀다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com'], 'rc-admin@example.com')));

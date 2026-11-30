@@ -2,6 +2,7 @@
 // 저장 도우미·되돌리기·Ctrl+Z가 실제 Firestore와 규칙(firestore.rules) 위에서 맞는지 본다.
 // 점검 전용 계정(datatest@)의 개인 공간에만 쓰고, 끝에 영구로 지운다.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { approveEmuAccount } from '../test/sp5Emu';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, terminate, Timestamp } from 'firebase/firestore';
 import { deleteApp } from 'firebase/app';
@@ -54,6 +55,8 @@ beforeAll(async () => {
     }
     await signInWithEmailAndPassword(auth, EMAIL, PASSWORD);
   }
+  // SP5 사용 권한(P65): 시험 계정도 메일 확인 + 승인이 있어야 개인 공간을 쓴다
+  await approveEmuAccount(auth.currentUser!);
   uid = auth.currentUser!.uid;
   sid = personalSpaceId(uid);
   useSession.setState({ loading: false, user: { uid, email: EMAIL, displayName: '', photoURL: '' } });

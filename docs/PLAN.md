@@ -5498,7 +5498,7 @@ CLAUDE.md 5장 '하루 화면'(수업 칸 단추 '마우스를 올렸을 때만(
 
 ### P65. SP5 사용 권한 (11-30 클라우드 - 사용자 'SP5는 관리자가 권한을 주거나 사용자가 신청해 승인받아야' · 5장 'P65·P66 정한 것')
 **먼저 읽을 것**: `firestore.rules` 앞부분(isAdmin·canUseSpace) · `data/session.ts` · `data/admins.ts`·`features/settings/AdminsSection.tsx` · `tools/check-rules.mjs` 앞부분 · `tools/seed.mjs`.
-- [ ] ■1 규칙: `sp5Access` match + `hasSp5()`(5장 ④⑤) · check-rules 새 묶음(신청·승인·거절·빼기·이메일로 주기·기존 사용자·메일 확인 안 됨) · seed·새 계정 만드는 점검(admins·backup·initial-settings·shell)은 연습용 서버에서 승인 문서를 먼저.
+- [x] ■1 규칙: `sp5Access` match + `hasSp5()`(5장 ④⑤) · check-rules 새 묶음(신청·승인·거절·빼기·이메일로 주기·기존 사용자·메일 확인 안 됨) · seed·새 계정 만드는 점검(admins·backup·initial-settings·shell)은 연습용 서버에서 승인 문서를 먼저.
 - [ ] ■2 앱: `domain/sp5Access`(모양·셈) · `data/sp5Access`(읽기·신청·관리자 쓰기·듣기) · `data/session` 문지기(5장 ⑥) · `features/auth/Sp5AccessScreen` · `features/settings/Sp5AccessSection` + 신청 알림 · 부품 시험.
 - [ ] ■3 크롬으로 확인(새 계정 신청 → 관리자 승인 → 저절로 열림 · 빼기 → 막힘) · 자동 검사 · 문서 · 합치기. **규칙 배포는 PC(사용자 허락)** - '지금 하는 일' 맨 위 PC 일에 한 줄.
 **끝 조건**: 타입·코드 모양·부품 시험·앱 파일·첫 화면 JS 한도 안 · check-rules 모두 통과 · 크롬 확인 · 자동 검사 통과.
