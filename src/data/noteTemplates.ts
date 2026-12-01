@@ -3,6 +3,8 @@
 //   그룹 공간 메모에서도 이 문서(내 틀)를 쓴다.
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
+import { LITE } from './lite';
+import { watchLocalDoc } from './mirror/local';
 import { personalSpaceId } from './space';
 import { batch, writeOp, type Changes } from './repo';
 import { recordUndo } from './undo';
@@ -13,6 +15,7 @@ const pathOf = (uid: string) => ({ sid: personalSpaceId(uid), coll: 'settings' a
 /** 내 틀 문서를 듣는다 (없으면 null). 내가 방금 적은 것도 곧바로 온다 */
 export function watchNoteTemplates(uid: string, onData: (data: Record<string, unknown> | null) => void): () => void {
   const at = pathOf(uid);
+  if (LITE) return watchLocalDoc(at.sid, at.coll, at.id, onData);
   return onSnapshot(
     doc(db, 'spaces', at.sid, at.coll, at.id),
     (snap) => onData(snap.exists() ? (snap.data() as Record<string, unknown>) : null),

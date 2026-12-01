@@ -62,7 +62,8 @@ describe('re2js 대신 (첫 화면 JS)', () => {
 
   it('vite 설정이 re2js를 이 파일로 바꾼다', () => {
     const config = readFileSync(join(ROOT, 'vite.config.ts'), 'utf8');
-    expect(config).toMatch(/re2js:\s*fileURLToPath\(new URL\('\.\/src\/data\/re2jsStub\.ts'/);
+    // P66-1부터 alias는 배열(SPL5 라이트 대신 것과 함께) - { find: /^re2js$/, replacement: … }
+    expect(config).toMatch(/find:\s*\/\^re2js\$\/,\s*replacement:\s*fileURLToPath\(new URL\('\.\/src\/data\/re2jsStub\.ts'/);
   });
 
   it('대신 것은 정규식을 만들지 않고 던진다', () => {

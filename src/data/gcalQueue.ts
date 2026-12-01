@@ -3,6 +3,7 @@
 // 그래서 큐는 여기서 바로 구독하고 바로 쓴다 - 뒤에서 도는 보내기(features/gcal)만 쓴다.
 import { collection, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { LITE } from './lite';
 import type { Stored } from './types';
 
 export interface GcalQueueEntry {
@@ -15,6 +16,11 @@ const queueCol = (sid: string) => collection(db, 'spaces', sid, 'gcalQueue');
 
 /** 큐 구독 (끊으면 함수를 부른다). 못 읽으면 빈 큐 */
 export function watchGcalQueue(sid: string, cb: (entries: GcalQueueEntry[]) => void): () => void {
+  // SPL5(라이트): 보낼 일정 큐는 서버 문서라 없다(구글 캘린더 자동 보내기는 P66-2에서 숨긴다)
+  if (LITE) {
+    cb([]);
+    return () => {};
+  }
   return onSnapshot(
     queueCol(sid),
     (snap) =>

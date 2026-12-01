@@ -8,6 +8,7 @@ import { chooseSpace, useMySpaces, useSpaceChoice } from './spaceChoice';
 import { showErrorToast } from '../app/toast';
 import type { Sp5Access } from '../domain/sp5Access';
 import { checkSp5, watchMyAccess } from './sp5Access';
+import { LITE, LITE_USER } from './lite';
 
 export interface SessionUser {
   uid: string;
@@ -142,6 +143,11 @@ function startGate(su: SessionUser): () => void {
 
 /** 로그인 상태를 store에 옮기고, SP5 권한을 보고 들인 뒤 개인 공간을 챙긴다. 끊는 함수를 돌려준다. */
 export function watchSession(): () => void {
+  // SPL5(라이트): 로그인 없이 '이 기기 사용자'로 곧바로 - 권한·개인 공간 문서가 없다(서버가 없다)
+  if (LITE) {
+    useSession.setState({ loading: false, user: LITE_USER, pending: null, gate: null, access: null });
+    return () => {};
+  }
   let lastUid: string | null = null;
   let stopGate: (() => void) | null = null;
   const stop = onAuthStateChanged(auth, (u) => {

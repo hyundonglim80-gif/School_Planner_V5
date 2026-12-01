@@ -33,3 +33,4 @@ skills-lock.json
 HANDOFF.md
 # CI 크롬 점검 결과 (tools/ci-chrome.mjs - P36-1)
 ci-out/
+dist-lite

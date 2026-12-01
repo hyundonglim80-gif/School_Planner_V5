@@ -69,6 +69,13 @@ jobs:
       - name: First-screen JS size
         run: npm run check:size
 
+      # SPL5(라이트 - 서버 없이 기기에만, P66) 앱 파일이 만들어지고 서버 SDK가 실리지 않았나 - 실리면 비용 0원이 깨진다.
+      # 고치는 법은 tools/lite-check.mjs 머리. 크롬으로 쓰고 다시 열기는 Chrome probes의 inspect-lite.
+      - name: Lite build (SPL5)
+        run: |
+          npx vite build --mode lite
+          node tools/lite-check.mjs
+
   # 규칙·자료 층(P22-6) - 에뮬레이터가 있어야 돈다. check와 나란히 돌아 그만큼만 기다린다.
   # 배포(firebase-hosting-merge.yml)는 CI 전체가 통과해야 하므로 여기가 깨져도 배포되지 않는다.
   rules-data:

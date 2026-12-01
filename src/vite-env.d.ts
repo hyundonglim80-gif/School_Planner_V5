@@ -5,3 +5,6 @@ declare const __BUILD_ID__: string;
 
 /** 점검용 에뮬레이터에 붙는 빌드인가. vite.config.ts의 define(테스트는 false). */
 declare const __USE_EMULATOR__: boolean;
+
+/** SPL5(라이트 - 서버 없이 기기에만) 빌드인가. vite.config.ts의 define `--mode lite`(테스트는 false). src/data/lite.ts로만 읽는다. */
+declare const __LITE__: boolean;

@@ -7,6 +7,7 @@ import { collection, doc, onSnapshot, query, Timestamp, where } from 'firebase/f
 import { readChatRoom, roomPath, type ChatRoom, type ChatRoomRef } from '../domain/chatCore';
 import { useChatStore } from './chatStore';
 import { db } from './firebase';
+import { LITE } from './lite';
 import { useSession } from './session';
 import { useMySpaces } from './spaceChoice';
 
@@ -144,7 +145,8 @@ export function useChatWatch(onNew?: (room: ChatRoom) => void): void {
     latest.current = onNew;
   }, [onNew]);
   useEffect(
-    () => (uid && loaded ? watchChatRooms(uid, sidsKey ? sidsKey.split(',') : [], (r) => latest.current?.(r)) : undefined),
+    // SPL5(라이트): 대화는 서버 기능이라 듣지 않는다(P66-2에서 💬를 숨긴다)
+    () => (!LITE && uid && loaded ? watchChatRooms(uid, sidsKey ? sidsKey.split(',') : [], (r) => latest.current?.(r)) : undefined),
     [uid, loaded, sidsKey],
   );
 }

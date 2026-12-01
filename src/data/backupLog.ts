@@ -2,11 +2,14 @@
 import { doc, onSnapshot } from 'firebase/firestore';
 import { readBackupLog, type BackupLog } from '../domain/autoBackup';
 import { db } from './firebase';
+import { LITE } from './lite';
+import { watchLocalDoc } from './mirror/local';
 import { personalSpaceId } from './space';
 
 export const BACKUP_LOG_ID = 'backupLog';
 
 export function watchBackupLog(uid: string, onData: (log: BackupLog) => void): () => void {
+  if (LITE) return watchLocalDoc(personalSpaceId(uid), 'settings', BACKUP_LOG_ID, (data) => onData(readBackupLog(data ?? undefined)));
   return onSnapshot(
     doc(db, 'spaces', personalSpaceId(uid), 'settings', BACKUP_LOG_ID),
     (snap) => onData(readBackupLog(snap.data())),

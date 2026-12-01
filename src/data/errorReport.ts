@@ -7,6 +7,7 @@ import { addDoc, collection, doc, getDocs, limit, orderBy, query, serverTimestam
 import type { ErrorInfo } from 'react';
 import { db } from './firebase';
 import { USING_EMULATOR } from './emulator';
+import { LITE } from './lite';
 import { useSession } from './session';
 import { detectDeviceKind } from '../app/prefs';
 import { useNav } from '../app/nav';
@@ -76,6 +77,8 @@ export async function reportError(
   err: unknown,
   opts: { toastText?: string; componentStack?: string; source?: string } = {},
 ): Promise<boolean> {
+  // SPL5(라이트): 오류 보고는 서버 컬렉션(v5Errors)이라 보내지 않는다 - 콘솔에만
+  if (LITE) return false;
   try {
     const uid = useSession.getState().user?.uid;
     if (!enabled || !uid) return false;
