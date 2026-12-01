@@ -5,9 +5,12 @@ import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'f
 import { readClaudeRequest, readClaudeTurn, type ClaudeRequest, type ClaudeTurn } from '../domain/claudeRequest';
 import { useClaudeRequests } from './claudeRequestStore';
 import { db } from './firebase';
+import { LITE } from './lite';
 import { usePersonalSpaceId } from './session';
 
 export function watchClaudeRequests(sid: string): () => void {
+  // SPL5(라이트): 메모로 Claude에게 요청은 서버 함수라 없다(P66-2에서 단추를 숨긴다)
+  if (LITE) return () => {};
   const stop = onSnapshot(
     collection(db, 'spaces', sid, 'claudeRequests'),
     (snap) => {
@@ -39,13 +42,15 @@ export async function markClaudeSeen(sid: string, itemId: string, answeredAt: nu
 
 /** 칸에 보일 최근 턴 수 - 메모 하나의 대화가 이보다 길어지면 앞은 GitHub 이슈에 남는다 */
 const TURNS_SHOWN = 50;
+const NO_TURNS: ClaudeTurn[] = [];
 
 /** 그 메모 칸이 열린 동안만 듣는다(P23 - 부모 문서처럼 늘 들으면 앱을 열 때마다 모든 대화를 받는다). 받기 전 null, 듣지 못하면 빈 목록 */
 export function useClaudeTurns(sid: string | null, itemId: string | null): ClaudeTurn[] | null {
   const key = sid && itemId ? `${sid}/${itemId}` : null;
   const [got, setGot] = useState<{ key: string; turns: ClaudeTurn[] } | null>(null);
   useEffect(() => {
-    if (!sid || !itemId) return;
+    // SPL5(라이트): 대화는 서버(함수가 적는다)에만 - 듣지 않고 빈 목록(아래)
+    if (!sid || !itemId || LITE) return;
     const at = `${sid}/${itemId}`;
     return onSnapshot(
       query(collection(db, 'spaces', sid, 'claudeRequests', itemId, 'turns'), orderBy('n', 'desc'), limit(TURNS_SHOWN)),
@@ -56,5 +61,6 @@ export function useClaudeTurns(sid: string | null, itemId: string | null): Claud
       },
     );
   }, [sid, itemId]);
+  if (LITE) return key ? NO_TURNS : null;
   return got && got.key === key ? got.turns : null;
 }

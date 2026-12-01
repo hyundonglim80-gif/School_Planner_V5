@@ -1,0 +1,15 @@
+// SPL5(School Planner Lite v5 - 비용 0원 판) 스위치 (P66 - PLAN 5장 'P65·P66 정한 것').
+//
+// `npm run build:lite`·`dev:lite`(= vite `--mode lite`)면 참. 상수라 SP5 빌드에서는 `if (LITE)` 갈래가 통째로 빠진다.
+// 라이트는 서버에 한 번도 닿지 않는다:
+//   - 서버 SDK 대신 src/lite의 빈 대신 것이 실린다(vite.config.ts) - 서버를 부르면 곧바로 던지고 콘솔에 '[lite]'.
+//   - 로그인 없이 '이 기기 사용자'(LITE_USER)로 곧바로 들어간다(data/session).
+//   - 쓰기는 서버 대신 이 기기 사본에 곧바로 적는다(data/mirror/sync `commitLocal`), 열 때 거기서 꺼낸다.
+import type { SessionUser } from './session';
+
+export const LITE: boolean = __LITE__;
+
+/** 라이트의 '이 기기 사용자' - 개인 공간 u_lite · 기기 사본 sp5-mirror-lite */
+export const LITE_UID = 'lite';
+
+export const LITE_USER: SessionUser = { uid: LITE_UID, email: '', displayName: '', photoURL: '' };

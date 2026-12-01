@@ -8,6 +8,7 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify('test'),
     // src/data/firebase.ts가 에뮬레이터(auth 9099·firestore 8080)에 붙는다
     __USE_EMULATOR__: JSON.stringify(true),
+    __LITE__: JSON.stringify(false),
   },
   test: {
     // 안내(toast)를 그리려고 jsdom. Firestore는 node 판(gRPC)이라 vm 대신 프로세스로 돈다

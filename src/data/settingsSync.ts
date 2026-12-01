@@ -15,6 +15,8 @@
 // 서버와 이야기하는 부분(port)과 맞추는 규칙(startSettingsSync)을 나눠, 규칙은 서버 없이 시험한다.
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
+import { LITE } from './lite';
+import { watchLocalDoc } from './mirror/local';
 import { personalSpaceId } from './space';
 import { writeOp, writeOps } from './repo';
 import { settingsKey } from '../domain/settings';
@@ -144,6 +146,13 @@ export function startSettingsSync(port: SettingsPort, binding: SettingsBinding, 
 /** 개인 공간의 설정 문서 하나 (규칙: 내 개인 공간 아래는 나만 - firestore.rules) */
 export function settingsPort(uid: string, docId: 'common' | 'pc' | 'mobile'): SettingsPort {
   const at = { sid: personalSpaceId(uid), coll: 'settings' as const, id: docId };
+  // SPL5(라이트): 이 기기 사본의 문서 - 서버가 없으니 '연결 없이 캐시에서'가 없다(fromCache false)
+  if (LITE) {
+    return {
+      watch: (onData) => watchLocalDoc(at.sid, at.coll, at.id, (data) => onData(data, false)),
+      save: (data) => writeOps([writeOp.put(at, data)]),
+    };
+  }
   const ref = doc(db, 'spaces', at.sid, at.coll, at.id);
   return {
     watch: (onData) =>

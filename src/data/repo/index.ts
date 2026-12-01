@@ -16,7 +16,9 @@ import { arrayUnion, deleteField, doc, serverTimestamp, writeBatch } from 'fireb
 import { auth, db } from '../firebase';
 import { failWithToast } from '../../app/toast';
 import { newId } from '../id';
+import { LITE, LITE_UID } from '../lite';
 import { beginLocalWrite, endLocalWrite } from '../mirror/store';
+import { commitLocal } from '../mirror/sync';
 import { beginPendingWrite } from '../pendingWrites';
 import type { DocOf, DocPath, Editable, SpaceCollection } from '../types';
 import {
@@ -114,6 +116,7 @@ function noticeWrites(ops: readonly WriteOp[]): (ok: boolean) => void {
  */
 export async function writeOps(ops: WriteOp[]): Promise<void> {
   if (ops.length === 0) return;
+  if (LITE) return writeLocal(ops);
   const uid = auth.currentUser?.uid;
   if (!uid) throw Object.assign(new Error('로그인하지 않아 적을 수 없다'), { code: 'unauthenticated' });
   const ctx = { uid, now: Date.now() };
@@ -151,6 +154,21 @@ export async function writeOps(ops: WriteOp[]): Promise<void> {
   }
   pending();
   endLocalWrite(local, true);
+  noticed?.(true);
+}
+
+/**
+ * SPL5(라이트) 쓰기 - 서버 대신 이 기기 사본에 (data/mirror/sync `commitLocal` - 화면에는 부른 자리에서 곧바로, 사본에 다 적으면 풀린다).
+ * 영구 지우기 기록(purgeLog)은 적지 않는다 - 다른 기기에 알리는 것이라 라이트에는 받을 기기가 없다.
+ */
+async function writeLocal(ops: WriteOp[]): Promise<void> {
+  const noticed = observers.size ? noticeWrites(ops) : null;
+  try {
+    await commitLocal(ops, { uid: LITE_UID, now: Date.now() });
+  } catch (e) {
+    noticed?.(false);
+    throw e;
+  }
   noticed?.(true);
 }
 

@@ -27,16 +27,30 @@ const PREVIEW_HEADERS = Object.fromEntries(
 // 한국 시각으로 적는다 - V4는 UTC라 화면의 빌드 번호가 9시간 앞섰다. 자동 배포(GitHub Actions)는 UTC 기기에서 빌드하므로 기기 시간대가 아니라 +9시간으로 센다.
 const BUILD_ID = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
 
+// SPL5(School Planner Lite v5 - 비용 0원 판, P66): `--mode lite`면 서버 SDK(firebase/app·auth·firestore·messaging) 대신 src/lite의 빈 대신 것을 싣고
+// __LITE__가 참이 된다 - 자료는 이 기기에만(data/liteStore). SP5 빌드에서는 LITE 갈래가 통째로 빠진다(src/data/lite.ts).
+const LITE_ALIAS = ['app', 'auth', 'firestore', 'messaging'].map((m) => ({
+  find: new RegExp(`^firebase/${m}$`),
+  replacement: fileURLToPath(new URL(`./src/lite/${m}.ts`, import.meta.url)),
+}))
+
 export default defineConfig(({ mode }) => ({
   // V5는 Firebase Hosting 새 사이트의 맨 위에 선다(V3·V4의 github.io 하위 경로와 출처를 나누려고 - PLAN 2장).
   base: '/',
   // re2js(Firestore 파이프라인 정규식 엔진 - 첫 화면 gzip 44KB)를 빈 대신 것으로 (P25-1 첫 화면 JS). 까닭·지킴은 src/data/re2jsStub.ts·.test.ts.
-  resolve: { alias: { re2js: fileURLToPath(new URL('./src/data/re2jsStub.ts', import.meta.url)) } },
+  resolve: {
+    alias: [
+      { find: /^re2js$/, replacement: fileURLToPath(new URL('./src/data/re2jsStub.ts', import.meta.url)) },
+      ...(mode === 'lite' ? LITE_ALIAS : []),
+    ],
+  },
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     // 점검용 에뮬레이터에 붙는 빌드인가(`--mode emu` 또는 VITE_USE_EMULATOR=1 - V4와 같은 변수).
     // 상수라 운영 빌드에서는 에뮬레이터 코드가 통째로 빠진다(src/data/emulator.ts).
-    __USE_EMULATOR__: JSON.stringify(mode === 'emu' || process.env.VITE_USE_EMULATOR === '1'),
+    __USE_EMULATOR__: JSON.stringify(mode !== 'lite' && (mode === 'emu' || process.env.VITE_USE_EMULATOR === '1')),
+    // SPL5 빌드인가 (위 LITE_ALIAS)
+    __LITE__: JSON.stringify(mode === 'lite'),
   },
   plugins: [
     react(),
@@ -48,6 +62,8 @@ export default defineConfig(({ mode }) => ({
   // 배포 뒤 다시 받지 않는다) + 앱 한 조각으로. 그냥 두면 나눠 받는 창이 처음 모듈을 함께 쓸 때마다 그 모듈이 작은 조각으로 쪼개져
   // 파일마다 gzip이 따로라 나눠 받기로 덜어 낸 만큼 다시 늘었다(11-17 - 하루 화면까지 394.8 → 395.0KB). 묶은 뒤 376.9KB.
   build: {
+    // SPL5는 따로 (SP5 dist와 섞이지 않게 - 내보내기는 P66-4)
+    outDir: mode === 'lite' ? 'dist-lite' : 'dist',
     manifest: 'asset-manifest.json',
     rolldownOptions: {
       output: {

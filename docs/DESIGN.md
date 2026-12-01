@@ -301,6 +301,16 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   사본은 "있다/없다"를 판단해 쓰는 데 쓰지 않는다(쓰기는 문서 하나라 읽고 고칠 일이 없다). 점검은 증상이 아니라 구조로 한다(V4 교훈 - `inspect-mirror`).
 - 환경설정 '앱' 탭 **'이 기기 사본 다시 받기'**(`resetMirror` - 지우고 처음부터). **로그아웃하면 그 계정의 사본을 지운다**(`wipeMirror` - 공용 PC에 학생 자료를 남기지 않게).
 
+### 6-2b. SPL5(라이트) - 서버 대신 기기 사본 (P66-1 - PLAN 5장 'P65·P66 정한 것' ②⑩)
+같은 코드를 `vite --mode lite`(`npm run dev:lite`·`build:lite` → `dist-lite`)로 만들면 SPL5다. `__LITE__` → `data/lite` `LITE`(상수 - SP5 앱 파일에서는 갈래가 통째로 빠진다).
+- **서버 SDK를 싣지 않는다**: `firebase/app·auth·firestore·messaging` → `src/lite/*`. Timestamp는 진짜와 같은 모양(사본·셈이 쓴다), 자리·물음 만들기는 빈 모양, 읽기·쓰기·구독은 던지고 콘솔 '[lite]'. 다른 Firebase 모듈을 부르면 자동 검사 `tools/lite-check.mjs`가 틀린다.
+- **들어오기**: 로그인 없이 `LITE_USER`(uid `lite` - 개인 공간 `u_lite`, 사본 `sp5-mirror-lite`). 권한·개인 공간 문서가 없다.
+- **사본 = 본 저장소**: 맞추기(`mirror/sync`)에 빈 서버(`mirror/local` `localServer`)를 꽂아 사본에서 꺼낸 것이 전부 · 설정 문서도 사본에(`LITE_MIRRORED` = MIRRORED + settings) ·
+  쓰기는 저장 도우미 `writeOps` → `commitLocal`: 결과를 모두 셈(없는 문서 고치기가 있으면 하나도 안 적고 던짐) → 화면 store에 곧바로 → 사본에 부른 차례대로 적고 풀림. 판(updatedAt)은 늘 앞 판보다 늦게. 영구 지우기 기록은 없다.
+  설정·메모 틀·초기화 설정·백업 기록은 `watchLocalDoc`(사본 문서 하나 듣기)으로. 사본을 지우는 길(로그아웃·다시 받기·꺼내지 못한 사본)은 라이트에서 막는다.
+- **다른 창**(↗ 새 창·팝업창·다른 탭 - 따로 도는 앱)은 BroadcastChannel `sp5-lite`로 바뀐 문서(시각 표시한 모양)를 받아 화면 store에만 넣는다(적은 창이 사본에 이미 적었다).
+- 서버 기능(그룹·대화·Claude 요청·구글 캘린더 큐·오류 보고·공휴일 표·관리자 처음 설정)은 듣지 않는다 - 화면에서 숨기기는 P66-2. 점검 `tools/inspect-lite.mjs`.
+
 ### 6-3. 쓰던 글
 쓰는 칸의 글은 2초 뒤 IndexedDB `drafts`(이 기기만)에 남긴다. 칸을 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'. 저장하면 지운다.
 - P3-2 `data/drafts.ts`: DB `sp5-drafts-{uid}`(계정마다) 저장소 `drafts`, 열쇠 = 칸 열쇠(`note:{sid}:{id}` · 새 칸은 `note:{sid}:new:{날짜|memo}`, 일정은 `event:…`).

@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { holidayNameIn, readHolidayDoc, type HolidayTable } from '../domain/holidays';
 import { setDefaultHolidayCheck } from '../domain/period';
 import { db } from './firebase';
+import { LITE } from './lite';
 import { useSession } from './session';
 
 const CACHE_KEY = 'sp5-holidays';
@@ -48,6 +49,8 @@ const asked = new Map<number, number>();
 
 /** 그 해 표를 서버에서 (세션마다 한 번, 실패하면 1분 뒤 다시) */
 export function requestHolidayYear(year: number): void {
+  // SPL5(라이트): 서버 공휴일 표가 없다 - 앱 안에 싣는 것은 P66-2(그때까지 개인 공휴일만)
+  if (LITE) return;
   // 규칙이 로그인한 사람에게만 읽게 한다 - 로그인 전(과 단위 시험)에는 묻지 않는다
   if (!Number.isFinite(year) || !useSession.getState().user) return;
   const at = asked.get(year);

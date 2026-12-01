@@ -4,6 +4,8 @@
 //   누가 저장했나는 관리자만 읽는 admin/initialSettings에 따로(모두가 읽는 문서에 관리자 메일을 두지 않는다 - P33 ②).
 import { doc, getDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { LITE } from './lite';
+import { watchLocalDoc } from './mirror/local';
 import { personalSpaceId } from './space';
 import { batch, writeOp } from './repo';
 
@@ -12,6 +14,7 @@ export const INITIAL_SETTINGS_ID = 'initialSettings';
 
 /** 내 초기화 설정 문서를 듣는다 (없으면 null). 내가 방금 적은 것도 곧바로 온다 - 💾 뒤 ↩️가 곧바로 그 값으로 */
 export function watchMyReset(uid: string, onData: (data: unknown) => void): () => void {
+  if (LITE) return watchLocalDoc(personalSpaceId(uid), 'settings', RESET_DOC_ID, onData);
   return onSnapshot(
     doc(db, 'spaces', personalSpaceId(uid), 'settings', RESET_DOC_ID),
     (snap) => onData(snap.exists() ? snap.data() : null),
@@ -31,6 +34,11 @@ const initialLogRef = () => doc(db, 'admin', INITIAL_SETTINGS_ID);
 
 /** 관리자 '처음 설정'을 듣는다 (없으면 null) - '초기화'가 내 것 다음으로 가는 값 */
 export function watchInitialSettings(onData: (data: unknown) => void): () => void {
+  // SPL5(라이트): 관리자 '처음 설정'이 없다(서버) - 앱 기본값
+  if (LITE) {
+    onData(null);
+    return () => {};
+  }
   return onSnapshot(
     initialRef(),
     (snap) => onData(snap.exists() ? snap.data() : null),
@@ -40,6 +48,7 @@ export function watchInitialSettings(onData: (data: unknown) => void): () => voi
 
 /** 관리자 '처음 설정'을 한 번 읽는다 (새 사용자 - 설정 문서가 없을 때만). 못 읽으면 던진다 */
 export async function loadInitialSettings(): Promise<unknown> {
+  if (LITE) return null;
   const snap = await getDoc(initialRef());
   return snap.exists() ? snap.data() : null;
 }

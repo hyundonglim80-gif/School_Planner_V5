@@ -11,6 +11,7 @@
 import { useEffect } from 'react';
 import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { LITE } from './lite';
 import { newId } from './id';
 import { batch } from './repo';
 import { defaultLabelOps } from './labels';
@@ -34,6 +35,11 @@ function readGroup(id: string, d: Record<string, unknown>): GroupSpace | null {
  * 기억한 그룹까지 지우고 개인 공간으로 넘어갔다. 그동안은 기억한 그룹으로 그린다(loaded false - chooseSpace가 고른 공간을 믿는다).
  */
 export function watchMySpaces(uid: string): () => void {
+  // SPL5(라이트): 함께 쓰는 그룹은 서버 기능이라 없다 - 든 그룹 없음으로 곧바로
+  if (LITE) {
+    useMySpaces.setState({ groups: [], loaded: true, offline: false });
+    return () => {};
+  }
   useMySpaces.setState({ groups: rememberedGroups(uid), loaded: false, offline: false });
   const q = query(collection(db, 'spaces'), where(`members.${uid}`, 'in', ['owner', 'member']));
   return onSnapshot(

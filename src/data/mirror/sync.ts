@@ -17,18 +17,24 @@
 import { useEffect } from 'react';
 import { Timestamp } from 'firebase/firestore';
 import { addDays, todayStr } from '../../domain/dateUtils';
+import { LITE } from '../lite';
+import type { WriteContext, WriteOp } from '../repo/ops';
 import { personalSpaceId } from '../space';
 import { knownGroupsOf, useMySpaces } from '../spaceChoice';
 import type { SpaceCollection } from '../types';
 import { compareTime } from './codec';
 import { deleteMirrorDb, emptyMeta, mergeMeta, openMirrorDb, type MirrorDb, type MirrorDrop, type MirrorMeta } from './db';
+import { decodeChange, encodeChange, listenLocalChanges, localServer, postLocalChanges, type LocalChange } from './local';
 import { firestoreServer, OfflineError, type MirrorServer, type ServerPage } from './server';
 import {
   applyBase,
+  applyWrite,
   baseDoc,
   baseDocs,
+  collKey,
   dropBase,
   hasOverlay,
+  isTracked,
   resetMirrorStore,
   setPersisted,
   setPurgeSink,
@@ -42,7 +48,9 @@ import {
 export const MIRRORED: readonly SpaceCollection[] = ['items', 'labels', 'series', 'timetables', 'lessonDays', 'progress', 'classes', 'attendance', 'notices', 'subjectAttendance', 'seating', 'classHub', 'evaluations', 'quiz'];
 /** 그룹 공간이 받는 것 - 공간마다 있는 것만(DESIGN 4-1, 학급·출결·진도는 개인 공간에만) */
 export const GROUP_MIRRORED: readonly SpaceCollection[] = ['items', 'labels', 'series', 'timetables', 'lessonDays', 'notices', 'evaluations'];
-const collsOf = (sid: string) => (sid.startsWith('g_') ? GROUP_MIRRORED : MIRRORED);
+/** 라이트(SPL5)는 사본이 곧 본 저장소라 설정 문서도 사본에 둔다(SP5는 설정을 구독으로 따로 - data/settingsSync) */
+export const LITE_MIRRORED: readonly SpaceCollection[] = [...MIRRORED, 'settings'];
+const collsOf = (sid: string, lite: boolean) => (sid.startsWith('g_') ? GROUP_MIRRORED : lite ? LITE_MIRRORED : MIRRORED);
 /** 지운 표시(deletedAt)가 있는 컬렉션 - 영구 지우기를 서버와 견준다 (lessonDays는 날짜 문서라 지우지 않는다) */
 const WITH_TRASH = new Set<string>(['items', 'labels', 'series', 'timetables', 'progress', 'classes', 'seating', 'evaluations']);
 
@@ -81,6 +89,8 @@ export interface MirrorOptions {
   noDisk?: boolean;
   /** 처음 받기 한 쪽 크기 (시험) */
   pageSize?: number;
+  /** 라이트(SPL5)처럼 - 빈 서버·설정 문서도 사본에·다른 창 듣기 (부품 시험만 - 앱은 라이트 빌드인가로 정한다) */
+  lite?: boolean;
 }
 
 class Engine {
@@ -89,14 +99,23 @@ class Engine {
   readonly dbReady: Promise<MirrorDb | null>;
   readonly runners: Runner[] = [];
   private readonly onOnline = () => this.runners.forEach((r) => r.wake());
+  /** 라이트: 다른 창이 적은 것 듣기 끊기 */
+  private readonly stopLocal: () => void;
+  /** 라이트: 사본에 적기를 부른 차례대로 (commitLocal) */
+  localChain: Promise<void> = Promise.resolve();
 
   readonly uid: string;
   readonly server: MirrorServer;
   readonly today: string;
   readonly pageSize: number;
+  readonly lite: boolean;
 
   constructor(uid: string, opts: MirrorOptions) {
-    const { server = firestoreServer, today = todayStr(), spaces = [personalSpaceId(uid)], noDisk = false, pageSize = PAGE_SIZE } = opts;
+    const { today = todayStr(), spaces = [personalSpaceId(uid)], noDisk = false, pageSize = PAGE_SIZE } = opts;
+    // 앱 파일에서는 상수(LITE)라 SP5에는 라이트 갈래가 빠진다 - opts.lite는 부품 시험(MODE test)만 듣는다
+    const lite = LITE || (import.meta.env.MODE === 'test' && opts.lite === true);
+    const server = opts.server ?? (lite ? localServer : firestoreServer);
+    this.lite = lite;
     this.uid = uid;
     this.server = server;
     this.today = today;
@@ -125,7 +144,9 @@ class Engine {
       this.persist(key.slice(0, cut), key.slice(cut + 1), new Map(), [drop], null);
     });
     if (typeof window !== 'undefined') window.addEventListener('online', this.onOnline);
-    for (const sid of spaces) for (const coll of collsOf(sid)) this.runners.push(new Runner(this, sid, coll));
+    // 라이트: 다른 창(↗ 새 창·팝업창·다른 탭)이 적은 것 - 그 창이 사본에 이미 적었다, 화면 store에만
+    this.stopLocal = lite ? listenLocalChanges((changes) => applyLocalChanges(changes)) : () => {};
+    for (const sid of spaces) for (const coll of collsOf(sid, lite)) this.runners.push(new Runner(this, sid, coll));
     for (const r of this.runners) void r.start();
   }
 
@@ -141,7 +162,7 @@ class Engine {
     const have = new Set(this.runners.map((r) => r.sid));
     for (const sid of spaces) {
       if (have.has(sid)) continue;
-      for (const coll of collsOf(sid)) {
+      for (const coll of collsOf(sid, this.lite)) {
         const r = new Runner(this, sid, coll);
         this.runners.push(r);
         void r.start();
@@ -175,6 +196,7 @@ class Engine {
     this.stopped = true;
     for (const r of this.runners) r.stop();
     setPurgeSink(null);
+    this.stopLocal();
     if (typeof window !== 'undefined') window.removeEventListener('online', this.onOnline);
     this.db?.close();
     this.db = null;
@@ -229,7 +251,8 @@ class Runner {
         // 꺼내지 못하는 사본은 다음에 새로 받게 지워 둔다(이 탭은 메모리로만, 처음부터 받는다)
         this.engine.lose(e);
         this.meta = emptyMeta();
-        void deleteMirrorDb(this.engine.uid).catch(() => {});
+        // 라이트는 사본이 본 저장소다 - 지우면 자료를 잃는다. 두고 메모리로만(다음에 열 때 다시 꺼내 본다)
+        if (!this.engine.lite) void deleteMirrorDb(this.engine.uid).catch(() => {});
       }
     }
     await this.catchUp();
@@ -415,6 +438,8 @@ export function stopMirror(): void {
 
 /** 이 계정의 사본을 지운다 (로그아웃 - 공용 PC에 학생 자료를 남기지 않는다). 돌고 있으면 먼저 멈춘다 */
 export async function wipeMirror(uid: string): Promise<void> {
+  // 라이트는 사본이 본 저장소 - 로그아웃이 없고, 지우면 되돌릴 곳이 없다
+  if (LITE) throw new Error('SPL5(라이트)는 기기 사본을 지우지 않습니다');
   if (running?.uid === uid) stopMirror();
   await deleteMirrorDb(uid);
 }
@@ -424,6 +449,8 @@ export async function wipeMirror(uid: string): Promise<void> {
  * 다른 탭은 사본을 비켜 주고 메모리로만 이어 간다(새로고침하면 새 사본을 쓴다).
  */
 export async function resetMirror(opts: MirrorOptions = {}): Promise<void> {
+  // 라이트는 다시 받을 서버가 없다 - 지우면 자료를 잃는다
+  if (LITE) throw new Error('SPL5(라이트)는 기기 사본을 다시 받지 않습니다');
   if (!running) return;
   const { uid } = running;
   // 받던 공간 그대로 - useMirrorSync는 그룹 목록이 바뀔 때만 맞추므로, 개인 공간만 다시 시작하면 그룹 화면이 새로고침할 때까지 빈다
@@ -434,6 +461,82 @@ export async function resetMirror(opts: MirrorOptions = {}): Promise<void> {
   } finally {
     startMirror(uid, { spaces, ...opts });
   }
+}
+
+// ─────────────── 라이트(SPL5) 쓰기 - 서버 대신 이 기기 사본에 ───────────────
+
+const timeOfDoc = (doc: Plain | null | undefined) => (doc?.updatedAt ?? null) as Timestamp | null;
+
+/** 판은 늘 앞의 판보다 늦게 - 기기 시계가 뒤로 가도(시간대·손으로 바꿈) 쓴 것이 '늦은 판이 이긴다'에 밀려 버려지지 않게 */
+function stampAfter(doc: Plain, before: Plain | null): Plain {
+  const prev = timeOfDoc(before);
+  const t = timeOfDoc(doc);
+  if (!prev || !t || compareTime(t, prev) > 0) return doc;
+  return { ...doc, updatedAt: Timestamp.fromMillis(prev.toMillis() + 1) };
+}
+
+/** 다른 창이 적은 것을 화면 store에 (사본에는 그 창이 이미 적었다) */
+function applyLocalChanges(changes: readonly LocalChange[]) {
+  for (const c of changes) {
+    const { sid, coll, put, drop } = decodeChange(c);
+    if (!isTracked(sid, coll)) continue;
+    if (put.size > 0) applyBase(sid, coll, put);
+    if (drop.length > 0) dropBase(sid, coll, drop);
+  }
+}
+
+/**
+ * 라이트(SPL5) 쓰기 - 저장 도우미(data/repo writeOps)가 서버 대신 부른다.
+ *   1. 결과를 모두 셈한다. 없는 문서를 고치는 쓰기(update)가 하나라도 있으면 아무것도 적지 않고 던진다(Firestore 묶음처럼 다 되거나 하나도 안 되거나).
+ *   2. 화면 store에 곧바로 넣는다(SP5의 '내 쓰기는 화면에 먼저'와 같은 때 - 부른 그 자리에서).
+ *   3. 사본(IndexedDB)에 부른 차례대로 적고, 다 적으면 풀린다. 다른 창에도 알린다.
+ * 사본을 열지 못한 브라우저(사생활 보호 창 등)는 메모리에만 남는다 - 던져서 저장 실패 안내가 뜨게 한다.
+ */
+export function commitLocal(ops: readonly WriteOp[], ctx: WriteContext): Promise<void> {
+  const engine = running;
+  if (!engine || engine.stopped) return Promise.reject(Object.assign(new Error('기기 저장소가 열리지 않아 적을 수 없다'), { code: 'unavailable' }));
+  // 1. 셈 (같은 문서를 여러 번 고치면 앞 결과 위에)
+  const next = new Map<string, { sid: string; coll: string; docs: Map<string, Plain | null>; before: Map<string, Plain | null> }>();
+  for (const op of ops) {
+    const key = collKey(op.at.sid, op.at.coll);
+    let group = next.get(key);
+    if (!group) next.set(key, (group = { sid: op.at.sid, coll: op.at.coll, docs: new Map(), before: new Map() }));
+    const before = group.docs.has(op.at.id) ? group.docs.get(op.at.id)! : (baseDoc(op.at.sid, op.at.coll, op.at.id) ?? null);
+    if (!group.before.has(op.at.id)) group.before.set(op.at.id, before);
+    const after = applyWrite(before, op, ctx);
+    if (after === undefined) {
+      return Promise.reject(Object.assign(new Error(`없는 문서를 고치려 했다: ${key}/${op.at.id}`), { code: 'not-found' }));
+    }
+    group.docs.set(op.at.id, after === null ? null : stampAfter(after, before));
+  }
+  // 2. 화면 store
+  const writes: { sid: string; coll: string; put: Map<string, Plain>; drop: MirrorDrop[] }[] = [];
+  for (const { sid, coll, docs, before } of next.values()) {
+    const put = new Map<string, Plain>();
+    const drop: MirrorDrop[] = [];
+    for (const [id, doc] of docs) {
+      if (doc) put.set(id, doc);
+      else if (before.get(id)) drop.push({ id, upTo: null });
+    }
+    if (!isTracked(sid, coll)) trackColl(sid, coll);
+    if (put.size > 0) applyBase(sid, coll, put);
+    if (drop.length > 0) dropBase(sid, coll, drop);
+    writes.push({ sid, coll, put, drop });
+  }
+  // 3. 사본 - 부른 차례대로 (IndexedDB 트랜잭션은 연 차례대로 돈다 - 앞 쓰기를 기다려 연다)
+  const done = engine.localChain.then(async () => {
+    const db = await engine.dbReady;
+    if (!db || engine.db !== db) throw Object.assign(new Error('이 브라우저는 기기에 저장할 수 없어 창을 닫으면 사라집니다'), { code: 'unavailable' });
+    try {
+      await Promise.all(writes.map((w) => db.save(w.sid, w.coll, w.put, w.drop, null)));
+    } catch (e) {
+      engine.lose(e);
+      throw e;
+    }
+    postLocalChanges(writes.map((w) => encodeChange(w.sid, w.coll, w.put, w.drop)));
+  });
+  engine.localChain = done.catch(() => {});
+  return done;
 }
 
 /** 지금 도는 것 (시험·점검) */
