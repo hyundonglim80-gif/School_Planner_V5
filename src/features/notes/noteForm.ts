@@ -2,7 +2,7 @@
 //
 // - 📅 날짜 링크(P10-3 - 메모 하나로): 메모 하나에 날짜 여러 개, 그 날마다 하루 '메모' 칸에 보인다. 날짜가 없으면 메모 화면에만.
 //   적기는 domain/noteDates(date = 가장 이른 날, dates = 둘 이상일 때만). 옛 '기록 → 메모' 표시(fromDate)는 적지 않는다.
-// - 첫·마지막 줄 '#라벨'(domain/hashLabels): 저장할 때 라벨로 붙이고 그 줄은 글에서 뗀다 - 사용자가 적은 지시라 본문을 바꾸는 것이 맞다.
+// - 첫·마지막 줄 '@라벨'(domain/hashLabels): 저장할 때 라벨로 붙이고 그 줄은 글에서 뗀다 - 사용자가 적은 지시라 본문을 바꾸는 것이 맞다.
 //   목록에 없는 이름과 '+ 새 라벨'은 저장할 때 항목과 한 묶음으로 만든다(data/labels ensureLabelOps - actions.ts).
 // - 저장 = 바뀐 칸만(원칙 1). 고치던 항목의 완료·즐겨찾기는 누르는 즉시 그 칸만 저장하므로 여기 견주지 않는다(새 항목만 처음 저장 때 함께).
 // - 글은 앞뒤 빈칸만 다듬어 적는다(V4 그대로).
@@ -91,7 +91,7 @@ export function sameNoteForm(a: NoteForm, b: NoteForm, isNew: boolean): boolean 
 
 /**
  * 저장이 끝났을 때 칸에 둘 모습 (P22-2 - 저장에 넘긴 모습으로 칸을 덮어 그새 친 글이 사라졌다. Ctrl+S 하고 이어 치는 것이 흔한 습관이라 칸을 잠그지 않는다).
- * now = 지금 칸 · sent = 저장에 넘긴 칸 · saved = 저장된 모습('#라벨' 줄을 뗀 글, 새 라벨까지 이은 라벨).
+ * now = 지금 칸 · sent = 저장에 넘긴 칸 · saved = 저장된 모습('@라벨' 줄을 뗀 글, 새 라벨까지 이은 라벨).
  * 그새 손대지 않은 칸만 저장된 모습으로 바꾼다 - 고친 칸은 그대로 남아 저장 안 한 고침이 된다.
  */
 export function noteFormAfterSave(now: NoteForm, sent: NoteForm, saved: NoteForm): NoteForm {
@@ -106,22 +106,22 @@ export function noteFormAfterSave(now: NoteForm, sent: NoteForm, saved: NoteForm
 export const hasContent = (f: Pick<NoteForm, 'text' | 'attachments' | 'tables'>) => !!f.text.trim() || f.attachments.length > 0 || keptTables(f.tables).length > 0;
 
 export interface SavePlan {
-  /** 적을 글 ('#라벨' 줄을 뗀 뒤 앞뒤 빈칸을 다듬은 것) */
+  /** 적을 글 ('@라벨' 줄을 뗀 뒤 앞뒤 빈칸을 다듬은 것) */
   text: string;
-  /** 붙일 라벨 이름 - '+ 새 라벨'과 '#라벨' (있는 이름이면 그 라벨에 잇는다) */
+  /** 붙일 라벨 이름 - '+ 새 라벨'과 '@라벨' (있는 이름이면 그 라벨에 잇는다) */
   names: string[];
 }
 
-/** 저장 직전: 첫·마지막 줄 '#라벨'을 떼고 붙일 이름을 모은다 */
+/** 저장 직전: 첫·마지막 줄 '@라벨'을 떼고 붙일 이름을 모은다 */
 export function savePlanOf(form: NoteForm): SavePlan {
-  // 글 말고 남는 것(첨부·표)이 있으면 글이 '#라벨' 한 줄뿐이어도 뗀다
+  // 글 말고 남는 것(첨부·표)이 있으면 글이 '@라벨' 한 줄뿐이어도 뗀다
   const hash = takeHashLabels(form.text, { emptyOk: hasContent({ ...form, text: '' }) });
   const names = [...form.newLabels];
   for (const n of hash.names) if (!names.includes(n)) names.push(n);
   return { text: (hash.names.length > 0 ? hash.text : form.text).trim(), names };
 }
 
-/** 라벨 이름 → 있는 라벨인가 ('#라벨' 미리 보기 - 새로 만들 이름은 '(새로 만듦)') */
+/** 라벨 이름 → 있는 라벨인가 ('@라벨' 미리 보기 - 새로 만들 이름은 '(새로 만듦)') */
 export function isKnownLabel(tree: LabelTree, name: string): boolean {
   const has = (n: string) => tree.list.some((l) => l.name.trim() === n);
   if (has(name)) return true;
@@ -130,7 +130,7 @@ export function isKnownLabel(tree: LabelTree, name: string): boolean {
   return !!pair && has(pair.parent) && has(pair.child);
 }
 
-/** 새 항목 문서 (labelIds는 #라벨·새 라벨까지 합친 것) */
+/** 새 항목 문서 (labelIds는 @라벨·새 라벨까지 합친 것) */
 export function createNoteData(form: NoteForm, text: string, labelIds: string[], order: string, now = Date.now()): Editable<'items'> {
   return {
     kind: 'note',
@@ -170,7 +170,7 @@ export function noteEditChanges(item: ItemDoc, form: NoteForm, text: string, lab
 /**
  * 칸을 연 때(또는 마지막으로 저장한 때 - base)와 견줘 **이 기기가 바꾼** 항목 칸 (P14-6 ■3 - 두 기기).
  * 저장은 이 칸만 적는다 - 손대는 동안 다른 기기가 고친 칸(제목·라벨·날짜 …)을 옛 값으로 되돌리지 않게.
- * ('#라벨' 줄·'+ 새 라벨'로 붙는 라벨은 saveNote가 더한다)
+ * ('@라벨' 줄·'+ 새 라벨'로 붙는 라벨은 saveNote가 더한다)
  */
 export function noteEditedKeys(base: NoteForm, form: NoteForm): Set<string> {
   const keys = new Set<string>();

@@ -19,7 +19,7 @@ const item = (more: Partial<ItemDoc> = {}): ItemDoc =>
   ({ id: 'n1', kind: 'note', date: '2026-10-08', text: '회의', labelIds: ['L1'], order: 'a0', ...more }) as unknown as ItemDoc;
 
 describe('저장이 끝난 뒤 칸 (P22-2)', () => {
-  const sent = { ...newNoteForm('2026-10-08', tree), text: '글\n#상담', newLabels: ['새 라벨'] };
+  const sent = { ...newNoteForm('2026-10-08', tree), text: '글\n@상담', newLabels: ['새 라벨'] };
   const saved = { ...sent, text: '글', labelIds: ['L1', 'L2', 'L9'], newLabels: [] };
 
   it('그새 손대지 않았으면 저장된 모습 그대로', () => {
@@ -27,8 +27,8 @@ describe('저장이 끝난 뒤 칸 (P22-2)', () => {
   });
 
   it('그새 고친 칸은 고친 그대로, 나머지 칸은 저장된 모습으로', () => {
-    const now = { ...sent, text: '글\n#상담\n더 친 글' };
-    expect(noteFormAfterSave(now, sent, saved)).toEqual({ ...saved, text: '글\n#상담\n더 친 글' });
+    const now = { ...sent, text: '글\n@상담\n더 친 글' };
+    expect(noteFormAfterSave(now, sent, saved)).toEqual({ ...saved, text: '글\n@상담\n더 친 글' });
   });
 
   it('그새 붙인 첨부도 남는다', () => {
@@ -85,19 +85,22 @@ describe('새 칸', () => {
   });
 });
 
-describe('#라벨·새 라벨', () => {
-  it('첫·마지막 줄 #이름은 떼고 이름을 모은다 (새 라벨이 먼저, 겹치면 하나)', () => {
-    const form = { ...newNoteForm(null, tree), text: '#회의\n오늘 할 일\n#학급 #새것', newLabels: ['새것', '따로'] };
+describe('@라벨·새 라벨', () => {
+  it('첫·마지막 줄 @이름은 떼고 이름을 모은다 (새 라벨이 먼저, 겹치면 하나)', () => {
+    const form = { ...newNoteForm(null, tree), text: '@회의\n오늘 할 일\n@학급 @새것', newLabels: ['새것', '따로'] };
     expect(savePlanOf(form)).toEqual({ text: '오늘 할 일', names: ['새것', '따로', '회의', '학급'] });
   });
-  it('첨부·표가 있으면 글이 #줄 하나뿐이어도 라벨로 (10-19 #업무-출장)', () => {
-    const base = { ...newNoteForm(null, tree), text: '#업무-출장' };
+  it('첨부·표가 있으면 글이 @줄 하나뿐이어도 라벨로 (10-19 @업무-출장)', () => {
+    const base = { ...newNoteForm(null, tree), text: '@업무-출장' };
     expect(savePlanOf({ ...base, attachments: [{ name: 'a', url: 'u', type: 'file' }] })).toEqual({ text: '', names: ['업무-출장'] });
     // 글뿐이면 그대로 둔다 (지우면 빈 메모가 된다)
-    expect(savePlanOf(base)).toEqual({ text: '#업무-출장', names: [] });
+    expect(savePlanOf(base)).toEqual({ text: '@업무-출장', names: [] });
   });
-  it('#줄이 없으면 글은 앞뒤 빈칸만 다듬는다', () => {
-    expect(savePlanOf({ ...newNoteForm(null, tree), text: '  글 #가운데 \n' })).toEqual({ text: '글 #가운데', names: [] });
+  it('@줄이 없으면 글은 앞뒤 빈칸만 다듬는다', () => {
+    expect(savePlanOf({ ...newNoteForm(null, tree), text: '  글 @가운데 \n' })).toEqual({ text: '글 @가운데', names: [] });
+  });
+  it("예전 기호 '#' 줄은 라벨이 아니라 글 그대로 (12-03 메모 요청 #215)", () => {
+    expect(savePlanOf({ ...newNoteForm(null, tree), text: '글\n#회의' })).toEqual({ text: '글\n#회의', names: [] });
   });
 });
 

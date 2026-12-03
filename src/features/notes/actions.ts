@@ -14,14 +14,14 @@ import { claudeRunField } from './claudeRunPrefs';
 
 const KEEP = '적은 내용은 칸에 남아 있습니다.';
 
-/** 저장한 것 - 칸이 '#라벨'을 뗀 글과 붙은 라벨로 바뀐다 (V4 그대로) */
+/** 저장한 것 - 칸이 '@라벨'을 뗀 글과 붙은 라벨로 바뀐다 (V4 그대로) */
 export interface NoteSaved {
   id: string;
   text: string;
   labelIds: string[];
 }
 
-/** '#라벨'·'+ 새 라벨' → 라벨 id (없는 이름은 새 라벨 - 항목과 한 묶음으로 적을 쓰기) */
+/** '@라벨'·'+ 새 라벨' → 라벨 id (없는 이름은 새 라벨 - 항목과 한 묶음으로 적을 쓰기) */
 function labelsFor(sid: string, form: NoteForm, tree: LabelTree): { text: string; labelIds: string[]; ops: WriteOp[] } {
   const plan = savePlanOf(form);
   const made = ensureLabelOps(sid, 'note', plan.names, tree.list, { splitParent: true });
@@ -45,7 +45,7 @@ export async function createNote(sid: string, form: NoteForm, tree: LabelTree, o
 /** 고친 메모 저장 = 바뀐 칸만(새 라벨과 한 묶음 - 날짜 링크도 칸 하나처럼). 바뀐 것이 없으면 null (쓰지 않는다) */
 export async function saveNote(sid: string, item: ItemDoc, form: NoteForm, tree: LabelTree, edited?: ReadonlySet<string>): Promise<NoteSaved | null> {
   const { text, labelIds, ops } = labelsFor(sid, form, tree);
-  // edited = 이 기기가 바꾼 칸만(P14-6 ■3 - noteEditedKeys). '#라벨' 줄·'+ 새 라벨'로 라벨이 붙으면 라벨도 바꾼 것
+  // edited = 이 기기가 바꾼 칸만(P14-6 ■3 - noteEditedKeys). '@라벨' 줄·'+ 새 라벨'로 라벨이 붙으면 라벨도 바꾼 것
   const only = edited && labelIds.length > form.labelIds.length ? new Set([...edited, 'labelIds']) : edited;
   const changes = noteEditChanges(item, form, text, labelIds, only);
   if (Object.keys(changes).length === 0 && ops.length === 0) return null;

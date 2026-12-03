@@ -117,7 +117,7 @@ V4에서 사고가 났거나 코드가 불어난 자리마다 원칙 하나씩 �
 - `props`는 바뀌면 여섯 칸을 모두 채워 적고, 읽기는 `domain/labels` `labelProps`(적지 않은 `calendar` = 켜짐 - V4 `normalizeEventLabel`과 같다).
 - `color`는 색 이름(`blue`·`green`…, `domain/labels` `LABEL_COLORS` - V4 표 그대로, 모르는 색은 회색).
 - 쓰기는 `data/labels`: 라벨 관리 창의 저장 = **바뀐 라벨 문서의 바뀐 칸만**(`labelSaveOps` - 차례는 옮긴 것만 `rekeyOrders`), 새 라벨은 그 종류의 맨 뒤,
-  쓰는 칸의 새 라벨·'#라벨'은 `ensureLabelOps`로 항목과 한 묶음. 라벨이 없는 공간에 기본 라벨을 저절로 넣지 않는다(라벨 관리의 '기본 라벨 넣기', id `dflt_…`).
+  쓰는 칸의 새 라벨·'@라벨'(12-03 #215 - 옛 '#')은 `ensureLabelOps`로 항목과 한 묶음. 라벨이 없는 공간에 기본 라벨을 저절로 넣지 않는다(라벨 관리의 '기본 라벨 넣기', id `dflt_…`).
 
 ### 4-4. `series/{id}` — 반복
 

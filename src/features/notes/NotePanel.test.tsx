@@ -1,4 +1,4 @@
-// 메모 칸 - 새로(맨 위 라벨·연 날 맨 뒤·저장하면 수정 칸)·#라벨(새 라벨과 한 묶음)·'+ 새 라벨'·고치기 = 바뀐 칸만·
+// 메모 칸 - 새로(맨 위 라벨·연 날 맨 뒤·저장하면 수정 칸)·@라벨(새 라벨과 한 묶음)·'+ 새 라벨'·고치기 = 바뀐 칸만·
 // 📅 날짜 링크(칩 여러 개 - P10-3)·완료/즐겨찾기(고치던 항목은 곧바로 그 칸만)·체크리스트·손대기 전에는 다른 기기 고침을 따라감·저장 안 한 글 ·
 // 보기 칸(11-09 - 있는 메모는 내용만, ✏️ 수정 = 수정 칸). 고치기 시험은 곧바로 수정 칸(edit: true)으로 연다 - 보기 칸은 따로 'view: true'.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -170,10 +170,10 @@ describe('새 메모', () => {
     expect((lastOps()[0] as { data: Record<string, unknown> }).data).toMatchObject({ done: true, favorite: true });
   });
 
-  it('첫·마지막 줄 #라벨: 미리 보이고, 저장하면 줄을 떼고 라벨로 - 없는 이름은 새 라벨과 한 묶음, 칸도 그렇게 바뀐다', async () => {
+  it('첫·마지막 줄 @라벨: 미리 보이고, 저장하면 줄을 떼고 라벨로 - 없는 이름은 새 라벨과 한 묶음, 칸도 그렇게 바뀐다', async () => {
     seed();
     render(<Host initial={{ sid: SID, date: DAY }} />);
-    type('오늘 상담\n#상담 #새라벨');
+    type('오늘 상담\n@상담 @새라벨');
     expect([...document.querySelectorAll<HTMLElement>('[data-hash-label]')].map((e) => [e.dataset.hashLabel, !!e.dataset.new])).toEqual([
       ['상담', false],
       ['새라벨', true],
@@ -192,6 +192,22 @@ describe('새 메모', () => {
     act(() => applyBase(SID, 'items', new Map([[ops[1].at.id, { ...base, ...data }]])));
     expect(textInput().value).toBe('오늘 상담');
     expect(anyWindowUnsaved()).toBe(false);
+  });
+
+  it("'@'는 학생 목록 기호이기도 하다 - '@이름'들뿐인 줄에 맞는 학생이 없으면 목록을 띄우지 않는다 (12-03 #215)", () => {
+    seed();
+    render(<Host initial={{ sid: SID, date: DAY }} />);
+    const list = () => document.querySelector('[data-student-mention]');
+    // 글 중간의 '@' = 학생 목록 (이 시험은 명렬표가 없어 '명렬표가 없습니다')
+    type('오늘 @김');
+    expect(list()).not.toBeNull();
+    // 라벨만 적은 줄이면 띄우지 않는다
+    type('오늘 상담\n@상담');
+    expect(list()).toBeNull();
+    expect(document.querySelector('[data-hash-label="상담"]')).not.toBeNull();
+    // '@'만 친 때는 아직 라벨 줄이 아니다 - 목록
+    type('@');
+    expect(list()).not.toBeNull();
   });
 
   it("'+ 새 라벨'로 적은 이름도 저장할 때 만든다", async () => {
@@ -550,12 +566,12 @@ describe('저장하는 동안 친 글 (P22-2)', () => {
     });
   });
 
-  it('그새 고친 칸만 남긴다 - 손대지 않은 글은 저장된 모습으로(#라벨 줄을 뗀다)', async () => {
+  it('그새 고친 칸만 남긴다 - 손대지 않은 글은 저장된 모습으로(@라벨 줄을 뗀다)', async () => {
     seed();
     render(<Host initial={{ sid: SID, date: DAY }} />);
-    type('오늘 상담\n#상담');
+    type('오늘 상담\n@상담');
     const finish = saveHeld();
-    // 그새 라벨을 하나로 바꾼다 (P35 전에는 제목 칸을 고쳤다) - 저장은 '#상담'까지 둘을 붙였다
+    // 그새 라벨을 하나로 바꾼다 (P35 전에는 제목 칸을 고쳤다) - 저장은 '@상담'까지 둘을 붙였다
     fireEvent.click(q('[data-label-pick="L2"]'));
     await finish();
     const made = lastOps()[0] as { at: { id: string }; data: Record<string, unknown> };

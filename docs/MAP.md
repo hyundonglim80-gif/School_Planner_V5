@@ -233,7 +233,7 @@
   `NotePanel.tsx`(`[data-note-panel=new|edit|note-mode=view|edit|note-id|note-dates(쉼표로)|note-flag=done|favorite|note-date-chip|note-date-remove|note-date-add|note-dates-empty|note-text-input|checklist-toggle|hash-preview|hash-label|note-save|note-delete|note-close]` - + 날짜 = `ui/MiniCalendarPicker` trigger·marked, 빈 글 저장 = 지우기(P10-5)) ·
   보기 칸(11-09 - 있는 메모는 먼저 내용만, `params.edit`이면 곧바로 수정 칸 `[data-note-view|note-view-head|note-view-chip(=라벨 id, 완료)|note-view-date|note-view-title|note-view-body|note-view-empty|note-edit]`) ·
   `CheckLinesOverlay.tsx`(쓰는 칸 체크리스트 - 같은 글을 글 칸 아래에 그려 ☑ 줄긋기·▲▼ `[data-check-backdrop|check-row|check-state|check-up|check-down]`, 글 칸 `[data-check-mode]`, 셈 `domain/checkLines` `toggleCheckMoving`·`moveCheckLine` - P10-5) ·
-  `noteForm.ts`(순수 - 칸 ↔ 문서, 날짜 칩 `dates`, '#라벨'·새 라벨 `savePlanOf`) · `noteOps.ts`(순수 - 즐겨찾기 먼저·▲▼ 무리 안·체크 줄·메모 화면 차례) ·
+  `noteForm.ts`(순수 - 칸 ↔ 문서, 날짜 칩 `dates`, '@라벨'(12-03 #215 - 옛 '#')·새 라벨 `savePlanOf`) · `noteOps.ts`(순수 - 즐겨찾기 먼저·▲▼ 무리 안·체크 줄·메모 화면 차례) ·
   **📋 메모 틀**(P36-2): `NoteTemplateMenu.tsx`(수정 칸 '메모 내용' 줄 단추 `NoteTemplateButton` `[data-note-template-open=open|closed]` + 글 칸 위에 펴는 목록 `[data-note-template-menu(=개수|loading)|note-template(=id)|note-template-use|note-template-rename|note-template-name-input|note-template-move=up|down|note-template-remove|note-template-save|note-template-empty|note-template-close]`, ESC는 목록만) ·
   NotePanel `fillFromTemplate`(글·표가 있으면 묻는다) · `useNoteTemplates.ts`(처음 쓸 때 듣기, 계정이 바뀌면 비움) · `data/noteTemplates.ts`(`settings/noteTemplates` 듣기·merge 쓰기 + 되돌리기) · 순수 `domain/noteTemplate.ts`(읽기·☑ → ☐·이름 = 첫 줄·라벨 풀기·채우기·쓰기 칸·▲▼·한도) ·
   `actions.ts`(`createNote`·`saveNote`(새 라벨과 한 묶음)·`setNoteDone`·`setNoteFavorite`·`moveNoteInList`·`toggleNoteCheckLine`·`deleteNote`) ·
@@ -261,7 +261,7 @@
   `tools/inspect-data.mjs`(P2-1: 앱 모듈로 저장 도우미·안내 되돌리기·Ctrl+Z) · `tools/inspect-mirror.mjs`(P2-2: 서버를 막고 사본으로 먼저·다른 탭/기기 2초·IndexedDB 지움/막힘에도 서버 자료·다시 받기·로그아웃 지움) ·
   `tools/inspect-labels.mjs`(P2-3: 라벨 관리 창 - 이름 바꾸기 = 서버 문서 하나·다른 기기 고침이 들어옴·ESC 묻기·붙은 수·빈 라벨 정리·추가·되돌리기) ·
   `tools/inspect-events.mjs`(P3-1: 일정 카드·완료·순서·추가·고치기·날짜 옮기기·빠른 입력·⏰·지우기·되돌리기·Ctrl+Z·앱 안 알림·단축키 새 일정(PC ＋ 새로 없음) - 저장마다 서버 문서 하나, 63항목) ·
-  `tools/inspect-notes.mjs`(P3-2: 기록 카드·완료·즐겨찾기·체크 줄·순서·지우기·새 기록 칸·#라벨·고치기·날짜 빼기 = 같은 문서의 date·되돌리기·체크리스트·단축키 새 기록·메모·쓰던 글 보관 - 61항목) ·
+  `tools/inspect-notes.mjs`(P3-2: 기록 카드·완료·즐겨찾기·체크 줄·순서·지우기·새 기록 칸·@라벨·고치기·날짜 빼기 = 같은 문서의 date·되돌리기·체크리스트·단축키 새 기록·메모·쓰던 글 보관 - 61항목) ·
   `tools/inspect-table.mjs`(P48 - 세션마다 늘린다: ▦ 표·Tab 새 행·Ctrl+S·서버·카드·빈 표 · 고르기 띠·숫자 키 안 샘·한글 조합(CDP)·범위·Delete·↶·Ctrl+Z·ESC 셋) · `tools/inspect-attach.mjs`(P4-2: 구글 API는 page.route 흉내 - 만료 토큰 묻는 창·캡처/파일 = 드라이브·표 먼저·칸 고치기·카드·크게 보기·클립보드 칸 - 47항목, 컨테이너는 로그인 창 열림을 건너뛴다) ·
   `tools/inspect-forward.mjs`(P3-3: 오늘 칸 ↪·carrying 한 번·다시 열면 쓰지 않음·끝내기 = 오늘로·→ 오늘로·학교 탭·지난 일정 줄·단축키 - 48항목, 날짜는 이 기기의 오늘) ·
   `tools/inspect-groups.mjs`(P3-3: 기간 한 문서·(k/n)·그날만 완료·이 날만/이 날부터·통째로 옮기기, 반복 만들기·이 날부터 고치기·지우기 - 41항목, 2027-03) · `tools/inspect-multi.mjs`(P3-3: Ctrl·Shift·완료·라벨·옮기기(기간은 고른 날만)·지우기·ESC·⋮ - 26항목, 2027-04).
