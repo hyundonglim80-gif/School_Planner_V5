@@ -5,6 +5,7 @@
 //            창을 여는 단축키는 창 목록의 같은 id 창을 연다 - 창을 등록하면 단축키도 저절로 선다.
 // 글을 칠 때(입력칸·글 칸)는 Ctrl·Alt 없는 단축키를 듣지 않는다(글자가 먹히지 않으면 곤란하다) - F키는 듣고, Backspace·Delete는 늘 글 지우기(P34 domain/shortcuts worksWhileTyping).
 // 단추·카드에 초점이 있으면 Ctrl·Alt 없는 Space·Enter 단축키를 듣지 않는다(그것을 누르기 - #149 한눈에 = Space).
+//   다만 마우스·손가락으로 누른 단추에 남은 초점은 빼고 단축키를 듣는다(#217 - 월간 탭을 누른 뒤 Space = 오늘로가 월간 탭을 다시 눌렀다).
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -30,6 +31,7 @@ import {
 import { runCustomShortcut } from './customShortcuts';
 import type { PressTargets } from '../domain/pressTarget';
 import { isSaveKey } from '../ui/useSaveKey';
+import { pressedByPointer, setPressKeyClaim, trackPointerPress } from '../ui/pointerPress';
 import { showToast } from './toast';
 import { goToday, setScope, setToggle, stepDate, stepScope, useNav } from './nav';
 import { toggleThemeMode } from './theme';
@@ -192,7 +194,16 @@ function isTypingTarget(t: EventTarget | null): boolean {
 const PRESS_TARGET =
   'button, a[href], summary, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], input[type="checkbox"], input[type="radio"], input[type="button"], input[type="submit"], input[type="reset"]';
 function isPressTarget(t: EventTarget | null): boolean {
-  return t instanceof HTMLElement && t.matches(PRESS_TARGET);
+  // 마우스·손가락으로 누른 단추에 남은 초점은 키보드로 누르기가 아니다 (메모 요청 #217 - ui/pointerPress)
+  return t instanceof HTMLElement && t.matches(PRESS_TARGET) && !pressedByPointer(t);
+}
+
+/** 이 수식키 없는 Space·Enter를 받을 단축키가 있나 - 마우스로 누른 카드(ui/pressKeys)가 키를 넘길지 묻는다 (#217) */
+function claimsPressKey(e: KeyboardEvent): boolean {
+  const state = useShortcutOverrides.getState();
+  return allBindings(resolveBindings(state.overrides), extraBindingsOf(state)).some(
+    ({ action, binding }) => !binding.ctrl && !binding.alt && (binding.key === 'Space' || binding.key === 'Enter') && matchesEvent(binding, e, action),
+  );
 }
 
 /** 새 창으로 옮긴 창·팝업창(app/PopoutShell)이 듣는 단축키 - 화면이 없어 화면·날짜 단축키는 할 일이 없다.
@@ -224,7 +235,8 @@ export function handleAppKeyDown(e: KeyboardEvent, only?: ReadonlySet<ShortcutId
     // 입력칸에 글자를 쓰는 중이면 수식키 없는 단축키는 무시한다(F키는 듣고, Backspace·Delete는 수식키가 있어도 글 지우기 - P34). 되돌리기는 글 칸에서는 글 되돌리기가 먼저.
     if (typing && (!worksWhileTyping(binding) || id === 'undo')) continue;
     // 단추·카드·링크에 초점이 있으면 수식키 없는 Space·Enter는 그것을 누르기다(키보드로 누르기 - ui/pressKeys, P22-7).
-    // #149에서 한눈에 화면 기본 키가 Space가 되어, 카드를 Space로 열면 한눈에로도 가 버렸다
+    // #149에서 한눈에 화면 기본 키가 Space가 되어, 카드를 Space로 열면 한눈에로도 가 버렸다.
+    // 마우스로 누른 단추에 남은 초점은 빼고 단축키 (#217 - 월간 탭을 누른 뒤 Space = 오늘로가 월간 탭을 다시 눌렀다)
     if (!binding.ctrl && !binding.alt && (binding.key === 'Space' || binding.key === 'Enter') && isPressTarget(e.target)) continue;
     // 이 판이 모르는 내가 만든 것(나중 판이 더한 것)은 건너뛴다 - 키를 막지 않는다
     if (isCustomShortcutId(id)) {
@@ -240,7 +252,14 @@ export function handleAppKeyDown(e: KeyboardEvent, only?: ReadonlySet<ShortcutId
 export function useAppKeys() {
   useEffect(() => {
     window.addEventListener('keydown', handleAppKeyDown);
-    return () => window.removeEventListener('keydown', handleAppKeyDown);
+    // 마우스로 누른 단추·카드 위의 Space·Enter는 단축키가 먼저 (메모 요청 #217 - ui/pointerPress)
+    const stopPointer = trackPointerPress();
+    const stopClaim = setPressKeyClaim(claimsPressKey);
+    return () => {
+      window.removeEventListener('keydown', handleAppKeyDown);
+      stopPointer();
+      stopClaim();
+    };
   }, []);
 }
 

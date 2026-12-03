@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { formatActionBinding, SHORTCUT_ACTIONS } from '../domain/shortcuts';
 import { handleAppKeyDown, runShortcut, setShortcutAction, setShortcutOverrides, setTabShortcuts } from './keys';
 import { useNav } from './nav';
+import { trackPointerPress } from '../ui/pointerPress';
+import { todayStr } from '../domain/dateUtils';
 import { registerWindow, resetWindowsForTest, useWindows } from './windows';
 
 const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
@@ -60,6 +62,39 @@ describe('단축키 (기본값 - 11-11 메모 요청 #149 사용자 업무 계�
     useNav.setState({ date: '2026-10-01' });
     press({ key: ' ', code: 'Space', ctrlKey: true }, document.createElement('button'));
     expect(useNav.getState().date).not.toBe('2026-10-01');
+  });
+
+  it('#217 마우스로 누른 단추에 남은 초점 위의 Space는 단축키 - Tab으로 온 초점은 전처럼 누르기', () => {
+    const stop = trackPointerPress();
+    // 선생님 키: 0 = 한눈에, Space = 오늘로
+    setShortcutOverrides({ scopeBoard: { ctrl: false, alt: false, shift: false, key: '0' }, dateToday: { ctrl: false, alt: false, shift: false, key: 'Space' } });
+    const monthTab = document.createElement('button');
+    const other = document.createElement('button');
+    document.body.append(monthTab, other);
+    try {
+      // 월간 탭을 마우스로 누른다 - 초점이 탭에 남는다
+      monthTab.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      monthTab.focus();
+      useNav.setState({ scope: 'month' });
+      press({ key: '1', code: 'Digit1' }, monthTab);
+      expect(useNav.getState().scope).toBe('day');
+      // Space = 오늘로 (전에는 초점이 남은 월간 탭을 다시 눌러 월간으로 돌아갔다)
+      const e = press({ key: ' ', code: 'Space' }, monthTab);
+      expect(useNav.getState().date).toBe(todayStr());
+      expect(useNav.getState().scope).toBe('day');
+      expect(e.defaultPrevented).toBe(true);
+      // Tab으로 다른 곳에 갔다가 돌아온 초점은 키보드 초점 - Space는 그 단추 누르기
+      other.focus();
+      monthTab.focus();
+      useNav.setState({ date: '2026-10-01' });
+      const e2 = press({ key: ' ', code: 'Space' }, monthTab);
+      expect(useNav.getState().date).toBe('2026-10-01');
+      expect(e2.defaultPrevented).toBe(false);
+    } finally {
+      stop();
+      monthTab.remove();
+      other.remove();
+    }
   });
 
   it('Ctrl+→ 다음 날짜, Shift+↑/↓ 주말 토글', () => {

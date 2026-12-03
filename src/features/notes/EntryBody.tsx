@@ -12,6 +12,7 @@ import LinkPreviewCards from '../../ui/LinkPreviewCards';
 import type { ItemDoc } from '../events/eventOps';
 import EntryTableView from './EntryTableView';
 import { Glyph } from '../../ui/Icon';
+import { shortcutTakesPress } from '../../ui/pointerPress';
 
 interface Props {
   item: ItemDoc;
@@ -89,6 +90,8 @@ export default function EntryBody({ item, onToggleCheckLine, fullTables, large, 
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
+              // 마우스로 누른 줄에 남은 초점이면 Space·Enter 단축키가 먼저 - 다시 체크하지 않는다 (메모 요청 #217 - ui/pointerPress)
+              if (shortcutTakesPress(e.currentTarget, e.nativeEvent)) return;
               e.preventDefault();
               stop(e);
               void toggleLine(idx, line);

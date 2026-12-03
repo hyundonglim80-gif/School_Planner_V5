@@ -4,7 +4,7 @@
 //   📂 공간은 메모·학급 화면만(둘째 줄이 없는 화면) - 하루·주간·월간·년간은 둘째 줄 공간 칩(SpaceChips - P17-1).
 //   💬 대화는 든 그룹이 있을 때(또는 안 읽은 대화가 있을 때 - P19-2, n = 안 읽은 방 수). ✉ 쪽지는 P41-3에 걷었다(대화가 같은 일을 한다).
 // 단추는 단축키 id로 일을 부탁한다(keys.runShortcut) - 창이 들어오면 저절로 열린다.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ddayText, primaryDDay } from '../domain/dday';
 import type { ShortcutId } from '../domain/shortcuts';
@@ -27,6 +27,20 @@ import { useToday } from '../ui/useToday';
 import { shortcutTarget } from '../ui/shortcutTarget';
 import { Glyph, Icon } from '../ui/Icon';
 
+/**
+ * 단축키·밀기·뒤로가기로 화면이 바뀌면 앞 화면 탭(머리줄·휴대폰 탭바)에 남은 초점을 놓는다 (메모 요청 #217).
+ * 월간 탭을 누른 뒤 숫자 키로 다른 화면을 보면 월간 탭에 진한 테두리(초점)가 남아 지금 화면처럼 보였고, 그 탭이 Space를 받았다.
+ * 그리기 전(layout)에 놓아 테두리가 한 번도 보이지 않게 한다.
+ */
+function useLeaveStaleScopeTab(scope: string) {
+  useLayoutEffect(() => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement)) return;
+    const tab = el.dataset.scopeTab ?? el.dataset.tabbarTab;
+    if (tab !== undefined && tab !== scope) el.blur();
+  }, [scope]);
+}
+
 /** 머리줄 작은 단추 (V4 모양) */
 const HEAD_BTN =
   'p-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl text-xs font-bold transition-all flex items-center gap-0 sm:gap-1 shadow-xs shrink-0';
@@ -39,6 +53,7 @@ export default function Header() {
   const today = useToday();
   // 어느 계정으로 들어와 있는지 언제든 확인할 수 있게 (V4 - 계정이 여럿이면 화면만 봐서는 알 수 없었다)
   const accountTitle = user?.email ? `${user.displayName || '사용자'} (${user.email})` : user?.displayName || '사용자';
+  useLeaveStaleScopeTab(scope);
 
   return (
     <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
