@@ -13,6 +13,17 @@ describe('takeTrailingHashLabels', () => {
   it('감싸므로 이름에 빈칸이 들어도 된다 (앞뒤 빈칸은 뗀다)', () => {
     expect(takeTrailingHashLabels('글\n#회의 자료# # 업무 #')).toEqual({ text: '글', names: ['회의 자료', '업무'] });
   });
+  it("쉼표는 이름에 들지 않는다 - '#000, #000'은 쉼표 앞까지가 낱말인 '#글' 둘 (12-03 메모 요청 #221)", () => {
+    expect(takeTrailingHashLabels('글\n#000, #000')).toEqual({ text: '글\n#000, #000', names: [] });
+    expect(takeTrailingHashLabels('#000, #000\n글')).toEqual({ text: '#000, #000\n글', names: [] });
+    expect(takeTrailingHashLabels('글\n#회의, 업무#')).toEqual({ text: '글\n#회의, 업무#', names: [] });
+    expect(takeTrailingHashLabels('글\n#회의，업무#')).toEqual({ text: '글\n#회의，업무#', names: [] });
+    // 쉼표로 끊긴 '#글'이 라벨과 한 줄에 있으면 글이 섞인 줄이라 라벨 줄이 아니다
+    expect(takeTrailingHashLabels('글\n#000, #000, #회의#')).toEqual({ text: '글\n#000, #000, #회의#', names: [] });
+    expect(takeHashLabels('#000, #000', { emptyOk: true })).toEqual({ text: '#000, #000', names: [] });
+    // 빈칸은 그대로 이름의 일부, 쉼표는 라벨 사이에만
+    expect(takeTrailingHashLabels('글\n#회의 자료#, #업무#')).toEqual({ text: '글', names: ['회의 자료', '업무'] });
+  });
   it('붙여 적어도 된다', () => {
     expect(takeTrailingHashLabels('글\n#회의##업무#')).toEqual({ text: '글', names: ['회의', '업무'] });
   });
