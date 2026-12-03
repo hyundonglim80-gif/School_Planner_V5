@@ -2,7 +2,7 @@
 //   한 학생의 한 해: 위에 학생 카드(사진·특이사항·출결 누계·기록·조사표 수), 관찰 한 줄·관찰 문구, 아래 '기록·출결'과 '조사표' 두 갈래.
 //   기록·메모 = 학생 칩(studentIds '{classId}/{sid}')이 붙은 것(개인 공간 + 지금 보는 공유 그룹 - 사본에서 고른다, V4는 글의 #태그를 범위로 다시 읽었다),
 //   출결 = 출석부(개인), 교과 모드면 교과 출결도. 조사표 = 그 학급의 조사표 중 이 학생이 명단에 있는 것. 누르면 그 자리(기록 → 그날 하루 화면, 메모 → 쓰는 칸, 조사표 → 그 창).
-//   학생은 학급 칩에서 고르거나 V4 태그('#26040305')로 찾는다.
+//   학생은 학급 칩에서 고르거나 학생 번호('@26040305' - 12-03 #219, V4 '#'·숫자만도 받는다)로 찾는다.
 import { useEffect, useRef, useState } from 'react';
 import { setDate, setScope } from '../../app/nav';
 import { showErrorToast, showToast } from '../../app/toast';
@@ -72,11 +72,11 @@ export default function StudentRecordWindow({ params, close, raise }: WindowProp
     rememberHubClass(id);
   };
 
-  // 태그로 찾기 '#26040305' (V4) - 그 학년도·학년·반의 그 번호
+  // 학생 번호로 찾기 '@26040305' - 그 학년도·학년·반의 그 번호. 앞 기호 없이·옛 '#'로 적어도 찾는다(12-03 #219 - 글의 태그 기호가 '@'로 바뀜)
   const [tagInput, setTagInput] = useState('');
   const applyTag = () => {
-    const t = findStudentTags(tagInput.startsWith('#') ? tagInput : `#${tagInput}`)[0];
-    if (!t) return showToast('#26040305 처럼 여덟 자리로 적어 주세요.');
+    const t = findStudentTags(`@${tagInput.trim().replace(/^[@#]/, '')}`)[0];
+    if (!t) return showToast('@26040305 처럼 여덟 자리로 적어 주세요.');
     const c = classes.find((k) => k.year === t.year && k.grade === t.grade && k.num === t.classNum);
     if (!c) return showToast(`명렬표에 ${t.year}학년도 ${t.grade}학년 ${t.classNum}반이 없습니다.`);
     const s = c.students.find((x) => x.num === t.num);
@@ -199,7 +199,7 @@ export default function StudentRecordWindow({ params, close, raise }: WindowProp
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) applyTag();
                 }}
-                placeholder="#26040305"
+                placeholder="@26040305"
                 aria-label="학생 번호로 찾기"
                 className="w-28 px-2 py-1.5 border border-slate-200 rounded-lg font-mono"
               />

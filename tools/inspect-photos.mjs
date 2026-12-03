@@ -4,7 +4,7 @@
 //      · 끌어다 놓기(같은 학생 = 갈아끼우기) · 크게 보기(아래 '사진 바꾸기') · 타일 보기 · 검색 탭의 사진 · 📁 사진 폴더 = 드라이브 그 폴더
 //   2) 토큰이 만료돼 있으면 '구글 연결이 끊겨' 줄(로그인 창을 스스로 띄우지 않는다) → 단추 = 그때 불러오기
 //   3) 학급 화면 '이름 / 📷 사진'(명렬표와 따로 켠다) · 사진 카드
-//   4) 쓰는 칸 '@이름'(초성) → 목록 → Enter = 이름 + 🧑‍🎓 칩, Esc = 목록만, 글에 적은 '#26050203' = 저장할 때 그 학생,
+//   4) 쓰는 칸 '@이름'(초성) → 목록 → Enter = 이름 + 🧑‍🎓 칩, Esc = 목록만, 글에 적은 '@26050203'(학생 번호 - 12-03 #219, 옛 '#') = 저장할 때 그 학생,
 //      '+ 학생 고르기'·칩 ✕ → 서버 studentIds('{classId}/{sid}') · 카드의 학생 칩
 //   5) 로그아웃하면 이 기기의 사진 담아 두기(IndexedDB sp5-student-photos)를 지운다
 //
@@ -283,14 +283,14 @@ try {
   r.check(await waitFor(async () => !(await list.isVisible())), 'Esc = 목록만 닫는다');
   r.check(await panel.isVisible(), '쓰는 칸은 그대로');
   await page.keyboard.press('Backspace');
-  await page.keyboard.type(`발표 #${yy}050203`);
+  await page.keyboard.type(`발표 @${yy}050203`);
   await page.locator(sel('note-save')).click();
   const items = async () =>
     (await getDocs(collection(em.db, 'spaces', sid, 'items'))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => !d.deletedAt && String(d.text).includes('점검학생'));
   let saved = await serverUntil(items, (list) => list.length === 1 && (list[0].studentIds?.length ?? 0) === 2);
   r.check(saved.length === 1, '저장 = 문서 하나');
-  r.check(JSON.stringify(saved[0]?.studentIds) === JSON.stringify([`${CLASS_ID}/p1`, `${CLASS_ID}/p3`]), `studentIds = 고른 학생 + 글의 '#${yy}050203' (${JSON.stringify(saved[0]?.studentIds)})`);
-  r.check(String(saved[0]?.text).includes(`#${yy}050203`) && String(saved[0]?.text).includes('김하나'), '글은 그대로 (태그도 남는다)');
+  r.check(JSON.stringify(saved[0]?.studentIds) === JSON.stringify([`${CLASS_ID}/p1`, `${CLASS_ID}/p3`]), `studentIds = 고른 학생 + 글의 '@${yy}050203' (${JSON.stringify(saved[0]?.studentIds)})`);
+  r.check(String(saved[0]?.text).includes(`@${yy}050203`) && String(saved[0]?.text).includes('김하나'), '글은 그대로 (태그도 남는다)');
   const card = page.locator(sel('entry-card', saved[0]?.id));
   r.check(await waitFor(card.locator('[data-entry-students="2"]')), '카드에 🧑‍🎓 학생 칩 둘');
 
@@ -301,7 +301,7 @@ try {
   saved = await serverUntil(items, (list) => JSON.stringify(list[0]?.studentIds) === JSON.stringify([`${CLASS_ID}/p3`, `${CLASS_ID}/p2`]));
   r.check(JSON.stringify(saved[0]?.studentIds) === JSON.stringify([`${CLASS_ID}/p3`, `${CLASS_ID}/p2`]), `'+ 학생 고르기'로 더하고 칩 ✕로 빼기 = 그 칸만 (${JSON.stringify(saved[0]?.studentIds)})`);
   const snap = await getDoc(ref('items', saved[0].id));
-  r.check(!JSON.stringify(snap.data()?.studentIds).includes('p1'), '태그(#)는 글에 남아도 뺀 학생은 다시 붙지 않는다 (원래 있던 태그는 다시 읽지 않는다)');
+  r.check(!JSON.stringify(snap.data()?.studentIds).includes('p1'), '태그(@)는 글에 남아도 뺀 학생은 다시 붙지 않는다 (원래 있던 태그는 다시 읽지 않는다)');
   r.check(errors.length === 0, '화면 오류 없음', errors.join(' | '));
 
   r.section('로그아웃');

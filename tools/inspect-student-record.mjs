@@ -1,6 +1,6 @@
 // tools/inspect-student-record.mjs - P7-4 ■2: 📊 조사표 모아 보기 · 🧑‍🎓 학생 기록(누가기록)을 실제 크롬에서 본다.
 //   1) 모아 보기: 학급 도구 카드 → 그 학급 학생 × 조사표(날짜 차례) · 칸 값·✎·명단에 없는 학생 · 단계별 수 · 교과·학기·유형 거르기 · 📥 CSV · 머리 = 그 조사표 창
-//   2) 학생 기록: 학급 화면 학생 이름 → 학생 카드(기록·조사표 수·출결 누계) · 기록·메모·출결 날짜 차례 · 기록 → 그날 하루 화면 · 조사표 갈래 · 관찰 한 줄 · '#26040302'로 찾기
+//   2) 학생 기록: 학급 화면 학생 이름 → 학생 카드(기록·조사표 수·출결 누계) · 기록·메모·출결 날짜 차례 · 기록 → 그날 하루 화면 · 조사표 갈래 · 관찰 한 줄 · '@26040302'로 찾기
 //   3) 교과 전담(teacher3): 모아 보기 '학급별 / 과정별' 탭
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → npm run seed → node tools/inspect-student-record.mjs
@@ -108,7 +108,7 @@ try {
   r.check(await waitFor(async () => (await rec.locator('[data-timeline-kind]').count()) === 4), '누가기록에 곧 보인다');
   await rec.locator(sel('student-timeline-item', `${sid}:inspJ1`)).click();
   r.check(await waitFor(async () => new URL(page.url()).hash === `#/day/${year}-04-12`), '기록을 누르면 그날 하루 화면');
-  await rec.locator('[data-student-record-tag]').fill(`#${String(year % 100).padStart(2, '0')}050202`);
+  await rec.locator('[data-student-record-tag]').fill(`@${String(year % 100).padStart(2, '0')}050202`);
   await rec.locator('[data-student-record-tag-find]').click();
   r.check(await waitFor(rec.locator(sel('student-card', 'a2'))), "'#yy050202'로 찾기 = 2번 이두리");
   r.check(errors.length === 0, '화면 오류 없음', errors.join(' | '));

@@ -109,7 +109,7 @@ try {
   r.check((await serverUntil(() => read('insp_nt3'), (d) => d?.deletedAt === null))?.deletedAt === null, '안내의 되돌리기 → 되살아난다');
   r.check(await waitFor(card('insp_nt3')), '카드가 돌아온다');
 
-  r.section('새 메모 칸 → @라벨 → 저장 = 문서 하나 + 새 라벨 → 수정 칸');
+  r.section('새 메모 칸 → #라벨# → 저장 = 문서 하나 + 새 라벨 → 수정 칸');
   undo.add(async () => {
     const snap = await getDocs(collection(em.db, 'spaces', sid, 'items'));
     for (const d of snap.docs) if (d.data().createdAt >= startedAt && String(d.data().text).includes('점검') && !d.id.startsWith('insp_')) await deleteDoc(d.ref);
@@ -125,8 +125,8 @@ try {
   r.check((await page.locator(sel('note-date-chip', DAY)).count()) === 1, '📅 날짜 칩 = 보던 날');
   await page.keyboard.type('점검 새 기록');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('@점검새라벨');
-  r.check(await waitFor(page.locator(sel('hash-label', '점검새라벨'))), "'@점검새라벨' 미리 보기 (새로 만듦)");
+  await page.keyboard.type('#점검새라벨#');
+  r.check(await waitFor(page.locator(sel('hash-label', '점검새라벨'))), "'#점검새라벨#' 미리 보기 (새로 만듦)");
   before = await stamps();
   await page.keyboard.press('Control+s');
   r.check(await waitFor(async () => (await panel.getAttribute('data-note-panel')) === 'edit'), 'Ctrl+S → 그 기록의 수정 칸이 된다');
@@ -134,10 +134,10 @@ try {
   after = await serverUntil(stamps, (s) => changed(before, s).length > 0);
   r.check(JSON.stringify(changed(before, after)) === JSON.stringify([newId]), `서버에 새 기록 문서 하나 (${changed(before, after).join(',')})`);
   const made = await read(newId);
-  r.check(made?.kind === 'note' && made.date === DAY && made.text === '점검 새 기록' && made.deletedAt === null, "새 문서 모양 ('@' 줄은 떼고)");
+  r.check(made?.kind === 'note' && made.date === DAY && made.text === '점검 새 기록' && made.deletedAt === null, "새 문서 모양 ('#라벨#' 줄은 떼고)");
   const newLabel = (await getDocs(collection(em.db, 'spaces', sid, 'labels'))).docs.find((d) => d.data().name === '점검새라벨');
   r.check(!!newLabel && made.labelIds.includes(newLabel.id), '새 라벨이 생기고 기록에 붙는다');
-  r.check((await page.locator(sel('note-text-input')).inputValue()) === '점검 새 기록', "칸의 글에서도 '@' 줄이 빠진다");
+  r.check((await page.locator(sel('note-text-input')).inputValue()) === '점검 새 기록', "칸의 글에서도 '#라벨#' 줄이 빠진다");
   r.check(await waitFor(async () => ((await card(newId).getAttribute('class')) ?? '').includes('ring-primary')), '목록의 그 카드를 짚는다');
 
   r.section('고치기 = 바뀐 칸만 / 날짜 링크 더하기·빼기 (같은 문서)');

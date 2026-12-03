@@ -71,7 +71,7 @@ export function createLabelOp(sid: string, kind: ItemKind, fields: NewLabel, liv
 }
 
 /**
- * 이름으로 라벨 찾기·만들기 (쓰는 칸의 '+ 새 라벨'·첫·마지막 줄 '@라벨' - 저장할 때 항목과 한 묶음으로 적는다).
+ * 이름으로 라벨 찾기·만들기 (쓰는 칸의 '+ 새 라벨'·첫·마지막 줄 '#라벨#' - 저장할 때 항목과 한 묶음으로 적는다).
  * 같은 이름(다듬은 뒤)이 있으면 그 라벨, 없으면 새로(그 종류의 맨 뒤에 차례대로). ids는 names 차례대로(겹친 이름은 하나).
  */
 export function ensureLabelOps(

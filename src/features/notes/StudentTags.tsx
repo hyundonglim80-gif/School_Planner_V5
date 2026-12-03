@@ -1,4 +1,4 @@
-// 기록·메모의 🧑‍🎓 학생 태그 (V4 StudentMentionList·StudentTagPicker - V5는 글에 '#26040305'를 넣지 않고 studentIds 칩으로, 셈은 domain/studentTag).
+// 기록·메모의 🧑‍🎓 학생 태그 (V4 StudentMentionList·StudentTagPicker - V5는 글에 학생 번호 태그(지금 기호 '@26040305' - #219)를 넣지 않고 studentIds 칩으로, 셈은 domain/studentTag).
 //   StudentMentionList: 글 칸에서 '@이름'을 치면 뜨는 목록 - 키보드(↑↓·Enter·Tab·Esc)는 글 칸이 받아 넘긴다(목록으로 초점을 옮기면 한글 조합이 끊긴다).
 //   StudentTagRow: 고른 학생 칩(✕로 빼기) + '🧑‍🎓 학생 고르기'(학급을 골라 학생을 누르면 더하기·빼기).
 //   EntryStudents: 카드의 학생 칩.
