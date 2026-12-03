@@ -152,7 +152,7 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: 'scopeYear', label: '년간 화면', group: '화면 이동', def: b('4') },
   { id: 'scopeMemo', label: '메모 화면', group: '화면 이동', def: b('5') },
   { id: 'scopeClass', label: '학급 화면', group: '화면 이동', def: b('6') },
-  // 한눈에(P24-3, V5) - 처음엔 Shift+7, #149부터 Space(수식키 없는 Space·Enter는 단추·카드에 초점이 있으면 그것을 누르기가 먼저 - app/keys)
+  // 한눈에(P24-3, V5) - 처음엔 Shift+7, #149부터 Space(수식키 없는 Space·Enter는 Tab으로 단추·카드에 초점이 오면 그것을 누르기가 먼저, 마우스로 누른 것 위에서는 단축키 - app/keys·#217)
   { id: 'scopeBoard', label: '한눈에 화면', group: '화면 이동', def: b('Space') },
   { id: 'scopePrev', label: '이전 화면으로', group: '화면 이동', def: b('ArrowLeft', { shift: true }) },
   { id: 'scopeNext', label: '다음 화면으로', group: '화면 이동', def: b('ArrowRight', { shift: true }) },

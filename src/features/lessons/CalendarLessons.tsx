@@ -9,6 +9,7 @@
 import { parseSlot } from '../../domain/teachingSlot';
 import { fitToWidthFontSize } from '../../domain/typeScale';
 import { hasLessons, type LessonSubjects } from './lessonSubjects';
+import { shortcutTakesPress } from '../../ui/pointerPress';
 
 interface Props {
   date: string;
@@ -35,6 +36,8 @@ export function LessonStrip({ date, subjects, tag, onOpen, height = 20 }: Props 
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
+              // 마우스로 누른 칩에 남은 초점이면 Space·Enter 단축키가 먼저 (메모 요청 #217 - ui/pointerPress)
+              if (shortcutTakesPress(e.currentTarget, e.nativeEvent)) return;
               e.preventDefault();
               e.stopPropagation();
               onOpen?.(date, i + 1);

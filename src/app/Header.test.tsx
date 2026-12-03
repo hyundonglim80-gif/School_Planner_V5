@@ -10,6 +10,8 @@ import { useSession } from '../data/session';
 import { useChatStore } from '../data/chatStore';
 import { useMySpaces, useSpaceChoice, useSpaceOverlay } from '../data/spaceChoice';
 import { askLogout } from '../features/auth/askLogout';
+import { trackPointerPress } from '../ui/pointerPress';
+import { todayStr } from '../domain/dateUtils';
 
 vi.mock('../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
 vi.mock('../features/auth/askLogout', () => ({ askLogout: vi.fn() }));
@@ -85,6 +87,39 @@ describe('머리줄', () => {
     // 한눈에가 맨 앞, 하루가 그 다음 (11-09 사용자 요청 - P24-3에는 년간 뒤)
     expect([...container.querySelectorAll('[data-scope-tab]')].map((b) => b.getAttribute('data-scope-tab'))).toEqual(['board', 'day', 'week', 'month', 'year', 'memo', 'class']);
     expect(screen.getByText('SP5')).toBeInTheDocument();
+  });
+
+  it('#217 월간 탭을 누른 뒤 숫자 키로 화면을 바꾸면 월간 탭 초점(진한 테두리)이 풀리고, Space = 오늘로가 그 화면의 오늘', async () => {
+    const user = userEvent.setup();
+    const stop = trackPointerPress();
+    setShortcutOverrides({ dateToday: { ctrl: false, alt: false, shift: false, key: 'Space' }, scopeBoard: { ctrl: false, alt: false, shift: false, key: '0' } });
+    const keyDown = (key: string, code: string) => {
+      const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'target', { value: document.activeElement });
+      act(() => handleAppKeyDown(e));
+    };
+    try {
+      const { container } = render(<Header />);
+      const month = container.querySelector<HTMLElement>('[data-scope-tab="month"]')!;
+      await user.click(month);
+      expect(useNav.getState().scope).toBe('month');
+      expect(document.activeElement).toBe(month);
+      keyDown('4', 'Digit4');
+      expect(useNav.getState().scope).toBe('year');
+      expect(document.activeElement).not.toBe(month);
+      act(() => useNav.setState({ date: '2025-05-05' }));
+      keyDown(' ', 'Space');
+      expect(useNav.getState().scope).toBe('year');
+      expect(useNav.getState().date).toBe(todayStr());
+      // 숫자 키 없이 곧바로 Space여도 오늘로 - 월간 탭을 다시 누르지 않는다
+      await user.click(month);
+      act(() => useNav.setState({ date: '2025-05-05' }));
+      keyDown(' ', 'Space');
+      expect(useNav.getState().scope).toBe('month');
+      expect(useNav.getState().date).toBe(todayStr());
+    } finally {
+      stop();
+    }
   });
 
   it('휴대폰 둥근 ＋ = 새 일정·새 기록·새 메모', async () => {

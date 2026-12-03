@@ -9,6 +9,7 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { labelColor } from '../../domain/labels';
 import type { LabelDoc } from '../../data/select';
+import { shortcutTakesPress } from '../../ui/pointerPress';
 
 interface Props {
   label: Pick<LabelDoc, 'name' | 'color'> | null;
@@ -61,8 +62,10 @@ export default function EventDoneChip({ label, done, mark = true, onToggle, forw
           e.stopPropagation();
           onToggle();
         },
-        onKeyDown: (e: KeyboardEvent) => {
+        onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
           if (e.key !== 'Enter' && e.key !== ' ') return;
+          // 마우스로 누른 칩에 남은 초점이면 Space·Enter 단축키가 먼저 - 완료를 다시 바꾸지 않는다 (메모 요청 #217 - ui/pointerPress)
+          if (shortcutTakesPress(e.currentTarget, e.nativeEvent)) return;
           e.preventDefault();
           e.stopPropagation();
           onToggle();
