@@ -20,17 +20,22 @@ const classes: RosterClass[] = [
   { year: 2026, grade: 5, num: 1, students: [st('c3', 3, '정하은')] },
 ];
 
-describe('학생 태그 #학년도학년반번호', () => {
+describe('학생 태그 @학년도학년반번호 (12-03 메모 요청 #219 - 옛 #)', () => {
   it('두 자리씩 이어 만든다', () => {
-    expect(makeStudentTag({ year: 2026, grade: 4, classNum: 3, num: 5 })).toBe('#26040305');
+    expect(makeStudentTag({ year: 2026, grade: 4, classNum: 3, num: 5 })).toBe('@26040305');
   });
   it('글의 처음·끝·가운데 어디에 있어도 찾는다, 같은 것은 한 번', () => {
-    expect(findStudentTags('#26040305 발표를 잘함')).toEqual([{ year: 2026, grade: 4, classNum: 3, num: 5 }]);
-    expect(findStudentTags('김지우(#26040305)와 박하늘(#26040312) 다툼')).toHaveLength(2);
-    expect(findStudentTags('#26040305 … #26040305')).toHaveLength(1);
+    expect(findStudentTags('@26040305 발표를 잘함')).toEqual([{ year: 2026, grade: 4, classNum: 3, num: 5 }]);
+    expect(findStudentTags('김지우(@26040305)와 박하늘(@26040312) 다툼')).toHaveLength(2);
+    expect(findStudentTags('김지우@26040305 발표')).toHaveLength(1);
+    expect(findStudentTags('@26040305 … @26040305')).toHaveLength(1);
   });
   it('여덟 자리가 아니면 태그가 아니다', () => {
-    expect(findStudentTags('#2604030 #2604030512 #abc')).toEqual([]);
+    expect(findStudentTags('@2604030 @2604030512 @abc')).toEqual([]);
+  });
+  it("옛 기호 '#'·메일 주소는 태그가 아니다", () => {
+    expect(findStudentTags('#26040305 발표')).toEqual([]);
+    expect(findStudentTags('a1@26040305.kr x.@26040305')).toEqual([]);
   });
 });
 
@@ -42,11 +47,11 @@ describe('studentIds', () => {
     expect(studentOfKey('2026-4-3/zz', classes)).toBeNull();
   });
   it('글의 태그 → 명렬표 학생 (없는 학생은 건너뛴다)', () => {
-    expect(studentKeysOfTags('#26040305 #25040302 #26040399', classes)).toEqual(['2026-4-3/b5', '2025-4-3/a2']);
+    expect(studentKeysOfTags('@26040305 @25040302 @26040399', classes)).toEqual(['2026-4-3/b5', '2025-4-3/a2']);
   });
   it('저장할 것 = 고른 학생 + 새로 적은 태그 (원래 있던 태그는 다시 읽지 않는다)', () => {
-    expect(studentIdsToSave(['2026-5-1/c3'], '#26040305 #26040301', '#26040301', classes)).toEqual(['2026-5-1/c3', '2026-4-3/b5']);
-    expect(studentIdsToSave(['2026-4-3/b5'], '#26040305', '', classes)).toEqual(['2026-4-3/b5']);
+    expect(studentIdsToSave(['2026-5-1/c3'], '@26040305 @26040301', '@26040301', classes)).toEqual(['2026-5-1/c3', '2026-4-3/b5']);
+    expect(studentIdsToSave(['2026-4-3/b5'], '@26040305', '', classes)).toEqual(['2026-4-3/b5']);
   });
 });
 
@@ -62,6 +67,12 @@ describe('@이름', () => {
     expect(findMention('@김지 발표', 6)).toBeNull();
     expect(findMention('@김지우', 2)).toEqual({ start: 0, query: '김' });
     expect(findMention('@#26', 4)).toBeNull();
+  });
+  it('숫자 세 자리부터는 학생 번호 태그를 치는 중 - 목록 없음 (#219)', () => {
+    expect(findMention('발표 @12', 6)).toEqual({ start: 3, query: '12' });
+    expect(findMention('발표 @260', 7)).toBeNull();
+    expect(findMention('발표 @26040305', 12)).toBeNull();
+    expect(findMention('발표 @2반', 6)).toEqual({ start: 3, query: '2반' });
   });
   it('올해 학년도 학급 먼저, 이름 어디든·초성, 전출은 빼고', () => {
     expect(matchMentionStudents(classes, '지', { schoolYear: 2026 }).map((h) => h.key)).toEqual(['2026-4-3/b1', '2026-4-3/b5', '2025-4-3/a1']);

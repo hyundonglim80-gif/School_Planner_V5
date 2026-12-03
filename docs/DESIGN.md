@@ -117,7 +117,7 @@ V4에서 사고가 났거나 코드가 불어난 자리마다 원칙 하나씩 �
 - `props`는 바뀌면 여섯 칸을 모두 채워 적고, 읽기는 `domain/labels` `labelProps`(적지 않은 `calendar` = 켜짐 - V4 `normalizeEventLabel`과 같다).
 - `color`는 색 이름(`blue`·`green`…, `domain/labels` `LABEL_COLORS` - V4 표 그대로, 모르는 색은 회색).
 - 쓰기는 `data/labels`: 라벨 관리 창의 저장 = **바뀐 라벨 문서의 바뀐 칸만**(`labelSaveOps` - 차례는 옮긴 것만 `rekeyOrders`), 새 라벨은 그 종류의 맨 뒤,
-  쓰는 칸의 새 라벨·'@라벨'(12-03 #215 - 옛 '#')은 `ensureLabelOps`로 항목과 한 묶음. 라벨이 없는 공간에 기본 라벨을 저절로 넣지 않는다(라벨 관리의 '기본 라벨 넣기', id `dflt_…`).
+  쓰는 칸의 새 라벨·'#라벨#'(12-03 #219 - 옛 '#라벨'·'@라벨')은 `ensureLabelOps`로 항목과 한 묶음. 라벨이 없는 공간에 기본 라벨을 저절로 넣지 않는다(라벨 관리의 '기본 라벨 넣기', id `dflt_…`).
 
 ### 4-4. `series/{id}` — 반복
 
@@ -432,7 +432,7 @@ V4 규칙 그대로(V4 `CLAUDE.md` 5장): 탭, 폭 끌기·두 번 누르기, ES
 | `{sp}/notices/{date}` | `notices` | 개인·그룹 공간(`planNotices`). V4에서 없어지면 줄을 비운다 |
 | `v4_seating`, `v4_classHub`, `settings/photoQuiz` | `seating`, `classHub`, `quiz` | 번호 → sid(지난 짝·떨어뜨릴 학생 '3-5' → 'sidA\|sidB'), 암기 열쇠 '{학년도}-{학년}-{반}-{이름}' → 그 학급의 같은 이름 학생(없으면 버린다), 학급마다 `quiz/{classId}` (`import/v4/classes.ts`) |
 | `v4_progress` | `progress` | 모양 그대로 |
-| 기록·메모 글의 학생 태그 `#26040305` | `studentIds` | 글의 태그는 그대로 둔다(본문을 바꾸지 않는다) |
+| 기록·메모 글의 학생 태그 `@26040305`(12-03 #219 - 옛 `#`) | `studentIds` | 글의 태그는 그대로 둔다(본문을 바꾸지 않는다) |
 | `settings/preferences.dDayList` | `settings/common.ddays` | |
 | `v4_preferences_pc/_mobile`, `v4_teaching`·`v4_classBell`·`v4_school`·`v4_trash`·`v4_autoBackup`·`v4_observationPhrases` | `settings/pc`·`mobile`·`common` | 단축키 id는 그대로라 사용자가 바꾼 키가 이어진다. 기기별 문서가 없으면 옛 한 벌 `v4_preferences`. `forwardLookbackDays` → `common.forwardDays`(PC 먼저). **칸마다** 가져오기가 지난번에 적은 값과 견줘 V5에서 바꾼 칸은 둔다(`import/v4/settings.ts`). common의 나머지는 그 칸이 생기는 세션이 `COMMON_FROM_V4`에 |
 | `groups/{gid}` + 그룹 자료 | `spaces/g_{gid}` + 그 아래 | `members` 배열 → 맵(주인 'owner'·나머지 'member'), 구성원 누구나 가져올 수 있다(결정적 id라 겹치지 않음, `run.ts` `runGroupImport`). 그 밑 events·journals·tasks·`settings/v4_eventDue` → items, schedules → lessonDays(그룹엔 시간표가 없어 그대로), notices, evaluations(학생 sid는 만든 사람의 명렬표). 라벨은 그 그룹 항목이 쓰는 것만 가져오는 사람의 V4 라벨에서 - 이름이 같은 그룹 라벨에 잇고 지우지 않는다. V4 `authorId` → 만든 사람(`authorId`), `memberDetails` 이름 → `people/{uid}`(비어 있을 때만). 링크는 같은 그룹 것만 |

@@ -7,7 +7,7 @@
 // - 머리: 제목 · ☐ 완료 · ☆ 즐겨찾기(고치던 항목은 누르는 즉시 그 칸만 저장, 새 항목은 처음 저장 때 함께) · 📅 날짜 링크.
 //   날짜 칩 여러 개(+ 날짜 = 작은 달력, 칩 × = 그 날짜 빼기) - 그 날마다 하루 '메모' 칸에 보인다. 다 빼면 메모 화면에만(domain/noteDates).
 //   하루 '메모' 칸에서 + 추가 = 그 날짜 링크 하나로 새 메모.
-// - 내용: ☑ 체크리스트(단추·단축키·Enter 이어 쓰기·☐ 누르기) · 첫·마지막 줄 '@라벨' 미리 보기(12-03 #215 - 옛 '#라벨') · 글 안 주소의 미리보기.
+// - 내용: ☑ 체크리스트(단추·단축키·Enter 이어 쓰기·☐ 누르기) · 첫·마지막 줄 '#라벨#' 미리 보기(12-03 #219 - 옛 '#라벨'·'@라벨') · 글 안 주소의 미리보기.
 //   📋 틀(P36-2 - NoteTemplateMenu): 내 틀로 글·표·라벨 채우기(쓰던 글이 있으면 묻는다) · 지금 글을 틀로 저장 · 이름·차례·지우기.
 // - 붙이기(P4-2 - attach.ts): 📎 파일 첨부·윈도우 파일 끌어다 놓기(P21-1 - 칸 어디든)·캡처 Ctrl+V = 드라이브에 원본으로, 엑셀 표 Ctrl+V = 표(그림보다 먼저) - 칸 글자·행/열 고치기.
 //   올리는 동안은 저장하지 않는다(올라간 것이 빠진 채 저장되지 않게).
@@ -18,7 +18,7 @@
 // - 이 칸이 열린 동안 다른 기기에서 고친 것은, 손대기 전이면 따라간다(손댔으면 적던 것을 덮지 않는다).
 // - 쓰던 글은 2초 뒤 이 기기에 남긴다(data/drafts) - 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'.
 // - 🧑‍🎓 학생(P7-1 - studentIds '{classId}/{sid}'): 글 칸에서 '@이름'(초성·번호도) → 목록 → 고르면 '@김지'가 이름으로 바뀌고 학생 칩이 붙는다.
-//   '+ 학생 고르기'로도, 칩 ✕로 뺀다. 글에 적은 '#26040305'(V4 태그)는 저장할 때 명렬표의 그 학생을 더한다(글은 그대로).
+//   '+ 학생 고르기'로도, 칩 ✕로 뺀다. 글에 적은 '@26040305'(학생 번호 - #219에 V4 '#'에서 바꿈)는 저장할 때 명렬표의 그 학생을 더한다(글은 그대로).
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useUnsavedCheck, type WindowProps } from '../../app/windows';
 import { showErrorToast, showErrorToastOnce, showToast } from '../../app/toast';
@@ -31,7 +31,6 @@ import { labelPath } from '../../domain/labelTree';
 import { bodyAfterHeading, foldTitle, noteHeading } from '../../domain/noteTitle';
 import { setDate, setScope } from '../../app/nav';
 import { applyMention, findMention, matchMentionStudents, studentIdsToSave, type Mention, type MentionCandidate } from '../../domain/studentTag';
-import { isLabelLine } from '../../domain/hashLabels';
 import { useDraft } from '../../data/drafts';
 import { attachmentImageSrc } from '../../data/google/drive';
 import type { Attachment } from '../../data/types';
@@ -76,13 +75,7 @@ import { Glyph } from '../../ui/Icon';
 
 /** 빈 글 칸에만 보인다 - 치면 사라져 자리를 차지하지 않는다(P50-2: 늘 보이던 안내 줄을 걷고 짧게 여기로).
  *  '첫 줄 = 제목'은 칸 머리(`data-note-title-hint` - P35)가 말하므로 여기서 되풀이하지 않는다 */
-const PLACEHOLDER = '첫·끝 줄 @라벨 · @학생 이름 · Ctrl+V로 캡처·엑셀 표';
-
-/** 글에서 그 자리가 든 줄 */
-const lineAt = (text: string, at: number) => {
-  const end = text.indexOf('\n', at);
-  return text.slice(text.lastIndexOf('\n', at - 1) + 1, end < 0 ? text.length : end);
-};
+const PLACEHOLDER = '첫·끝 줄 #라벨# · @학생 이름 · Ctrl+V로 캡처·엑셀 표';
 const noun = '메모';
 /** 이 칸을 고치는 동안 다른 기기가 같은 글을 바꿨을 때 (P14-6 ■3) */
 const CLASH_ASK =
@@ -234,9 +227,6 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   const [mentionIndex, setMentionIndex] = useState(0);
   const schoolYear = academicYearOf(todayStr());
   const mentionList = mention ? matchMentionStudents(classes, mention.query, { preferClassId: hubClass, schoolYear }) : [];
-  // '@'는 첫·끝 줄 라벨 기호이기도 하다(#215) - 그 줄이 '@이름'들뿐인데 맞는 학생이 없으면 목록('맞는 학생이 없습니다')을 띄우지 않는다.
-  // 목록이 안 보이면 키(Esc·Enter)도 받지 않는다 - 보이지 않는 목록을 닫느라 Esc가 먹히지 않게
-  const mentionShown = !!mention && (mentionList.length > 0 || !isLabelLine(lineAt(form.text, mention.start)));
   const updateMention = (el: HTMLTextAreaElement) => {
     const next = findMention(el.value, el.selectionStart ?? el.value.length);
     if (!next || next.query !== mention?.query || next.start !== mention?.start) setMentionIndex(0);
@@ -251,7 +241,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   };
   /** 목록이 떠 있을 때의 키 - 받았으면 true */
   const onMentionKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (!mentionShown || e.nativeEvent.isComposing) return false;
+    if (!mention || e.nativeEvent.isComposing) return false;
     const key = listKeyOf(e.key);
     if (key === 'close') {
       // 목록만 닫는다 - 오른쪽 줄 전체가 닫히면(전역 ESC) 적던 것이 사라진다
@@ -462,14 +452,14 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     if (savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
-    // 글에 새로 적은 '#26040305'(V4 태그)의 학생도 더한다 - 원래 있던 태그는 다시 읽지 않는다
+    // 글에 새로 적은 '@26040305'(학생 번호 - #219, 옛 V4 '#')의 학생도 더한다 - 원래 있던 태그는 다시 읽지 않는다
     const toSave = { ...form, studentIds: studentIdsToSave(form.studentIds, form.text, base.text, classes) };
     try {
       if (!isEditing) {
         // 하루 메모 칸은 그날 목록 맨 뒤, 메모 화면(날짜 없이 연 칸)은 맨 앞 - 최근 메모가 맨 위(P11-1 사용자 의견, V4 그대로)
         const order = anchorDate ? orderAfter(dayNotes) : memoOrderBefore(memoList);
         const saved = await createNote(sid, toSave, tree, order);
-        // 저장한 뒤에도 적은 것이 남고 그 항목의 수정 칸이 된다 (V4 사용자 결정). '@라벨' 줄은 떼고 칩으로
+        // 저장한 뒤에도 적은 것이 남고 그 항목의 수정 칸이 된다 (V4 사용자 결정). '#라벨#' 줄은 떼고 칩으로
         settleSaved(form, { ...toSave, text: saved.text, labelIds: saved.labelIds, newLabels: [] });
         void deliverLinkPick(params.pickFor, saved.id);
         savedId.current = saved.id;
@@ -818,12 +808,12 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                   data-check-mode={checkMode || undefined}
                   className={`block w-full min-h-[84px] p-4 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-slate-800 leading-relaxed placeholder-slate-400 text-sm ${checkMode ? CHECK_TEXT_CLASS : ''}`}
                 />
-                {mention && mentionShown && <StudentMentionList query={mention.query} candidates={mentionList} activeIndex={mentionIndex} hasClasses={classes.length > 0} onPick={pickMention} />}
+                {mention && <StudentMentionList query={mention.query} candidates={mentionList} activeIndex={mentionIndex} hasClasses={classes.length > 0} onPick={pickMention} />}
               </div>
-              {/* 첫·마지막 줄 '@라벨' 미리 보기 - 저장하면 무엇이 일어날지 */}
+              {/* 첫·마지막 줄 '#라벨#' 미리 보기 - 저장하면 무엇이 일어날지 */}
               {hashPreview.length > 0 && (
                 <div data-hash-preview className="flex flex-wrap items-center gap-1 text-2xs font-bold text-slate-500">
-                  <span>저장하면 @줄을 라벨로:</span>
+                  <span>저장하면 #라벨# 줄을 라벨로:</span>
                   {hashPreview.map((n) => {
                     const isNew = !isKnownLabel(tree, n);
                     return (
@@ -833,15 +823,15 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                         data-new={isNew || undefined}
                         className={`px-1.5 py-0.5 rounded border ${isNew ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}
                       >
-                        @{n}
+                        #{n}#
                         {isNew ? ' (새로 만듦)' : ''}
                       </span>
                     );
                   })}
                 </div>
               )}
-              {/* 늘 보이던 안내 줄(@라벨·☐ 이어 쓰기·@학생·Ctrl+V)은 걷었다(P50-2) - 빈 글 칸의 자리 글(PLACEHOLDER)이 짧게 알리고,
-                  치면 그때 표시가 뜬다(@줄 미리 보기·@ 학생 목록). 자세한 것은 설명서 memo-write(@라벨·체크 목록)·student-record(@이름)·paste-table */}
+              {/* 늘 보이던 안내 줄(#라벨#·☐ 이어 쓰기·@학생·Ctrl+V)은 걷었다(P50-2) - 빈 글 칸의 자리 글(PLACEHOLDER)이 짧게 알리고,
+                  치면 그때 표시가 뜬다(#라벨# 줄 미리 보기·@ 학생 목록). 자세한 것은 설명서 memo-write(#라벨#·체크 목록)·student-record(@이름)·paste-table */}
               {/* 글 안 주소 미리보기 (보이기만 - 글은 바꾸지 않는다) */}
               <LinkPreviewCards text={form.text} />
               {/* 붙인 표·▦ 표로 만든 표 - 칸을 눌러 글자를 고치고 행·열을 넣고 뺀다 */}

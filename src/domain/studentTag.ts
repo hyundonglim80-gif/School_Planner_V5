@@ -1,5 +1,7 @@
 // 학생 태그 (V4 lib/studentTag.ts·mention.ts) - 순수 함수. V5는 기록·메모의 studentIds에 '{classId}/{sid}'로 든다(DESIGN 4-2).
-//   글에 적은 '#26040305'(2026학년도 4학년 3반 5번 - 두 자리씩)는 V4 그대로 읽는다: 저장할 때 명렬표에서 그 학생을 찾아 studentIds에 더한다(글은 그대로).
+//   글에 적은 '@26040305'(2026학년도 4학년 3반 5번 - 두 자리씩)는 저장할 때 명렬표에서 그 학생을 찾아 studentIds에 더한다(글은 그대로).
+//   기호는 '@'(12-03 메모 요청 #219 - V4·처음엔 '#26040305'): '@'는 학생, '#'는 라벨('#이름#' - domain/hashLabels)·검색으로 나눴다.
+//   옛 글에 남은 '#26040305'는 이제 읽지 않는다 - 저장할 때 새로 적은 태그만 읽어 왔으므로 이미 붙은 학생 칩은 그대로다.
 //   '@이름'(쓰는 칸): '@김지' → 학생 목록 → 고르면 '@김지'가 이름으로 바뀌고 학생이 studentIds에 든다(번호가 바뀌어도 sid로 따라간다).
 //   '@'는 줄 처음이나 빈칸 뒤에서만 - 메일 주소(teacher@school)에서 목록이 뜨지 않게.
 import { matchesName } from './hangul';
@@ -15,16 +17,16 @@ export interface StudentTag {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** #26040305 꼴의 태그 */
+/** @26040305 꼴의 태그 */
 export function makeStudentTag(t: StudentTag): string {
-  return `#${pad2(t.year % 100)}${pad2(t.grade)}${pad2(t.classNum)}${pad2(t.num)}`;
+  return `@${pad2(t.year % 100)}${pad2(t.grade)}${pad2(t.classNum)}${pad2(t.num)}`;
 }
 
-/** 글 안의 태그를 모두 (처음·가운데·끝 어디든). 여덟 자리보다 긴 숫자는 태그가 아니다 */
+/** 글 안의 태그를 모두 (처음·가운데·끝 어디든). 여덟 자리보다 긴 숫자는 태그가 아니다. 메일 주소(a1@26040305.kr)의 '@'는 빼려고 앞이 영문·숫자면 태그가 아니다 */
 export function findStudentTags(text: string): StudentTag[] {
   const out: StudentTag[] = [];
   const seen = new Set<string>();
-  for (const m of String(text || '').matchAll(/#(\d{2})(\d{2})(\d{2})(\d{2})(?!\d)/g)) {
+  for (const m of String(text || '').matchAll(/(?<![\w.%+-])@(\d{2})(\d{2})(\d{2})(\d{2})(?!\d)/g)) {
     if (seen.has(m[0])) continue;
     seen.add(m[0]);
     out.push({ year: 2000 + Number(m[1]), grade: Number(m[2]), classNum: Number(m[3]), num: Number(m[4]) });
@@ -53,7 +55,7 @@ export function studentOfKey<C extends ClassWithId>(key: string, classes: readon
   return cls && student ? { cls, student } : null;
 }
 
-/** 글에 적은 '#26040305' → 명렬표의 학생 studentIds (명렬표에 없는 태그는 건너뛴다) */
+/** 글에 적은 '@26040305' → 명렬표의 학생 studentIds (명렬표에 없는 태그는 건너뛴다) */
 export function studentKeysOfTags(text: string, classes: readonly RosterClass[]): string[] {
   const out: string[] = [];
   for (const t of findStudentTags(text)) {
@@ -95,6 +97,9 @@ export function findMention(text: string, caret: number): Mention | null {
   if (!m) return null;
   const query = m[2];
   if (query.length > MAX_QUERY) return null;
+  // 숫자 세 자리부터는 학생 번호 태그('@26040305')를 치는 중 - 번호(@5)는 두 자리까지라 목록('맞는 학생이 없습니다')을 띄우지 않는다.
+  // Enter도 목록이 먹지 않아 줄이 바뀌고, 태그는 저장할 때 그 학생으로 붙는다(#219)
+  if (/^\d{3,}$/.test(query)) return null;
   return { start: before.length - query.length - 1, query };
 }
 
