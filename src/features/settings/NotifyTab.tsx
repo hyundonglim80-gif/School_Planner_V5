@@ -8,6 +8,7 @@ import { disablePush, enablePush, readPushState, type PushState } from '../../da
 import { ALARM_SOUND_CHOICES } from '../../domain/eventAlarm';
 import { Choices, Section } from './parts';
 import { Glyph } from '../../ui/Icon';
+import { LITE } from '../../data/lite';
 
 const STATE_TEXT: Record<PushState, string> = {
   on: '✅ 이 기기에서 받습니다',
@@ -105,6 +106,8 @@ export default function NotifyTab() {
       >
         <AlarmSoundChoices />
       </Section>
+      {/* SPL5(라이트)는 서버 푸시가 없다 - 앱을 열어 둔 동안의 알림만 (P66-2) */}
+      {!LITE && (
       <Section
         id="push"
         title="일정 알림·대화 (앱을 닫아도)"
@@ -112,6 +115,7 @@ export default function NotifyTab() {
       >
         <PushAlarmPanel />
       </Section>
+      )}
     </>
   );
 }

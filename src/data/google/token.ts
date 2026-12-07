@@ -10,6 +10,10 @@
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'firebase/auth';
 import { auth, GOOGLE_SCOPES } from '../firebase';
 import { askGoogleLogin } from './prompt';
+import { LITE } from '../lite';
+
+/** SPL5(라이트)는 서버 로그인이 없어 아직 구글 토큰을 받지 못한다 - 구글 자체 로그인은 P66-3 */
+const LITE_NO_GOOGLE = 'SPL5는 아직 구글 연결(드라이브·캘린더·시트)을 쓸 수 없습니다.';
 
 /** 이 기기 탭에 챙겨 둔 토큰 (로그인할 때 features/auth/login이 넣는다) */
 export const GOOGLE_TOKEN_KEY = 'sp5-google-token';
@@ -140,6 +144,7 @@ function reauthProvider(email: string | null | undefined): GoogleAuthProvider {
 
 /** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). */
 export async function renewGoogleToken(): Promise<string | null> {
+  if (LITE) throw new GoogleAuthError(LITE_NO_GOOGLE);
   const user = auth.currentUser;
   try {
     const provider = reauthProvider(user?.email);
@@ -162,6 +167,7 @@ export async function renewGoogleToken(): Promise<string | null> {
  * 조용한 토큰 → (방금 누른 때면) 로그인 창 → '구글 로그인이 필요합니다' 창. 로그인하지 않고 닫으면 GoogleAuthError.
  */
 export async function getValidGoogleToken(reason?: string): Promise<string> {
+  if (LITE) throw new GoogleAuthError(LITE_NO_GOOGLE);
   const quiet = await getGoogleTokenQuietly();
   if (quiet) return quiet;
   if (canOpenPopupNow()) {
