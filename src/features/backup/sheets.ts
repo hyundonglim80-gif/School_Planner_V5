@@ -28,6 +28,8 @@ import {
   type SheetsInclude,
 } from '../../domain/sheets';
 import { db } from '../../data/firebase';
+import { LITE } from '../../data/lite';
+import { baseDoc } from '../../data/mirror/store';
 import { createSpreadsheet, listSheetTitles, readSheet, spreadsheetExists, writeSheet, ensureSheet } from '../../data/google/sheets';
 import { withGoogleToken } from '../../data/google/token';
 import { ensureLabelOps } from '../../data/labels';
@@ -53,10 +55,9 @@ export interface SheetsData {
   periodNames: string[];
 }
 
-/** 이 공간이 쓰는 시트 파일 id (없으면 null) */
+/** 이 공간이 쓰는 시트 파일 id (없으면 null) - SPL5(라이트)는 서버 대신 기기 사본의 설정 문서 (P66-3) */
 export async function readSheetRecord(sid: string): Promise<string | null> {
-  const snap = await getDocFromServer(doc(db, 'spaces', sid, 'settings', RECORD_ID));
-  const id = snap.data()?.spreadsheetId;
+  const id = LITE ? baseDoc(sid, 'settings', RECORD_ID)?.spreadsheetId : (await getDocFromServer(doc(db, 'spaces', sid, 'settings', RECORD_ID))).data()?.spreadsheetId;
   return typeof id === 'string' && id ? id : null;
 }
 

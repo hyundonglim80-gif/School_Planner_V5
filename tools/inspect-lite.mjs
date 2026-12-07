@@ -7,8 +7,10 @@
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
 //   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
+//   5) P66-3: 브라우저 자료 지키기 요청 결과 · SP5 사용 신청 = SP5 사이트 · 옮길 파일(서버 없이 이 기기 자료) → 메모를 지우고 그 파일로 되살리기
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
 
 const LITE_SITE = process.env.LITE_SITE || 'http://localhost:5176/';
@@ -156,6 +158,35 @@ try {
   await page.click(sel('settings-tab', 'app'));
   r.check(await waitFor(page.locator(sel('mirror-state'))), "앱 탭 '이 기기 자료'");
   r.check((await page.locator(sel('mirror-reset')).count()) === 0, "'이 기기 사본 다시 받기' 없음");
+
+  r.section('지키기 · SP5로 옮기기 (P66-3)');
+  const keepState = () => page.evaluate(() => document.querySelector('[data-storage-keep]')?.getAttribute('data-storage-keep') ?? null);
+  r.check(await waitFor(async () => ['kept', 'not', 'unknown'].includes(await keepState()), 5000), `자료 지키기 요청 결과 (${await keepState()})`);
+  r.check((await page.locator(sel('sp5-apply')).getAttribute('href')) === 'https://schoolplanner-v5.web.app/', 'SP5 사용 신청 = SP5 사이트');
+  const [moveDl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.locator(sel('sp5-move')).click()]);
+  const moveFile = await moveDl.path();
+  const moved = JSON.parse(readFileSync(moveFile, 'utf8'));
+  const movedTexts = Object.values(moved.colls?.items ?? {}).map((d) => d.text);
+  r.check(
+    moved.sid === 'u_lite' && movedTexts.includes('라이트 점검 메모') && movedTexts.includes('첫 창에서 더한 일정') && !movedTexts.includes('라이트 점검 일정'),
+    `옮길 파일 = 서버 없이 이 기기 자료 (${moved.sid} · ${movedTexts.join(' / ')} - 지운 일정 빠짐)`,
+  );
+  r.check(!!moved.colls?.lessonDays && !!moved.colls?.settings, `수업·설정도 담긴다 (${Object.keys(moved.colls ?? {}).join()})`);
+  await page.keyboard.press('Escape');
+  // 되살리기 - 메모를 지우고 그 파일로 (같은 SPL5 파일이라 묻지 않는다)
+  const noteCard = page.locator(sel('entry-card', noteId));
+  await page.goto(LITE_SITE + `#/day/${DAY}`);
+  await noteCard.hover();
+  await noteCard.locator(sel('entry-delete')).click();
+  r.check(await waitFor(async () => (await noteCard.count()) === 0), '메모를 지움');
+  await page.click(sel('more-menu'));
+  await page.click(sel('menu-item', 'backup'));
+  r.check(await waitFor(page.locator(sel('backup-window')), 8000), '⋮ → 백업 창');
+  await page.locator(sel('restore-file')).setInputFiles(moveFile);
+  await page.locator(sel('restore-run')).click();
+  r.check(await waitFor(page.locator(sel('restore-result')), 20000), `되살리기 결과 (${(await page.locator(sel('restore-result')).textContent().catch(() => '')) ?? ''})`);
+  await page.keyboard.press('Escape');
+  r.check(await waitFor(noteCard, 8000), '지운 메모가 돌아온다');
   await page.keyboard.press('Escape');
   // 공휴일은 앱 안 표 (서버 holidays를 읽지 않는다) - 2027-09 추석 셋
   await page.goto(LITE_SITE + '#/month/2027-09');

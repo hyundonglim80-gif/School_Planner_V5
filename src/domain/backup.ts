@@ -189,7 +189,18 @@ export function planRestore(file: BackupFile, include: ReadonlySet<BackupKind>, 
   return plan;
 }
 
+/** SPL5(라이트)의 개인 공간 - data/lite `LITE_UID`의 공간 (시험이 같은지 본다) */
+export const LITE_SPACE_ID = 'u_lite';
+
+/**
+ * SP5 ↔ SPL5 옮기기 (P66-3): 한쪽이 SPL5 개인 공간이고 다른 쪽도 개인 공간이면 같은 사람의 자료를 옮기는 것으로 본다 - 묻지 않는다.
+ * (SPL5 → SP5 = SP5에 들어와 'SPL5 자료' 파일을 되살림, SP5 → SPL5 = 라이트에 SP5 백업을 되살림)
+ */
+export const isLiteMove = (fileSid: string, sid: string) =>
+  fileSid.startsWith('u_') && sid.startsWith('u_') && (fileSid === LITE_SPACE_ID || sid === LITE_SPACE_ID);
+
 const fileSpaceText = (f: BackupFile, sid: string) => {
+  if (f.sid === LITE_SPACE_ID) return 'SPL5(라이트) 자료';
   if (f.sid.startsWith('u_')) return sid.startsWith('u_') ? '다른 계정의 개인 공간' : '개인 공간';
   if (!f.sid) return '어느 공간인지 모름';
   return f.spaceName && !f.spaceName.startsWith('g_') ? f.spaceName : '그룹 공간';
@@ -197,7 +208,7 @@ const fileSpaceText = (f: BackupFile, sid: string) => {
 
 /** 지금 공간 것이 아닌 파일을 되살리기 전에 물을 글 (모두 지금 공간 것이면 null) - 개인 백업이 말없이 그룹에 들어가 구성원에게 보이지 않게 */
 export function otherSpaceQuestion(files: ReadonlyArray<{ name: string; file: BackupFile }>, sid: string, spaceText: string): string | null {
-  const others = files.filter(({ file }) => file.sid !== sid);
+  const others = files.filter(({ file }) => file.sid !== sid && !isLiteMove(file.sid, sid));
   if (others.length === 0) return null;
   const lines = others.map(({ name, file }) => `· ${name} - ${fileSpaceText(file, sid)}`).join('\n');
   const group = sid.startsWith('g_') ? '\n\n그룹 공간에 넣으면 구성원 모두가 봅니다. 학급·출결·진도처럼 개인 공간에만 두는 것은 넣지 않습니다.' : '';

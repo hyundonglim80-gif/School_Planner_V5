@@ -23,6 +23,9 @@ export interface Sp5Access {
   decidedAt?: number;
 }
 
+/** SP5 주소 - SPL5(라이트) 앱 탭 'SP5 사용 신청'이 연다(P66-3 - 거기서 구글 로그인 → 이 권한 화면) */
+export const SP5_URL = 'https://schoolplanner-v5.web.app/';
+
 /** SPL5(School Planner Lite v5 - 비용 0원 라이트) 주소. P66-4에서 무료 사이트를 켜면 적는다 - 비어 있으면 권한 화면에 그 줄이 없다 */
 export const SPL5_URL = '';
 

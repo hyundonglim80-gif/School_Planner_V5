@@ -4,6 +4,7 @@
 //   3) 📄 CSV 받기 → V4 모양 머리줄
 //   4) 되살리기: 지운 일정은 돌아오고, 백업 뒤에 고친 일정은 덮지 않는다
 //   4b) 다른 공간 파일: 파일 이름·두 공간을 적어 먼저 묻는다 · 아니오 = 쓰지 않는다 · 그룹이면 학급·출결·설정은 넣지 않는다(P22-4)
+//   4c) SPL5(라이트)에서 옮길 파일(sid u_lite): 미리보기 'SPL5 개인' · 개인 공간에는 묻지 않고 되살린다(P66-3)
 //   5) ☁️ 드라이브 자동 백업(드라이브는 page.route 흉내): 할 때면 열자마자 조용히 · 공개하지 않음 · 최근 8개만(V4 파일은 그대로) ·
 //      주기 고르기 = 계정 설정 · 지금 백업 = 같은 날 둘째는 시각을 붙인다 · 토큰이 없으면 띠 · 나중에 = 하루 숨김 · 자료가 없는 새 계정은 띠가 없다(P22-7)
 //
@@ -132,6 +133,25 @@ try {
   r.check(((await g.page.locator(sel('restore-result')).textContent()) ?? '').includes('3개는 넣지 않았습니다'), '넣지 않은 수를 알린다');
   r.check(g.errors.length === 0, `화면 오류 없음 ${g.errors.join(' | ')}`);
   await g.ctx.close();
+
+  r.section('SPL5(라이트)에서 옮길 파일 (P66-3)');
+  const liteId = 'inspBkLite';
+  undo.add(async () => deleteDoc(ref(liteId)));
+  const l = await newPage(browser);
+  await open(l.page, `#/day/${DAY}`);
+  await l.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+  const liteFile = {
+    version: 'SP5-BACKUP', exportedAt: new Date().toISOString(), sid: 'u_lite', spaceName: '개인', period: 'all', include: ['memos'],
+    colls: { items: { [liteId]: { ...plain, authorId: 'lite', kind: 'note', date: null, text: 'SPL5에서 옮긴 메모', labelIds: [], order: 'a0' } } },
+  };
+  await l.page.locator(sel('restore-file')).setInputFiles({ name: 'SPL5_SP5로_옮길_자료.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(liteFile)) });
+  r.check(await waitFor(async () => ((await l.page.locator(sel('restore-preview')).textContent()) ?? '').includes('SPL5 개인'), 5000), "미리보기에 'SPL5 개인'");
+  await l.page.locator(sel('restore-run')).click();
+  r.check(await waitFor(l.page.locator(sel('restore-result')), 20000), '되살린다');
+  r.check(l.dialogs.seen.length === 0, "개인 공간에는 '다른 공간' 물음 없이", l.dialogs.seen.join(' | '));
+  r.check((await serverUntil(async () => (await getDoc(ref(liteId))).data(), (d) => !!d))?.text === 'SPL5에서 옮긴 메모', '메모가 개인 공간에 들어간다');
+  r.check(l.errors.length === 0, `화면 오류 없음 ${l.errors.join(' | ')}`);
+  await l.ctx.close();
 
   // ── 드라이브 흉내 ──
   r.section('☁️ 드라이브 자동 백업');
