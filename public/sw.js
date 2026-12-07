@@ -156,7 +156,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 아이콘·매니페스트 - 네트워크 먼저, 안 되면 담아 둔 것
-  if (/^\/(manifest\.json|favicon\.svg|icon-[\w-]+\.png)$/.test(url.pathname)) {
+  if (/^\/(manifest(-lite)?\.json|favicon(-lite)?\.svg|icon-[\w-]+\.png)$/.test(url.pathname)) {
     event.respondWith(
       (async () => {
         try {

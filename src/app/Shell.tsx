@@ -20,11 +20,9 @@ import { useBackupShortcuts } from '../features/backup/shortcuts';
 import { useSeatingShortcuts } from '../features/seating/open';
 import { useSearchFocusRunner } from '../features/search/focus';
 import { useTrashAutoEmpty } from '../features/trash/auto';
-import { useGcalAuto } from '../features/gcal/useGcalAuto';
 import { useGcalOverlayAuto } from '../features/gcal/overlayAuto';
-import { useClaudeRequestsWatch } from '../data/claudeRequests';
-import { useChatReceiver } from '../features/chat/receive';
-import { useClaudeReceiver } from '../features/notes/claudeReceive';
+import { LITE } from '../data/lite';
+import { ServerRunners } from './ServerRunners';
 import { useWeekShortcuts } from '../features/week/prefs';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
 import { useClipboardCapture } from '../features/clipboard/capture';
@@ -107,16 +105,9 @@ export default function Shell() {
   useSearchFocusRunner();
   // 휴지통 자동 비우기 - 하루 한 번 (P5-4)
   useTrashAutoEmpty();
-  // 구글 캘린더 자동 보내기 (P8-1)
-  useGcalAuto();
   // 겹쳐 볼 구글 캘린더 받기 (P36-3 - 고른 것이 없으면 하는 일 없음)
   useGcalOverlayAuto();
-  // 메모로 보낸 Claude 요청의 진행 (메모 카드 표시 - 10-16)
-  useClaudeRequestsWatch();
-  // 💬 대화 - 내가 든 방 듣기 → 대화 창 목록 (P19-2 - 새 창은 대화 창이 스스로)
-  useChatReceiver();
-  // 🤖 Claude 답 - 답 안내·푸시 알림으로 연 메모 (P23-3 - 새 창은 하지 않는다)
-  useClaudeReceiver();
+  // 구글 캘린더 자동 보내기·Claude 요청·💬 대화 듣기는 서버가 있어야 한다 - 아래 <ServerRunners />(SP5만, P66-2)
   // 복사한 것 모으기 (📋 클립보드 탭 - 닫혀 있어도 모은다)
   useClipboardCapture();
   // 서버가 아직 받지 않은 저장이 있으면 탭을 닫기 전에 묻는다 (P14-6 ■1 - 끊긴 동안 쓰기는 메모리에만)
@@ -209,6 +200,7 @@ export default function Shell() {
 
       {/* 창·쓰는 칸 (창 목록). 화면과 따로 살아서 다른 화면으로 옮겨도 남는다. */}
       <WindowHost />
+      {!LITE && <ServerRunners />}
       {/* ⏰ 일정 알림 (앱 안 - 서버 푸시는 P8-2) */}
       <EventAlarms />
       {/* 이월: 처음 따라오는 일정에 carrying 한 번 (DESIGN 5-1) */}

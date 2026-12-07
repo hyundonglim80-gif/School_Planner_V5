@@ -8,6 +8,7 @@ import { resetMirror } from '../../data/mirror/sync';
 import { Section, ToggleRow } from './parts';
 import { setScreenPref, useScreenPrefs } from '../../app/screenPrefs';
 import { Glyph } from '../../ui/Icon';
+import { LITE } from '../../data/lite';
 
 /** 이 기기 사본: 어디에 두나(IndexedDB / 메모리로만)·몇 개 - 다시 받기 */
 function MirrorSection() {
@@ -25,6 +26,20 @@ function MirrorSection() {
       setBusy(false);
     }
   };
+  // SPL5(라이트 - P66-2): 이 기기 저장소가 본 저장소다 - 다시 받을 서버가 없어 단추 없이 어디에·몇 개만
+  if (LITE)
+    return (
+      <Section id="mirror" title="이 기기 자료">
+        <p data-mirror-state={persisted ?? 'none'} className="text-xs text-slate-500">
+          {persisted === 'memory'
+            ? '⚠️ 이 브라우저가 저장을 막아 창을 닫으면 적은 것이 사라집니다. 보통 창으로 열어 주세요.'
+            : persisted === 'disk'
+              ? '이 기기에만 담아 두고 있습니다.'
+              : '준비하는 중…'}{' '}
+          <span data-mirror-count={count}>({count}개)</span>
+        </p>
+      </Section>
+    );
   return (
     <Section
       id="mirror"

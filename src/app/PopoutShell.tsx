@@ -10,8 +10,8 @@
 //     알림·이월 표시·자동 백업·휴지통 비우기는 큰 창이 한다(두 번 하지 않게).
 import { useCallback, useEffect, useState } from 'react';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
-import { useGcalAuto } from '../features/gcal/useGcalAuto';
-import { useClaudeRequestsWatch } from '../data/claudeRequests';
+import { APP_NAME, LITE } from '../data/lite';
+import { PopoutServerRunners } from './ServerRunners';
 import { useClipboardCapture } from '../features/clipboard/capture';
 import ImageViewer from '../ui/ImageViewer';
 import ColumnResizer from '../ui/ColumnResizer';
@@ -80,7 +80,7 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   );
 
   useEffect(() => {
-    document.title = def ? `${def.icon} ${def.title} - SP5` : 'SP5';
+    document.title = def ? `${def.icon} ${def.title} - ${APP_NAME}` : APP_NAME;
   }, [def]);
 
   useEffect(() => {
@@ -91,8 +91,6 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   // 저장 안 한 칸 · 서버가 아직 받지 않은 저장(P14-6 ■1)이 있으면 브라우저 ✕ 전에 묻는다
   usePendingWritesGuard(anyWindowUnsaved);
 
-  useGcalAuto();
-  useClaudeRequestsWatch();
   // 복사한 것 모으기 · 클립보드 팝업창에서 누른 항목을 이 창의 글 칸에 받기 (#140)
   useClipboardCapture('popout');
 
@@ -108,6 +106,8 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
       {/* 📴 끊겨 저장을 기다림 (P14-6 ■1) - 창 위에 */}
       <PendingWritesBanner floating />
       <WindowHost />
+      {/* 구글 캘린더 자동 보내기 · Claude 요청 진행 - 서버가 있어야 한다(SP5만, P66-2) */}
+      {!LITE && <PopoutServerRunners />}
       {/* 오른쪽 분할 칸이 둘 이상이면 위에 탭 · 경계선 · ▶ 분할 칸 닫기 (P43 - 큰 창 오른쪽 칸과 같다). 창 가득 칸(창 층 z)보다 위에 */}
       <SideTabs />
       {splitOpen && (

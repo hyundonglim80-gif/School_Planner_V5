@@ -31,6 +31,7 @@ import {
   type LabelTree,
 } from '../../data/select';
 import { currentSpaceId } from '../../data/session';
+import { LITE } from '../../data/lite';
 import type { ItemKind, LabelProps } from '../../data/types';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
 import ColorPicker from './ColorPicker';
@@ -318,7 +319,8 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
             <div className="bg-blue-50 border-l-4 border-blue-500 p-3 rounded-r-xl text-xs text-blue-900 leading-relaxed">
               <strong><Glyph e="💡" /> 일정 라벨 속성</strong>
               <ul className="list-disc list-inside mt-1 space-y-0.5 text-blue-800">
-                {EVENT_LABEL_PROPS.map((p) => (
+                {/* SPL5(라이트)는 구글 캘린더 자동 보내기가 없다 (P66-2) */}
+      {EVENT_LABEL_PROPS.filter((p) => !(LITE && p.key === 'gcal')).map((p) => (
                   <li key={p.key}>
                     <strong>{p.name}</strong>: {p.title}
                   </li>
@@ -612,7 +614,8 @@ function UpDown({ first, last, onMove, sameParent }: { first: boolean; last: boo
 function PropChecks({ props, onChange }: { props: Required<LabelProps>; onChange: (props: Required<LabelProps>) => void }) {
   return (
     <div className="flex items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 flex-wrap min-w-0 flex-1">
-      {EVENT_LABEL_PROPS.map((p) => (
+      {/* SPL5(라이트)는 구글 캘린더 자동 보내기가 없다 (P66-2) */}
+      {EVENT_LABEL_PROPS.filter((p) => !(LITE && p.key === 'gcal')).map((p) => (
         <label key={p.key} className="flex items-center gap-1 cursor-pointer select-none hover:text-slate-900" title={p.title}>
           <input
             type="checkbox"

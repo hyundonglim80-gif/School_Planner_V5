@@ -309,7 +309,11 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   쓰기는 저장 도우미 `writeOps` → `commitLocal`: 결과를 모두 셈(없는 문서 고치기가 있으면 하나도 안 적고 던짐) → 화면 store에 곧바로 → 사본에 부른 차례대로 적고 풀림. 판(updatedAt)은 늘 앞 판보다 늦게. 영구 지우기 기록은 없다.
   설정·메모 틀·초기화 설정·백업 기록은 `watchLocalDoc`(사본 문서 하나 듣기)으로. 사본을 지우는 길(로그아웃·다시 받기·꺼내지 못한 사본)은 라이트에서 막는다.
 - **다른 창**(↗ 새 창·팝업창·다른 탭 - 따로 도는 앱)은 BroadcastChannel `sp5-lite`로 바뀐 문서(시각 표시한 모양)를 받아 화면 store에만 넣는다(적은 창이 사본에 이미 적었다).
-- 서버 기능(그룹·대화·Claude 요청·구글 캘린더 큐·오류 보고·공휴일 표·관리자 처음 설정)은 듣지 않는다 - 화면에서 숨기기는 P66-2. 점검 `tools/inspect-lite.mjs`.
+- 서버 기능(그룹·대화·Claude 요청·구글 캘린더 큐·오류 보고·공휴일 표·관리자 처음 설정)은 듣지 않는다. 점검 `tools/inspect-lite.mjs`.
+- **화면 (P66-2)**: 이름 `APP_NAME`·`APP_FULL_NAME`(data/lite) = SPL5 · index.html 이름·아이콘·설치 정보는 `vite.config` `LITE_HTML`(→ `favicon-lite.svg`·`icon-lite-*.png`(`node tools/gen-icons.mjs lite`)·`manifest-lite.json` - id가 달라 SP5와 따로 설치) ·
+  서버가 있어야 도는 뒤 일(구글 캘린더 자동 보내기·Claude 요청·대화 듣기)은 `app/ServerRunners`로 묶어 SP5만 그린다 · 공유 그룹·대화 창은 등록하지 않는다(단축키 `server: true` - 설명서 목록에서도 뺀다) ·
+  감춘 것: 계정 칸·💬·📅 못 보낸 일정 · 일정·라벨 '구글 캘린더' · 메모 🤖 · 서버 푸시 · '사본 다시 받기' · 구글 토큰은 받지 않고 안내(구글 자체 로그인은 P66-3) ·
+  공휴일 = 앱 안 표 `data/builtinHolidays`(SP5 앱 파일에는 실리지 않는다 - 해마다 더하기는 PLAN 5장 'P66-2 정한 것').
 
 ### 6-3. 쓰던 글
 쓰는 칸의 글은 2초 뒤 IndexedDB `drafts`(이 기기만)에 남긴다. 칸을 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'. 저장하면 지운다.

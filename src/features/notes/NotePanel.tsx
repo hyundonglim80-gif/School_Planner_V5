@@ -71,6 +71,7 @@ import type { NotePanelParams } from './open';
 import NoteTemplateMenu, { NoteTemplateButton } from './NoteTemplateMenu';
 import { applyTemplate, formHasBody, type NoteTemplate } from '../../domain/noteTemplate';
 import { newId } from '../../data/id';
+import { LITE } from '../../data/lite';
 import { Glyph } from '../../ui/Icon';
 
 /** 빈 글 칸에만 보인다 - 치면 사라져 자리를 차지하지 않는다(P50-2: 늘 보이던 안내 줄을 걷고 짧게 여기로).
@@ -1011,7 +1012,8 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
               >
                 삭제
               </button>
-              {personal && <ClaudeAskButton sid={sid} item={item} dirty={!untouched || saving} />}
+              {/* 🤖 Claude 요청은 서버 기능 - SPL5(라이트)에는 없다 (P66-2) */}
+              {personal && !LITE && <ClaudeAskButton sid={sid} item={item} dirty={!untouched || saving} />}
             </div>
           ) : (
             <div />

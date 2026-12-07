@@ -115,6 +115,8 @@ export interface ShortcutAction {
    * 값 = 바꾸지 않는 까닭(단축키 탭·설명서의 '고정' 묶음에 보인다). 계정에 남은 옛 키는 resolveBindings가 보지 않는다.
    */
   fixed?: string;
+  /** 서버가 있어야 하는 기능 (공유 그룹·대화) - SPL5(라이트, P66-2)에는 없어 설명서 목록에서 뺀다(창도 등록하지 않는다 - app/windowList) */
+  server?: true;
 }
 
 const b = (key: string, mods: Partial<Omit<Binding, 'key'>> = {}): Binding => ({
@@ -191,9 +193,9 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: 'seating', label: '자리표', group: '메뉴 열기', def: b('') },
   { id: 'drawStudent', label: '발표자 뽑기 (자리표)', group: '메뉴 열기', def: b('') },
   { id: 'evalOverview', label: '조사표 모아 보기', group: '메뉴 열기', def: b('') },
-  { id: 'group', label: '공유 그룹 (계정 칸)', group: '메뉴 열기', def: b('') },
+  { id: 'group', label: '공유 그룹 (계정 칸)', group: '메뉴 열기', def: b(''), server: true },
   // 💬 대화 (P19-2 - 머리줄 💬와 같다)
-  { id: 'chat', label: '대화 (같은 그룹 선생님)', group: '메뉴 열기', def: b('') },
+  { id: 'chat', label: '대화 (같은 그룹 선생님)', group: '메뉴 열기', def: b(''), server: true },
   { id: 'timetable', label: '시간표', group: '메뉴 열기', def: b('') },
   { id: 'progress', label: '진도 관리', group: '메뉴 열기', def: b('') },
   { id: 'weeklyGuide', label: '주간학습안내', group: '메뉴 열기', def: b('') },

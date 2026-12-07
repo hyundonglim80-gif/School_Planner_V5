@@ -9,6 +9,11 @@ import type { SessionUser } from './session';
 
 export const LITE: boolean = __LITE__;
 
+/** 머리줄·창 제목의 앱 이름 (P66-2 - 라이트는 SPL5) */
+export const APP_NAME = LITE ? 'SPL5' : 'SP5';
+/** 긴 이름 (설명서 창 제목 등 - index.html·설치 앱 이름은 vite.config의 라이트 바꾸기) */
+export const APP_FULL_NAME = LITE ? 'School Planner Lite v5' : 'School Planner V5';
+
 /** 라이트의 '이 기기 사용자' - 개인 공간 u_lite · 기기 사본 sp5-mirror-lite */
 export const LITE_UID = 'lite';
 

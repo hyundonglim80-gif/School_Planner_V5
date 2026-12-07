@@ -12,6 +12,7 @@ import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { detectDeviceKind } from '../app/prefs';
 import { USING_EMULATOR } from './emulator';
 import { app, auth, db } from './firebase';
+import { LITE } from './lite';
 import { personalSpaceId } from './space';
 
 const PREF_KEY = 'sp5-push'; // 'on' | 'off' (없으면 아직 고르지 않음)
@@ -148,6 +149,8 @@ export const forgetPushOnLogout = () => forgetThisDevice(false);
  * 창을 띄우지 않는다(허용을 묻지 않는다). 실패는 조용히 넘긴다 - 앱 안의 알림 창은 그대로 돈다.
  */
 export async function refreshPushToken(uid: string): Promise<void> {
+  // SPL5(라이트): 서버 푸시가 없다 (알림 탭에도 없다 - P66-2)
+  if (LITE) return;
   try {
     if (readLocal(PREF_KEY) === 'off') return;
     if (!(await supported())) return;

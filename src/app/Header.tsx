@@ -4,11 +4,13 @@
 //   📂 공간은 메모·학급 화면만(둘째 줄이 없는 화면) - 하루·주간·월간·년간은 둘째 줄 공간 칩(SpaceChips - P17-1).
 //   💬 대화는 든 그룹이 있을 때(또는 안 읽은 대화가 있을 때 - P19-2, n = 안 읽은 방 수). ✉ 쪽지는 P41-3에 걷었다(대화가 같은 일을 한다).
 // 단추는 단축키 id로 일을 부탁한다(keys.runShortcut) - 창이 들어오면 저절로 열린다.
+// SPL5(라이트 - P66-2): 이름 SPL5 · 💬 대화·📅 못 보낸 일정·계정 사진 칸(공유 그룹·대화·로그아웃)이 없다 - 서버가 없고 로그인하지 않는다.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ddayText, primaryDDay } from '../domain/dday';
 import type { ShortcutId } from '../domain/shortcuts';
 import { useCurrentSpaceId, useSession, useSpacePickerShown } from '../data/session';
+import { APP_NAME, LITE } from '../data/lite';
 import { setSpaceChoice, useMySpaces } from '../data/spaceChoice';
 import { askLogout } from '../features/auth/askLogout';
 import GcalPendingButton from '../features/gcal/GcalPendingButton';
@@ -60,7 +62,7 @@ export default function Header() {
       {/* 자리가 모자라면 겹치는 대신 검색·화면 탭 묶음이 아랫줄로 내려간다 (V4) */}
       <div className="flex flex-wrap items-center justify-between flex-1 gap-x-0.5 sm:gap-x-4 gap-y-1.5 pr-1 sm:pr-2 min-w-0">
         <div className="flex items-center gap-0.5 sm:gap-2 shrink">
-          <h1 className="text-base sm:text-xl font-extrabold text-primary tracking-tighter pr-0 sm:pr-1 shrink-0">SP5</h1>
+          <h1 data-app-name={APP_NAME} className="text-base sm:text-xl font-extrabold text-primary tracking-tighter pr-0 sm:pr-1 shrink-0">{APP_NAME}</h1>
           {/* ⏳ D-Day - 고른 것이 있으면 이름·남은 날(오늘 기준). 좁은 화면에서도 남은 날은 보인다(V4) */}
           <button
             type="button"
@@ -96,9 +98,9 @@ export default function Header() {
             <span className="hidden sm:inline">휴지통</span>
           </button>
           {/* 💬 대화 n (든 그룹이 있을 때 - P19-2) */}
-          <ChatHeaderButton className={HEAD_BTN} />
+          {!LITE && <ChatHeaderButton className={HEAD_BTN} />}
           {/* 📅 못 보낸 일정 N (구글 캘린더 - 있을 때만, P8-1) */}
-          <GcalPendingButton className={HEAD_BTN} />
+          {!LITE && <GcalPendingButton className={HEAD_BTN} />}
         </div>
 
         <div className="flex flex-wrap items-center gap-0.5 sm:gap-2 gap-y-1.5 shrink min-w-0">
@@ -154,7 +156,7 @@ export default function Header() {
           ?
         </button>
         <MoreMenu />
-        <AccountMenu title={accountTitle} />
+        {!LITE && <AccountMenu title={accountTitle} />}
       </div>
     </div>
   );

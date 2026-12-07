@@ -17,6 +17,7 @@ import { SEATING_WINDOW, type SeatingParams } from '../features/seating/open';
 import { STUDENT_RECORD, type StudentRecordParams } from '../features/studentRecord/open';
 import { EVAL_OVERVIEW, EVAL_WINDOW, sameEvalWindow, type EvalOverviewParams, type EvaluationParams } from '../features/evaluations/open';
 import { CHAT_WINDOW, type ChatParams } from '../features/chat/open';
+import { LITE } from '../data/lite';
 import { runShortcut } from './keys';
 import { closeAllWindows, openWindow, registerWindow } from './windows';
 
@@ -238,7 +239,8 @@ registerWindow<PrintParams | undefined>({
 });
 
 // 👥 공유 그룹 (P8-4) - 계정 칸·공간 고르기 끝 '그룹 관리…', 단축키 'group'(창 목록 id라 저절로 열린다)
-registerWindow({
+// SPL5(라이트 - P66-2): 공유 그룹·대화는 서버 기능이라 창을 등록하지 않는다(단축키·?chat= 주소로도 열리지 않는다)
+if (!LITE) registerWindow({
   id: 'group',
   title: '공유 그룹',
   icon: '👥',
@@ -248,7 +250,7 @@ registerWindow({
 });
 
 // 💬 대화 (P19-2) - 같은 그룹 구성원끼리 1:1 · 그룹 전체 · 고른 사람 방(서버에만 - 기기 사본·백업 없음). ⋮에는 넣지 않는다 (P41-3 - 같은 일을 하던 쪽지는 걷었다)
-registerWindow<ChatParams | undefined>({
+if (!LITE) registerWindow<ChatParams | undefined>({
   id: CHAT_WINDOW,
   title: '대화',
   icon: '💬',

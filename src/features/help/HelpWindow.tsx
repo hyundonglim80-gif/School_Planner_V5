@@ -36,6 +36,7 @@ import {
 } from './topics';
 import { glyphText } from '../../ui/glyphText';
 import { Glyph } from '../../ui/Icon';
+import { APP_FULL_NAME, LITE } from '../../data/lite';
 
 export interface HelpParams {
   /** 이 항목을 열고 연다 (설명서 주제 id - 창 목록의 `help`) */
@@ -262,7 +263,8 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   // ── 내용 덩어리 ────────────────────────────────────────────────────
   const renderShortcutTable = () => {
     // 고정 단축키(검색·인쇄·되돌리기 - #149)는 기능 묶음이 아니라 맨 아래 '고정'에
-    const actions = SHORTCUT_ACTIONS.filter((a) => !a.fixed);
+    // SPL5(라이트)에는 서버 기능(공유 그룹·대화)이 없다 (P66-2)
+    const actions = SHORTCUT_ACTIONS.filter((a) => !a.fixed && !(LITE && a.server));
     const groups = Array.from(new Set(actions.map((a) => a.group)));
     return (
       <div className="space-y-3" data-help-shortcuts>
@@ -771,7 +773,7 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
       // 가운데 창은 목차가 서 있을 때 그만큼 넓힌다 (오른쪽 칸·휴대폰 배너는 칸의 폭을 그대로 쓴다)
       width={wide && !treeHidden ? '4xl' : '2xl'}
       bare
-      title="💡 School Planner V5 사용 설명서"
+      title={`💡 ${APP_FULL_NAME} 사용 설명서`}
       headerExtra={
         <button
           type="button"

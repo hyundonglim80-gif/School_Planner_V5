@@ -34,6 +34,23 @@ const LITE_ALIAS = ['app', 'auth', 'firestore', 'messaging'].map((m) => ({
   replacement: fileURLToPath(new URL(`./src/lite/${m}.ts`, import.meta.url)),
 }))
 
+// SPL5: index.html의 이름·아이콘·설치 정보(manifest)를 라이트 것으로 (P66-2 - 아이콘은 `node tools/gen-icons.mjs lite`).
+// 바꿀 글이 없으면 멈춘다(index.html을 고치다 말없이 SP5 이름·아이콘으로 나가지 않게).
+const LITE_HTML: ReadonlyArray<[string, string]> = [
+  ['<title>School Planner V5</title>', '<title>School Planner Lite v5</title>'],
+  ['href="/favicon.svg"', 'href="/favicon-lite.svg"'],
+  ['href="/icon-192.png"', 'href="/icon-lite-192.png"'],
+  ['href="/manifest.json"', 'href="/manifest-lite.json"'],
+]
+const liteHtml = {
+  name: 'spl5-html',
+  transformIndexHtml: (html: string) =>
+    LITE_HTML.reduce((out, [from, to]) => {
+      if (!out.includes(from)) throw new Error(`[lite] index.html에 '${from}'이 없습니다 - vite.config LITE_HTML을 고치세요`)
+      return out.replace(from, to)
+    }, html),
+}
+
 export default defineConfig(({ mode }) => ({
   // V5는 Firebase Hosting 새 사이트의 맨 위에 선다(V3·V4의 github.io 하위 경로와 출처를 나누려고 - PLAN 2장).
   base: '/',
@@ -55,6 +72,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    ...(mode === 'lite' ? [liteHtml] : []),
   ],
   // 서비스 워커가 이 판의 앱 파일을 미리 담을 목록 (public/sw.js precache - P8-3 오프라인 앱).
   // 점(.)으로 시작하는 기본 자리(.vite/)는 Firebase Hosting이 올리지 않아 맨 위에 둔다.

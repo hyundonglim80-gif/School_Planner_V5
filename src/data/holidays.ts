@@ -3,11 +3,13 @@
 //   - 화면이 그 해를 물으면(holidayName) 그때 읽기 시작한다 - 받으면 version이 올라 구독한 화면이 다시 그린다.
 //   - 개인 공휴일(settings/common.myHolidays - V3 표를 가져온 것)은 앱이 setMyHolidays로 넣는다.
 //   - domain/period의 기본 공휴일을 이 표로 바꿔 둔다(주말 빼기 기간이 공휴일을 건너뛴다).
+//   - SPL5(라이트 - P66-2)는 서버 표 대신 앱 안의 표(data/builtinHolidays)로 시작하고 읽지 않는다.
 import { doc, getDoc } from 'firebase/firestore';
 import { create } from 'zustand';
 import { holidayNameIn, readHolidayDoc, type HolidayTable } from '../domain/holidays';
 import { setDefaultHolidayCheck } from '../domain/period';
 import { db } from './firebase';
+import { BUILTIN_HOLIDAYS } from './builtinHolidays';
 import { LITE } from './lite';
 import { useSession } from './session';
 
@@ -43,14 +45,17 @@ function writeCache(shared: Readonly<Record<number, HolidayTable>>) {
   }
 }
 
-export const useHolidayStore = create<HolidayState>(() => ({ shared: readCache(), mine: {}, missing: {}, version: 0 }));
+export const useHolidayStore = create<HolidayState>(() => ({ shared: LITE ? BUILTIN_HOLIDAYS : readCache(), mine: {}, missing: {}, version: 0 }));
 
 const asked = new Map<number, number>();
 
 /** 그 해 표를 서버에서 (세션마다 한 번, 실패하면 1분 뒤 다시) */
 export function requestHolidayYear(year: number): void {
-  // SPL5(라이트): 서버 공휴일 표가 없다 - 앱 안에 싣는 것은 P66-2(그때까지 개인 공휴일만)
-  if (LITE) return;
+  // SPL5(라이트): 서버 공휴일 표가 없다 - 앱 안의 표(BUILTIN_HOLIDAYS)로 시작했다. 다 읽은 것으로 두어 다시 묻지 않는다
+  if (LITE) {
+    asked.set(year, 0);
+    return;
+  }
   // 규칙이 로그인한 사람에게만 읽게 한다 - 로그인 전(과 단위 시험)에는 묻지 않는다
   if (!Number.isFinite(year) || !useSession.getState().user) return;
   const at = asked.get(year);
@@ -129,5 +134,5 @@ export function useMissingHolidayYears(years: readonly number[]): number[] {
 /** 시험: 받은 것을 잊는다 */
 export function resetHolidays() {
   asked.clear();
-  useHolidayStore.setState({ shared: {}, mine: {}, missing: {}, version: 0 });
+  useHolidayStore.setState({ shared: LITE ? BUILTIN_HOLIDAYS : {}, mine: {}, missing: {}, version: 0 });
 }

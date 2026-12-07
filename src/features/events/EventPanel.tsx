@@ -23,6 +23,7 @@ import { isWeekend, MAX_PERIOD_DAYS, onPeriodDay, spanCount } from '../../domain
 import { MAX_SERIES_ITEMS, recurFormDates, recurFormFor, ruleLabel, ruleOf, type RecurForm } from '../../domain/recur';
 import { parseQuickInput, stripMatch, type QuickMatch } from '../../domain/quickInput';
 import { useDraft } from '../../data/drafts';
+import { LITE } from '../../data/lite';
 import { useHolidayName } from '../../data/holidays';
 import { itemsOn, useDocs, useItemsOn, useLabelTree, useMirrorStatus, useOverlaySpaceIds } from '../../data/select';
 import { useMySpaces } from '../../data/spaceChoice';
@@ -81,8 +82,9 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const item = stored && !stored.deletedAt ? stored : undefined;
   const status = useMirrorStatus('items', sid);
   const tree = useLabelTree('event', sid);
-  // 개인 공간 일정만 구글 캘린더로 보낸다 (V4 1차 - 그룹은 P8-4)
   const personal = sid.startsWith('u_');
+  // 개인 공간 일정만 구글 캘린더로 보낸다 (V4 1차 - 그룹은 P8-4) · SPL5(라이트)는 보내기 큐가 서버라 없다 (P66-2)
+  const gcalOk = personal && !LITE;
 
   const [form, setForm] = useState<EventForm>(() => (item ? formOf(item) : newForm(params.date, tree, params.draftText)));
   /** 열었을 때(또는 마지막으로 저장했을 때)의 모습 - 이것과 다르면 '손댄 것' */
@@ -285,12 +287,12 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
 
   /** '구글 캘린더' 일정(켰거나 방금 끈 것)을 저장했으면 구글 로그인을 확인한다 - 없으면 묻는다 (V4 ensureGcalLogin, P8-1) */
   const checkGcalLogin = (before: EventForm) => {
-    if (personal && (effectiveAttrs(before, tree).gcal || attrs.gcal)) void ensureGcalLogin();
+    if (gcalOk && (effectiveAttrs(before, tree).gcal || attrs.gcal)) void ensureGcalLogin();
   };
 
   /** '구글 캘린더' 일정을 쓰기 앞에서 보내기를 세운다 (P55-1 - 일정 칸에서 따로 켠 일정이 이 공간의 첫 '구글 캘린더' 일정이면 보내는 몫이 아직 서지 않았다. 이 쓰기도 지켜보게 - 이미 섰으면 그대로) */
   const startGcalBefore = (before: EventForm) => {
-    if (personal && (effectiveAttrs(before, tree).gcal || attrs.gcal)) runGcalAuto(sid);
+    if (gcalOk && (effectiveAttrs(before, tree).gcal || attrs.gcal)) runGcalAuto(sid);
   };
 
   const save = async (): Promise<boolean> => {
@@ -725,7 +727,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                 속성 설정 <span className="text-xs font-normal text-slate-500">(개별 일정 맞춤 조정)</span>
               </span>
               <div className="flex items-center gap-3.5 pt-0.5 text-xs font-medium text-slate-700 flex-wrap">
-                {ATTR_ROW.filter((a) => personal || a.key !== 'gcal').map((a) => (
+                {ATTR_ROW.filter((a) => gcalOk || a.key !== 'gcal').map((a) => (
                   <label key={a.key} className="flex items-center gap-1.5 cursor-pointer select-none hover:text-slate-900" title={a.title}>
                     <input
                       type="checkbox"

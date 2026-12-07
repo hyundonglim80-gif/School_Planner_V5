@@ -6,6 +6,7 @@
 //   1) 로그인 없이 곧바로 '이 기기 사용자'로 열린다 · 서버를 부른 곳이 없다(콘솔 '[lite]' 0) · 밖으로 나간 요청 0
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
+//   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
 import { spawn } from 'node:child_process';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
@@ -127,6 +128,43 @@ try {
     await waitFor(async () => (await B.page.locator(sel('event-card')).filter({ hasText: '라이트 점검 일정' }).count()) === 0, 5000),
     '둘째 창에서도 사라진다',
   );
+
+  r.section('서버 기능이 없다 · 이름 SPL5 (P66-2)');
+  r.check((await page.locator(sel('app-name')).getAttribute('data-app-name')) === 'SPL5', '머리줄 이름 SPL5');
+  const head = await page.evaluate(() => ({ title: document.title, manifest: document.querySelector('link[rel=manifest]')?.getAttribute('href') }));
+  r.check(head.title === 'School Planner Lite v5' && head.manifest === '/manifest-lite.json', `탭 이름·설치 정보 라이트 (${head.title} · ${head.manifest})`);
+  r.check((await page.locator(sel('account')).count()) === 0, '계정 사진 칸(공유 그룹·대화·로그아웃) 없음');
+  r.check((await page.locator(sel('header-chat')).count()) === 0, '머리줄 💬 대화 없음');
+  await page.locator(sel('event-add')).click();
+  // 앞에서 저장한 일정 칸도 오른쪽 칸 탭으로 남아 있다 - 보이는 칸(새 일정)만
+  await page.locator(`${sel('event-text-input')}:visible`).waitFor({ timeout: 15000 });
+  r.check(await waitFor(page.locator(`${sel('event-attr', 'calendar')}:visible`), 15000), '새 일정 칸 속성 줄');
+  r.check((await page.locator(sel('event-attr', 'gcal')).count()) === 0, "일정 속성에 '구글 캘린더' 없음");
+  await page.keyboard.press('Escape');
+  await page.locator(sel('entry-card', noteId)).click();
+  r.check(await waitFor(panel), '메모 칸');
+  r.check((await page.locator(sel('note-claude-ask')).count()) === 0, '메모 🤖 Claude 요청 단추 없음');
+  await page.keyboard.press('Escape');
+  await page.click(sel('more-menu'));
+  await page.click(sel('menu-item', 'settings'));
+  r.check(await waitFor(page.locator(sel('settings-window'))), '⋮ → 환경설정');
+  const tabs = await page.locator(sel('settings-tab')).evaluateAll((els) => els.map((e) => e.dataset.settingsTab));
+  r.check(!tabs.includes('dev'), `관리자 탭 없음 (${tabs.join()})`);
+  await page.click(sel('settings-tab', 'notify'));
+  r.check(await waitFor(page.locator('[data-settings-panel="notify"]')), '알림 탭');
+  r.check((await page.locator(sel('push-alarm')).count()) === 0, '서버 푸시 알림(앱을 닫아도) 없음');
+  await page.click(sel('settings-tab', 'app'));
+  r.check(await waitFor(page.locator(sel('mirror-state'))), "앱 탭 '이 기기 자료'");
+  r.check((await page.locator(sel('mirror-reset')).count()) === 0, "'이 기기 사본 다시 받기' 없음");
+  await page.keyboard.press('Escape');
+  // 공휴일은 앱 안 표 (서버 holidays를 읽지 않는다) - 2027-09 추석 셋
+  await page.goto(LITE_SITE + '#/month/2027-09');
+  r.check(
+    await waitFor(async () => (await page.locator('[data-holiday-name="추석"]').count()) >= 3, 15000),
+    `월간 2027-09 추석 셋 (${await page.locator('[data-holiday-name="추석"]').count()})`,
+  );
+  await page.goto(LITE_SITE + '#/month/2027-10');
+  r.check(await waitFor(page.locator('[data-holiday-name="대체공휴일(한글날)"]').first(), 10000), '월간 2027-10 대체공휴일(한글날)');
 
   r.section('서버를 부르지 않는다');
   const lite = [...A.lite, ...B.lite];
