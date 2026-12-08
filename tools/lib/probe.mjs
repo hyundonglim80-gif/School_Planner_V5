@@ -325,7 +325,7 @@ export async function fileDrag(ctx, page, names) {
 
 /**
  * 에뮬레이터 관리자 쓰기 (규칙을 건너뛴다 - 'Bearer owner'). 모두가 읽기만 하는 공유 자료(holidays/{연도})를 점검에 심을 때.
- * 값은 글·수·참거짓·객체만. get은 없으면 null, set은 통째로 덮는다.
+ * 값은 글·수·참거짓·객체만(get은 목록도 읽는다 - P67 첨부). get은 없으면 null, set은 통째로 덮는다.
  */
 export function emulatorAdmin(projectId = 'schoolplannerv3') {
   const base = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents`;
@@ -343,7 +343,7 @@ export function emulatorAdmin(projectId = 'schoolplannerv3') {
             ? { nullValue: null }
             : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toValue(x)])) } };
   const fromValue = (v) =>
-    'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'mapValue' in v ? fromFields(v.mapValue.fields ?? {}) : null;
+    'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'mapValue' in v ? fromFields(v.mapValue.fields ?? {}) : 'arrayValue' in v ? (v.arrayValue.values ?? []).map(fromValue) : null;
   const fromFields = (f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromValue(v)]));
   return {
     async get(path) {

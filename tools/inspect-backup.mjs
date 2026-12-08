@@ -5,11 +5,14 @@
 //   4) 되살리기: 지운 일정은 돌아오고, 백업 뒤에 고친 일정은 덮지 않는다
 //   4b) 다른 공간 파일: 파일 이름·두 공간을 적어 먼저 묻는다 · 아니오 = 쓰지 않는다 · 그룹이면 학급·출결·설정은 넣지 않는다(P22-4)
 //   4c) SPL5(라이트)에서 옮길 파일(sid u_lite): 미리보기 'SPL5 개인' · 개인 공간에는 묻지 않고 되살린다(P66-3)
+//   4d) 📎 첨부 함께(P67 - 드라이브는 ctx.route 흉내): 칸 끔 = JSON · 켜면 압축 파일 → 풀면 backup.json 목록·첨부 둘(메모·수업 칸) ·
+//       다른 계정(원본 안 보임 - 새 계정)에 되살리기 = 둘 올리고 문서 주소가 새 id · 같은 파일 다시 = 올림 0 · 같은 계정(원본 보임) = 올림 0
 //   5) ☁️ 드라이브 자동 백업(드라이브는 page.route 흉내): 할 때면 열자마자 조용히 · 공개하지 않음 · 최근 8개만(V4 파일은 그대로) ·
 //      주기 고르기 = 계정 설정 · 지금 백업 = 같은 날 둘째는 시각을 붙인다 · 토큰이 없으면 띠 · 나중에 = 하루 숨김 · 자료가 없는 새 계정은 띠가 없다(P22-7)
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → npm run seed → node tools/inspect-backup.mjs
 import { readFileSync } from 'node:fs';
+import { unzipSync, strFromU8 } from 'fflate';
 import { deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, emulatorAdmin, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
 import { approveNewAccount } from './lib/sp5Emu.mjs';
@@ -152,6 +155,139 @@ try {
   r.check((await serverUntil(async () => (await getDoc(ref(liteId))).data(), (d) => !!d))?.text === 'SPL5에서 옮긴 메모', '메모가 개인 공간에 들어간다');
   r.check(l.errors.length === 0, `화면 오류 없음 ${l.errors.join(' | ')}`);
   await l.ctx.close();
+
+  r.section('📎 첨부 함께 - 압축 파일 (P67)');
+  {
+    const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': 'Location' };
+    const attRef = ref('inspBkAtt');
+    const dayRef = doc(em.db, 'spaces', sid, 'lessonDays', DAY);
+    const dayBefore = await getDoc(dayRef);
+    undo.add(async () => {
+      await deleteDoc(attRef);
+      await (dayBefore.exists() ? setDoc(dayRef, dayBefore.data()) : deleteDoc(dayRef));
+    });
+    const img = { id: 'f_bk1', name: '점검그림.png', url: 'https://drive.google.com/thumbnail?id=DRV_IMG&sz=w1000', type: 'image/png', driveId: 'DRV_IMG', size: 7 };
+    const pdf = { id: 'f_bk2', name: '수업자료.pdf', url: 'https://drive.google.com/uc?export=download&id=DRV_PDF', type: 'application/pdf', driveId: 'DRV_PDF' };
+    await setDoc(attRef, { ...base, kind: 'note', date: null, text: '백업점검 첨부 메모', order: 'a2', attachments: [img] });
+    await setDoc(dayRef, { ...(dayBefore.data() ?? {}), periods: { ...(dayBefore.data()?.periods ?? {}), 3: { subject: '과학', attachments: [pdf] } }, updatedAt: serverTimestamp(), v: 1 });
+    // 흉내 드라이브: 원본 둘 · 보이는 파일 · 올린 것
+    const fd = { originals: new Map([['DRV_IMG', 'PNGDATA'], ['DRV_PDF', 'PDFDATA']]), visible: new Set(), uploads: [], seq: 0 };
+    const mockFiles = async (ctx) => {
+      await ctx.addInitScript(() => sessionStorage.setItem('sp5-google-token', 'tok'));
+      await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) => route.fulfill({ status: 200, headers: CORS, json: { expires_in: 3000 } }));
+      await ctx.route(/www\.googleapis\.com\/(upload\/)?drive\/v3\/files/, async (route) => {
+        const req = route.request();
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const url = new URL(req.url());
+        if (url.pathname.endsWith('/permissions')) return route.fulfill({ status: 200, headers: CORS, json: {} });
+        if (url.searchParams.get('uploadType') === 'resumable') {
+          const meta = JSON.parse(req.postData() || '{}');
+          return route.fulfill({ status: 200, headers: { ...CORS, Location: `https://upload.mock.test/f/${encodeURIComponent(meta.name)}` }, body: '' });
+        }
+        const id = decodeURIComponent(url.pathname.match(/\/files\/([^/]+)$/)?.[1] ?? '');
+        if (id && url.searchParams.get('alt') === 'media') {
+          const body = fd.originals.get(id);
+          return body ? route.fulfill({ status: 200, headers: CORS, contentType: 'application/octet-stream', body }) : route.fulfill({ status: 404, headers: CORS, json: {} });
+        }
+        if (id) return fd.visible.has(id) ? route.fulfill({ status: 200, headers: CORS, json: { id, trashed: false } }) : route.fulfill({ status: 404, headers: CORS, json: {} });
+        if ((url.searchParams.get('q') || '').includes("name='School_Planner'")) return route.fulfill({ status: 200, headers: CORS, json: { files: [{ id: 'FOLDER_SP' }] } });
+        return route.fulfill({ status: 200, headers: CORS, json: { files: [] } });
+      });
+      await ctx.route(/upload\.mock\.test\/f\//, (route) => {
+        const req = route.request();
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const name = decodeURIComponent(req.url().split('/f/')[1]);
+        const id = `NEWF${++fd.seq}`;
+        // 토큰이 든 새 탭은 PC 드라이브 자동 백업도 올린다 - 그것은 첨부가 아니라 세지 않는다
+        if (!name.startsWith('SP5_자동백업_')) fd.uploads.push({ name, body: req.postDataBuffer()?.toString() });
+        return route.fulfill({ status: 200, headers: CORS, json: { id, name } });
+      });
+    };
+
+    const a = await newPage(browser);
+    await mockFiles(a.ctx);
+    await open(a.page, `#/day/${DAY}`);
+    await a.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+    const attach = a.page.locator(sel('backup-files-attach'));
+    r.check(await waitFor(attach, 8000), "'파일도 함께 - 📎 첨부·그림' 칸 (기본 꺼짐)");
+    r.check(!(await attach.isChecked()) && (await a.page.locator('[data-backup-zip]').count()) === 0, '끔 = JSON 백업 받기');
+    for (const k of ['events', 'lessons', 'records', 'memos']) await a.page.locator(sel('backup-include', k)).uncheck();
+    r.check(!(await attach.isVisible()), '일정·수업·메모를 다 끄면 칸이 숨는다');
+    for (const k of ['events', 'lessons', 'records', 'memos']) await a.page.locator(sel('backup-include', k)).check();
+    await attach.check();
+    r.check((await a.page.locator('[data-backup-zip]').count()) === 1, "켜면 단추 = '압축 파일로 받기'");
+    const [zdl] = await Promise.all([a.page.waitForEvent('download', { timeout: 60000 }), a.page.locator(sel('backup-json')).click()]);
+    const zipBuf = readFileSync(await zdl.path());
+    r.check(zipBuf.subarray(0, 4).toString('latin1') === 'PK\x03\x04', '받은 파일 = 압축 파일(.zip)');
+    const unz = unzipSync(new Uint8Array(zipBuf));
+    const bj = unz['backup.json'] ? JSON.parse(strFromU8(unz['backup.json'])) : null;
+    const listed = Object.fromEntries((bj?.files ?? []).map((f) => [f.key, f]));
+    r.check(bj?.version === 'SP5-BACKUP' && !!bj?.colls?.items?.inspBkAtt && !!bj?.colls?.lessonDays?.[DAY], '안에 backup.json (V5 백업 - 메모·수업 칸)');
+    r.check(listed.DRV_IMG?.path === 'files/점검그림.png' && listed.DRV_PDF?.path === 'files/수업자료.pdf', `파일 목록 = 메모 그림·수업 칸 PDF (${Object.keys(listed).join(',')})`);
+    r.check(unz['files/점검그림.png'] && strFromU8(unz['files/점검그림.png']) === 'PNGDATA' && strFromU8(unz['files/수업자료.pdf'] ?? new Uint8Array()) === 'PDFDATA', '풀면 첨부 원본 그대로 (한글 이름)');
+    r.check(listed.DRV_IMG?.size === 7 && listed.DRV_PDF?.mime === 'application/pdf', '목록에 크기·종류');
+    r.check(a.errors.length === 0, `화면 오류 없음 ${a.errors.join(' | ')}`);
+    await a.ctx.close();
+
+    // 다른 계정(원본이 안 보임) = 새 계정 빈 공간에 되살리기
+    const who = `new-bkf-${Date.now().toString(36)}`;
+    const made = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `${who}@example.com`, password: 'test1234', returnSecureToken: true }),
+    });
+    const otherUid = (await made.json()).localId;
+    await approveNewAccount(otherUid, `${who}@example.com`);
+    const admin2 = emulatorAdmin();
+    const o = await newPage(browser);
+    await mockFiles(o.ctx);
+    await open(o.page, `#/day/${DAY}`, { as: who });
+    await o.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+    await o.page.locator(sel('restore-file')).setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: zipBuf });
+    const preview = o.page.locator(sel('restore-preview'));
+    r.check(await waitFor(async () => /첨부 \d+개/.test((await preview.textContent()) ?? ''), 8000), '압축 파일을 고르면 미리보기에 첨부 수');
+    o.dialogs.answer = true;
+    await o.page.locator(sel('restore-run')).click();
+    r.check(await waitFor(o.page.locator(sel('restore-result')), 60000), '되살린다');
+    const asked2 = o.dialogs.seen.join(' | ');
+    r.check(asked2.includes('다른 계정의 개인 공간') && asked2.includes('구글 드라이브에 올립니다'), '다른 계정 물음에 첨부도 올린다는 한 줄', asked2);
+    r.check(fd.uploads.map((u) => `${u.name}=${u.body}`).sort().join() === '수업자료.pdf=PDFDATA,점검그림.png=PNGDATA', `원본이 안 보이는 첨부 둘을 지금 계정 드라이브에 올린다 (${fd.uploads.map((u) => u.name).join(',')})`);
+    const oItem = await admin2.get(`spaces/u_${otherUid}/items/inspBkAtt`);
+    const oDay = await admin2.get(`spaces/u_${otherUid}/lessonDays/${DAY}`);
+    const newImg = oItem?.attachments?.[0];
+    const newPdf = oDay?.periods?.['3']?.attachments?.[0];
+    r.check(/^NEWF\d$/.test(newImg?.driveId ?? '') && newImg?.url === `https://drive.google.com/thumbnail?id=${newImg?.driveId}&sz=w1000` && newImg?.name === '점검그림.png', `메모 첨부 = 새 파일 (${newImg?.driveId})`);
+    r.check(/^NEWF\d$/.test(newPdf?.driveId ?? '') && newPdf?.url === `https://drive.google.com/uc?export=download&id=${newPdf?.driveId}` && oDay?.periods?.['3']?.subject === '과학', `수업 칸 첨부 = 새 파일 (${newPdf?.driveId})`);
+    r.check(((await o.page.locator(sel('restore-result')).textContent()) ?? '').includes('첨부 2개를 지금 계정 드라이브에 올렸습니다'), '결과 줄에 올린 수');
+    // 같은 파일로 다시 = 이미 새 id라 올리지 않는다
+    const upBefore = fd.uploads.length;
+    o.dialogs.seen.length = 0;
+    await o.page.locator(sel('restore-run')).click();
+    const oBusy = o.page.locator(sel('backup-busy'));
+    await waitFor(oBusy, 5000);
+    r.check((await waitFor(async () => (await oBusy.count()) === 0, 60000)) && o.dialogs.seen.length > 0, '같은 파일로 다시 되살리기');
+    r.check(!((await o.page.locator(sel('restore-result')).textContent()) ?? '').includes('올렸습니다'), '다시 = 결과 줄에 올린 것 없음');
+    r.check(fd.uploads.length === upBefore, `다시 = 올림 0 (${fd.uploads.length - upBefore})`);
+    r.check(o.errors.length === 0, `화면 오류 없음 ${o.errors.join(' | ')}`);
+    await o.ctx.close();
+
+    // 같은 계정(원본이 보임): 지운 메모를 되살려도 올리지 않고 원래 첨부 그대로
+    fd.visible.add('DRV_IMG').add('DRV_PDF');
+    await setDoc(attRef, { deletedAt: serverTimestamp(), deletedBy: uid, updatedAt: serverTimestamp() }, { merge: true });
+    const sBefore = fd.uploads.length;
+    const sp = await newPage(browser);
+    await mockFiles(sp.ctx);
+    await open(sp.page, `#/day/${DAY}`);
+    await sp.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+    await sp.page.locator(sel('restore-file')).setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: zipBuf });
+    await waitFor(sp.page.locator(sel('restore-preview')), 8000);
+    await sp.page.locator(sel('restore-run')).click();
+    r.check(await waitFor(sp.page.locator(sel('restore-result')), 60000), '같은 계정 되살리기');
+    const back = await serverUntil(async () => (await getDoc(attRef)).data(), (d) => d && !d.deletedAt);
+    r.check(fd.uploads.length === sBefore && back?.attachments?.[0]?.driveId === 'DRV_IMG', `같은 계정 = 올림 0 · 원래 첨부 그대로 (${fd.uploads.length - sBefore})`);
+    r.check(sp.errors.length === 0, `화면 오류 없음 ${sp.errors.join(' | ')}`);
+    await sp.ctx.close();
+  }
 
   // ── 드라이브 흉내 ──
   r.section('☁️ 드라이브 자동 백업');

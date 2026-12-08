@@ -6,6 +6,8 @@
 // 라벨·설정(common·pc·mobile)은 늘 담는다 - 항목이 라벨을 id로 가리킨다.
 // 되살리기 = **없는 것(지운 것 포함)만 넣는다** - 지금 있는 것은 덮지 않는다(백업 뒤에 고친 것을 잃지 않게, PLAN 5장 P8-3).
 
+import { readFileEntries, type BackupFileEntry } from './backupFiles';
+
 export const BACKUP_VERSION = 'SP5-BACKUP';
 
 export type BackupKind = 'events' | 'lessons' | 'records' | 'memos' | 'classes' | 'evaluations';
@@ -55,6 +57,8 @@ export interface BackupFile {
   colls: Partial<Record<BackupColl, Record<string, Doc>>>;
   /** 드라이브 자동 백업이 만든 파일 */
   auto?: true;
+  /** 압축 파일(.zip)에 함께 담은 첨부 (P67 - 없으면 파일 없는 백업) */
+  files?: BackupFileEntry[];
 }
 
 export interface DateRange {
@@ -152,8 +156,12 @@ export function readBackupFile(raw: unknown): BackupFile | null {
     period: f.period && typeof f.period === 'object' ? f.period : 'all',
     include: Array.isArray(f.include) ? (f.include.filter((k) => BACKUP_KINDS.some((x) => x.key === k)) as BackupKind[]) : [],
     colls,
+    ...withList('files', readFileEntries((raw as { files?: unknown }).files)),
   };
 }
+
+/** 목록이 있을 때만 그 칸 (옛 파일은 칸이 없다) */
+const withList = <K extends string, V>(key: K, list: V[] | undefined): Partial<Record<K, V[]>> => (list ? ({ [key]: list } as Record<K, V[]>) : {});
 
 /** V4 백업 파일인가 (V5로는 되살리지 않는다 - 11-11 P31에 V4 가져오기도 뗐다) */
 export const isV4Backup = (raw: unknown) => !!raw && typeof raw === 'object' && (raw as { version?: unknown }).version === 'SP4-UNIFIED-BACKUP';
@@ -212,7 +220,9 @@ export function otherSpaceQuestion(files: ReadonlyArray<{ name: string; file: Ba
   if (others.length === 0) return null;
   const lines = others.map(({ name, file }) => `· ${name} - ${fileSpaceText(file, sid)}`).join('\n');
   const group = sid.startsWith('g_') ? '\n\n그룹 공간에 넣으면 구성원 모두가 봅니다. 학급·출결·진도처럼 개인 공간에만 두는 것은 넣지 않습니다.' : '';
-  return `지금 공간(${spaceText})의 백업이 아닌 파일이 있습니다.\n\n${lines}${group}\n\n지금 공간에 넣을까요?`;
+  const attach = others.reduce((n, { file }) => n + (file.files?.length ?? 0), 0);
+  const filesLine = attach ? `\n\n압축 파일에 든 첨부 ${attach}개도 지금 계정 구글 드라이브에 올립니다(이미 보이는 것은 그대로).` : '';
+  return `지금 공간(${spaceText})의 백업이 아닌 파일이 있습니다.\n\n${lines}${group}${filesLine}\n\n지금 공간에 넣을까요?`;
 }
 
 /** 그 공간에 둘 수 있는 컬렉션만 남긴 파일과 빠진 문서 수 */

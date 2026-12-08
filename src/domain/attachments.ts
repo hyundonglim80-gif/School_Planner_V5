@@ -34,6 +34,13 @@ export function fileIcon(att: Partial<Attachment>): string {
   return '📁';
 }
 
+/** 주소에서 드라이브 파일 id (없으면 null) - data/google/drive가 다시 내보낸다(P67 백업 셈도 쓴다) */
+export function driveFileIdOf(url: string | undefined | null): string | null {
+  if (!url) return null;
+  const m = url.match(/[?&]id=([A-Za-z0-9_-]+)/) || url.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || url.match(/\/d\/([A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
 /** 1.5 MB처럼 (모르면 빈 글) */
 export function formatFileSize(bytes?: number): string {
   if (!bytes) return '';
