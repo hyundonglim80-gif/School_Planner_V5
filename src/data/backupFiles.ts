@@ -41,8 +41,8 @@ export function tokenRunner(first: string, reason?: string): TokenRun {
 
 // 드라이브 받기·보이나 묻기는 여기(백업 창에서만 나눠 받는 조각)에 둔다 - google/drive는 첫 화면 조각이라 거기 더하면 모두가 받는다
 
-/** 드라이브 파일 원본 받기 (앱이 올린 파일이라 drive.file로 읽힌다, 남이 올린 파일은 거절될 수 있다) */
-async function downloadDriveFile(token: string, id: string): Promise<Blob> {
+/** 드라이브 파일 원본 받기 (앱이 올린 파일이라 drive.file로 읽힌다, 남이 올린 파일은 거절될 수 있다) - 학생 사진도(data/backupPhotos) */
+export async function downloadDriveFile(token: string, id: string): Promise<Blob> {
   const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, token);
   return res.blob();
 }

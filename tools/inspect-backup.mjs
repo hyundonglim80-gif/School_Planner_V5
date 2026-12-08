@@ -7,6 +7,8 @@
 //   4c) SPL5(라이트)에서 옮길 파일(sid u_lite): 미리보기 'SPL5 개인' · 개인 공간에는 묻지 않고 되살린다(P66-3)
 //   4d) 📎 첨부 함께(P67 - 드라이브는 ctx.route 흉내): 칸 끔 = JSON · 켜면 압축 파일 → 풀면 backup.json 목록·첨부 둘(메모·수업 칸) ·
 //       다른 계정(원본 안 보임 - 새 계정)에 되살리기 = 둘 올리고 문서 주소가 새 id · 같은 파일 다시 = 올림 0 · 같은 계정(원본 보임) = 올림 0
+//   4e) 📷 학생 사진 함께(P67-2 - 드라이브 폴더 나무 흉내): 학급을 끄면 칸이 숨는다 · 켜면 압축 파일 → 명렬표 학생과 짝지은 사진만(학급 폴더/드라이브 이름) ·
+//       다른 계정(사진 폴더 없음)에 되살리기 = Students_Poto/학급 폴더를 만들고 둘 올림 · 같은 파일 다시 = 올림 0
 //   5) ☁️ 드라이브 자동 백업(드라이브는 page.route 흉내): 할 때면 열자마자 조용히 · 공개하지 않음 · 최근 8개만(V4 파일은 그대로) ·
 //      주기 고르기 = 계정 설정 · 지금 백업 = 같은 날 둘째는 시각을 붙인다 · 토큰이 없으면 띠 · 나중에 = 하루 숨김 · 자료가 없는 새 계정은 띠가 없다(P22-7)
 //
@@ -287,6 +289,136 @@ try {
     r.check(fd.uploads.length === sBefore && back?.attachments?.[0]?.driveId === 'DRV_IMG', `같은 계정 = 올림 0 · 원래 첨부 그대로 (${fd.uploads.length - sBefore})`);
     r.check(sp.errors.length === 0, `화면 오류 없음 ${sp.errors.join(' | ')}`);
     await sp.ctx.close();
+  }
+
+  r.section('📷 학생 사진 함께 - 압축 파일 (P67-2)');
+  {
+    const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': 'Location' };
+    const FOLDER = 'application/vnd.google-apps.folder';
+    const CID = '2031-6-9';
+    const clsRef = doc(em.db, 'spaces', sid, 'classes', CID);
+    undo.add(() => deleteDoc(clsRef));
+    const st = (id, num, name) => ({ sid: id, num, name, status: 'active' });
+    await setDoc(clsRef, { year: 2031, grade: 6, num: 9, students: [st('bkA', 1, '가나다'), st('bkB', 2, '라마바'), st('bkC', 3, '사아자')], deletedAt: null, v: 1, updatedAt: serverTimestamp() });
+    /** 흉내 드라이브 - 폴더·파일 나무(id → 이름·부모) · 올린 사진 */
+    const tree = (nodes = {}) => ({ nodes: new Map(Object.entries(nodes)), uploads: [], seq: 0 });
+    const mockPhotos = async (ctx, t) => {
+      await ctx.addInitScript(() => sessionStorage.setItem('sp5-google-token', 'tok'));
+      await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) => route.fulfill({ status: 200, headers: CORS, json: { expires_in: 3000 } }));
+      await ctx.route(/www\.googleapis\.com\/(upload\/)?drive\/v3\/files/, async (route) => {
+        const req = route.request();
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const url = new URL(req.url());
+        if (url.pathname.endsWith('/permissions')) return route.fulfill({ status: 200, headers: CORS, json: {} });
+        if (url.searchParams.get('uploadType') === 'resumable') return route.fulfill({ status: 200, headers: { ...CORS, Location: 'https://upload.mock.test/p/0' }, body: '' }); // 드라이브 자동 백업
+        if (url.searchParams.get('uploadType') === 'multipart') {
+          const raw = req.postDataBuffer()?.toString('utf8') ?? '';
+          const meta = JSON.parse(raw.match(/\{"name":.*?"parents":\[[^\]]*\]\}/)?.[0] ?? '{}');
+          const id = `NEWP${++t.seq}`;
+          t.nodes.set(id, { name: meta.name, parent: meta.parents?.[0], folder: false, body: raw });
+          t.uploads.push({ name: meta.name, parent: meta.parents?.[0], raw });
+          return route.fulfill({ status: 200, headers: CORS, json: { id, name: meta.name, modifiedTime: '2031-03-02T00:00:00Z' } });
+        }
+        const id = decodeURIComponent(url.pathname.match(/\/files\/([^/]+)$/)?.[1] ?? '');
+        if (id && url.searchParams.get('alt') === 'media') {
+          const f = t.nodes.get(id);
+          return f && !f.folder ? route.fulfill({ status: 200, headers: CORS, contentType: 'image/webp', body: f.body }) : route.fulfill({ status: 404, headers: CORS, json: {} });
+        }
+        if (id) return route.fulfill({ status: 200, headers: CORS, json: { id } });
+        if (req.method() === 'POST') {
+          const meta = JSON.parse(req.postData() || '{}');
+          const nid = `DIR${++t.seq}`;
+          t.nodes.set(nid, { name: meta.name, parent: meta.parents?.[0] ?? 'root', folder: true });
+          return route.fulfill({ status: 200, headers: CORS, json: { id: nid } });
+        }
+        const q = url.searchParams.get('q') || '';
+        if (q.includes("name='School_Planner'")) return route.fulfill({ status: 200, headers: CORS, json: { files: [{ id: 'FOLDER_SP' }] } });
+        const parent = q.match(/^'([^']+)' in parents/)?.[1];
+        const names = [...q.matchAll(/name='((?:[^'\\]|\\.)*)'/g)].map((x) => x[1].replace(/\\(.)/g, '$1'));
+        const folderOnly = q.includes(`mimeType='${FOLDER}'`);
+        const files = [...t.nodes]
+          .filter(([, v]) => v.parent === parent && (!folderOnly || v.folder) && (names.length === 0 || names.includes(v.name)))
+          .map(([fid, v]) => ({ id: fid, name: v.name, mimeType: v.folder ? FOLDER : 'image/webp', modifiedTime: '2031-03-02T00:00:00Z' }));
+        return route.fulfill({ status: 200, headers: CORS, json: { files } });
+      });
+      await ctx.route(/upload\.mock\.test\/p\//, (route) =>
+        route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 200, headers: CORS, json: { id: 'AUTO', name: 'auto' } }),
+      );
+    };
+
+    // 옛 계정 드라이브: School_Planner / Students_Poto / 2031-6-9 에 사진 셋(둘은 명렬표 학생, 하나는 짝 없음)
+    const oldTree = tree({
+      SP: { name: 'Students_Poto', parent: 'FOLDER_SP', folder: true },
+      C1: { name: CID, parent: 'SP', folder: true },
+      PA: { name: `${CID}-01-가나다.webp`, parent: 'C1', folder: false, body: 'FACE_A' },
+      PB: { name: `${CID}-02-라마바.webp`, parent: 'C1', folder: false, body: 'FACE_B' },
+      PX: { name: `${CID}-07-없는학생.webp`, parent: 'C1', folder: false, body: 'FACE_X' },
+    });
+    const a = await newPage(browser);
+    await mockPhotos(a.ctx, oldTree);
+    await open(a.page, `#/day/${DAY}`);
+    await a.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+    const photos = a.page.locator(sel('backup-files-photos'));
+    r.check(await waitFor(photos, 8000), "'파일도 함께 - 📷 학생 사진' 칸 (개인 공간 · 학급을 담을 때)");
+    r.check(!(await photos.isChecked()) && (await a.page.locator('[data-backup-zip]').count()) === 0, '처음은 꺼짐 = JSON 백업 받기');
+    await a.page.locator(sel('backup-include', 'classes')).uncheck();
+    r.check(!(await photos.isVisible()), '학급을 끄면 칸이 숨는다');
+    await a.page.locator(sel('backup-include', 'classes')).check();
+    await photos.check();
+    r.check((await a.page.locator('[data-backup-zip]').count()) === 1 && (await a.page.locator(sel('backup-photos-note')).isVisible()), "켜면 단추 = '압축 파일로 받기' · 얼굴 안내 한 줄");
+    const [zdl] = await Promise.all([a.page.waitForEvent('download', { timeout: 60000 }), a.page.locator(sel('backup-json')).click()]);
+    const zipBuf = readFileSync(await zdl.path());
+    const unz = unzipSync(new Uint8Array(zipBuf));
+    const bj = unz['backup.json'] ? JSON.parse(strFromU8(unz['backup.json'])) : null;
+    const list = bj?.photos?.[CID] ?? [];
+    r.check(zipBuf.subarray(0, 4).toString('latin1') === 'PK\x03\x04' && !!bj?.colls?.classes?.[CID], '받은 파일 = 압축 파일 · 안에 학급');
+    r.check(list.map((e) => `${e.sid}:${e.path}`).join() === `bkA:photos/${CID}/${CID}-01-가나다.webp,bkB:photos/${CID}/${CID}-02-라마바.webp`, `사진 목록 = 명렬표 학생 둘 (짝 없는 사진 뺌) (${list.map((e) => e.sid).join(',')})`);
+    r.check(strFromU8(unz[`photos/${CID}/${CID}-01-가나다.webp`] ?? new Uint8Array()) === 'FACE_A' && strFromU8(unz[`photos/${CID}/${CID}-02-라마바.webp`] ?? new Uint8Array()) === 'FACE_B', '풀면 사진 원본 그대로 (학급 폴더·드라이브 이름)');
+    r.check(!Object.keys(unz).some((k) => k.includes('없는학생')) && !bj?.files, '짝 없는 사진·첨부 목록은 없다 (첨부 칸 끔)');
+    r.check(a.errors.length === 0, `화면 오류 없음 ${a.errors.join(' | ')}`);
+    await a.ctx.close();
+
+    // 다른 계정(사진 폴더가 없다)에 되살리기 = 학급 폴더를 만들고 둘 올림 · 다시 = 0
+    const who = `new-bkp-${Date.now().toString(36)}`;
+    const made = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `${who}@example.com`, password: 'test1234', returnSecureToken: true }),
+    });
+    const otherUid = (await made.json()).localId;
+    await approveNewAccount(otherUid, `${who}@example.com`);
+    const newTree = tree();
+    const o = await newPage(browser);
+    await mockPhotos(o.ctx, newTree);
+    await open(o.page, `#/day/${DAY}`, { as: who });
+    await o.page.evaluate(() => window.sp5.openWindow('backup', { tab: 'backup' }));
+    await o.page.locator(sel('restore-file')).setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: zipBuf });
+    const preview = o.page.locator(sel('restore-preview'));
+    r.check(await waitFor(async () => /학생 사진 2장/.test((await preview.textContent()) ?? ''), 8000), '압축 파일을 고르면 미리보기에 사진 수');
+    o.dialogs.answer = true;
+    await o.page.locator(sel('restore-run')).click();
+    r.check(await waitFor(o.page.locator(sel('restore-result')), 60000), '되살린다');
+    const asked = o.dialogs.seen.join(' | ');
+    r.check(asked.includes('학생 사진 2장도 지금 계정 구글 드라이브에 올립니다'), '다른 계정 물음에 사진도 올린다는 한 줄', asked);
+    const upNames = newTree.uploads.map((u) => u.name).join();
+    r.check(upNames === `${CID}-01-가나다.webp,${CID}-02-라마바.webp`, `명렬표 이름대로 둘 올림 (${upNames})`);
+    r.check(newTree.uploads[0]?.raw.includes('FACE_A') && newTree.uploads[1]?.raw.includes('FACE_B'), '올린 것 = 압축 파일의 사진');
+    const folderOf = (id) => newTree.nodes.get(id);
+    const cf = folderOf(newTree.uploads[0]?.parent);
+    r.check(cf?.name === CID && folderOf(cf.parent)?.name === 'Students_Poto' && folderOf(cf.parent)?.parent === 'FOLDER_SP', '지금 계정 School_Planner / Students_Poto / 학급 폴더를 만들어 그 안에');
+    const resultText = (await o.page.locator(sel('restore-result')).textContent()) ?? '';
+    r.check(resultText.includes('학생 사진 2장을 지금 계정 드라이브에 올렸습니다'), '결과 줄에 올린 사진 수', resultText);
+    r.check(!!(await emulatorAdmin().get(`spaces/u_${otherUid}/classes/${CID}`))?.students, '명렬표(학급)도 들어간다');
+    // 같은 파일로 다시 = 이미 사진이 있는 학생은 덮지 않는다
+    const upBefore = newTree.uploads.length;
+    o.dialogs.seen.length = 0;
+    await o.page.locator(sel('restore-run')).click();
+    const oBusy = o.page.locator(sel('backup-busy'));
+    await waitFor(oBusy, 5000);
+    r.check(await waitFor(async () => (await oBusy.count()) === 0, 60000), '같은 파일로 다시 되살리기');
+    r.check(newTree.uploads.length === upBefore && ((await o.page.locator(sel('restore-result')).textContent()) ?? '').includes('이미 사진이 있는 학생 2명은 그대로'), `다시 = 올림 0 · 있는 사진은 그대로 (${newTree.uploads.length - upBefore})`);
+    r.check(o.errors.length === 0, `화면 오류 없음 ${o.errors.join(' | ')}`);
+    await o.ctx.close();
   }
 
   // ── 드라이브 흉내 ──

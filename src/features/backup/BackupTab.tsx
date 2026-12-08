@@ -1,7 +1,8 @@
-// 백업 창 '백업' 탭 (V4 BackupModal의 JSON·CSV, P8-3): 지금 공간 - 기간 · 담을 것 · 파일도 함께(📎 첨부·그림 - P67) → 🗄️ JSON 백업(또는 압축 파일) 받기 / 📄 CSV 받기, 그리고 백업 파일로 되살리기.
+// 백업 창 '백업' 탭 (V4 BackupModal의 JSON·CSV, P8-3): 지금 공간 - 기간 · 담을 것 · 파일도 함께(📎 첨부·그림 - P67-1 · 📷 학생 사진 - P67-2) → 🗄️ JSON 백업(또는 압축 파일) 받기 / 📄 CSV 받기, 그리고 백업 파일로 되살리기.
 // 되살리기는 없는 것(지운 것 포함)만 넣는다 - 지금 있는 것은 덮지 않는다(domain/backup planRestore). 여러 파일을 한 번에 고를 수 있다(V4 그대로).
 import { useState } from 'react';
 import { useNav } from '../../app/nav';
+import { useCommonSettings } from '../../app/prefs';
 import { showErrorToast, showToast, ShownError } from '../../app/toast';
 import { BACKUP_COLLS, BACKUP_KINDS, countBackup, csvRowsOf, describeCounts, isV4Backup, LITE_SPACE_ID, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind, type DateRange } from '../../domain/backup';
 import { academicYearOf, addDays, todayStr } from '../../domain/dateUtils';
@@ -10,8 +11,10 @@ import { lessonsOn } from '../../domain/lessons';
 import { classIdOf, describeClass, genderToText } from '../../domain/roster';
 import { schoolYearSpan } from '../../domain/semester';
 import { BACKUP_MAX_BYTES, BACKUP_WARN_BYTES, collectBackupFiles, knownSize, sizeText } from '../../domain/backupFiles';
+import { countPhotos, photoClassesOf, restoredClassOf } from '../../domain/backupPhotos';
 import { buildBackup, readCurrentFor, writeRestore } from '../../data/backup';
 import { addBackupFiles, BackupTooBigError, tokenRunner, uploadRestoreFiles, writeFilePatches, type TokenRun } from '../../data/backupFiles';
+import { addBackupPhotos, scanBackupPhotos, uploadRestorePhotos } from '../../data/backupPhotos';
 import { looksLikeZip, openBackupZip, startBackupZip } from '../../data/backupZip';
 import { getValidGoogleToken, GoogleAuthError } from '../../data/google/token';
 import { LITE } from '../../data/lite';
@@ -43,7 +46,9 @@ const ALL_KINDS = BACKUP_KINDS.map((k) => k.key);
 const FILE_HEAD = LITE ? 'SPL5' : 'School_Planner_V5';
 /** 첨부가 달리는 갈래 - 이 가운데 하나라도 고르면 '📎 첨부·그림' 칸이 보인다 (P67) */
 const ATTACH_KINDS: readonly BackupKind[] = ['events', 'lessons', 'records', 'memos'];
-const FILES_REASON = '첨부를 함께 담거나 올리려면 구글 드라이브 권한이 필요합니다.';
+const FILES_REASON = '첨부·학생 사진을 함께 담거나 올리려면 구글 드라이브 권한이 필요합니다.';
+/** 학급마다 고른 사진 폴더 (계정 설정 - 받을 때는 그 폴더에서, 되살릴 때는 그 폴더에 올린다) */
+const photoFolders = () => useCommonSettings.getState().photoFolders;
 /** 이름 몇 개만 ('a.png, b.pdf 외 3개') */
 const someNames = (names: readonly string[]) => (names.length > 3 ? `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}개` : names.join(', '));
 
@@ -67,7 +72,9 @@ export default function BackupTab() {
   const [result, setResult] = useState('');
   /** '파일도 함께' - 📎 첨부·그림 (P67, 기본 꺼짐) */
   const [withAttach, setWithAttach] = useState(false);
-  /** 받기 끝 안내 (담지 못한 첨부) */
+  /** '파일도 함께' - 📷 학생 사진 (P67-2, 기본 꺼짐 · 학급을 고르고 개인 공간일 때만) */
+  const [withPhotos, setWithPhotos] = useState(false);
+  /** 받기 끝 안내 (담지 못한 첨부·사진) */
   const [exportNote, setExportNote] = useState('');
   /** 되살리기에 드라이브 권한이 없었다 - '파일 빼고 자료만 되살리기' 단추 */
   const [needDrive, setNeedDrive] = useState(false);
@@ -75,7 +82,11 @@ export default function BackupTab() {
   const kinds = BACKUP_KINDS.filter((k) => personal || !k.personalOnly);
   const chosen = kinds.map((k) => k.key).filter((k) => include.has(k));
   const attachable = chosen.some((k) => ATTACH_KINDS.includes(k));
-  const zipOn = withAttach && attachable;
+  /** 학생 사진은 학급을 담을 때만 (학급은 개인 공간만) */
+  const photoable = personal && chosen.includes('classes');
+  const attachOn = withAttach && attachable;
+  const photosOn = withPhotos && photoable;
+  const zipOn = attachOn || photosOn;
 
   const range = (): DateRange | null => {
     if (period === 'all') return null;
@@ -98,29 +109,38 @@ export default function BackupTab() {
         run = tokenRunner(await getValidGoogleToken(FILES_REASON), FILES_REASON);
       } catch (e) {
         if (!(e instanceof GoogleAuthError)) return showErrorToast('구글 드라이브에 닿지 못했습니다.', e);
-        setExportNote('드라이브 권한이 없어 첨부 없이 JSON 파일로 받았습니다.');
+        setExportNote(`드라이브 권한이 없어 ${attachOn && photosOn ? '첨부·사진' : attachOn ? '첨부' : '사진'} 없이 JSON 파일로 받았습니다.`);
       }
     }
     setBusy('백업을 만드는 중…');
     try {
       const file = await buildBackup(sid, spaceName, chosen, r, (msg) => setBusy(msg));
       const counts = describeCounts(countBackup(file.colls)) || '담긴 것 없음';
-      const entries = run ? collectBackupFiles(file.colls) : [];
-      if (!run || entries.length === 0) {
+      const entries = run && attachOn ? collectBackupFiles(file.colls) : [];
+      // 학생 사진 (P67-2): 학급마다 사진 폴더를 훑어 명렬표 학생과 짝지은 것만 - 몇 장인지 알고 나서 압축 파일을 만든다
+      const scanned = run && photosOn ? await scanBackupPhotos(photoClassesOf(file.colls.classes), photoFolders(), run, setBusy) : { planned: [], failedClasses: [] };
+      const notes = scanned.failedClasses.length ? [`사진 폴더를 읽지 못한 학급 ${scanned.failedClasses.length}개 (${someNames(scanned.failedClasses)})`] : [];
+      if (!run || (entries.length === 0 && scanned.planned.length === 0)) {
         downloadJson(file, `${FILE_HEAD}_백업_${spaceName}_${stamp}.json`);
-        if (run) setExportNote('담을 첨부가 없어 JSON 파일로 받았습니다.');
+        if (run) setExportNote([`담을 ${attachOn && photosOn ? '첨부·사진이' : attachOn ? '첨부가' : '사진이'} 없어 JSON 파일로 받았습니다.`, ...notes].join(' · '));
         return showToast(`✅ 백업 파일을 받았습니다 (${counts}).`);
       }
       const { bytes, unknown } = knownSize(entries);
-      const about = `첨부 ${entries.length}개${bytes ? ` · ${sizeText(bytes)}${unknown ? ' 넘게' : ''}` : ''}`;
+      const about = [entries.length ? `첨부 ${entries.length}개` : '', scanned.planned.length ? `사진 ${scanned.planned.length}장` : ''].filter(Boolean).join(' · ') + (bytes ? ` · ${sizeText(bytes)}${unknown ? ' 넘게' : ''}` : '');
       if (bytes > BACKUP_MAX_BYTES) return showErrorToast(`${about} - 압축 파일이 4GB를 넘습니다. 기간을 나눠 받아 주세요.`);
       if (bytes > BACKUP_WARN_BYTES && !window.confirm(`${about}\n\n기간을 나눠 받기를 권합니다. 그래도 받을까요?`)) return;
       const zip = await startBackupZip();
-      const got = await addBackupFiles(zip, entries, run, setBusy);
+      const got = entries.length ? await addBackupFiles(zip, entries, run, setBusy) : { saved: [], failed: [], bytes: 0 };
+      const pics = scanned.planned.length ? await addBackupPhotos(zip, scanned.planned, run, got.bytes, setBusy) : null;
       setBusy('압축 파일을 만드는 중…');
-      downloadBlob(zip.finish(JSON.stringify({ ...file, files: got.saved }, null, 1)), `${FILE_HEAD}_백업_${spaceName}_${stamp}.zip`);
-      if (got.failed.length) setExportNote(`담지 못한 첨부 ${got.failed.length}개 (${someNames(got.failed)}) - 그 첨부는 되살려도 원래 주소 그대로입니다.`);
-      showToast(`✅ 압축 백업을 받았습니다 (${counts} · 첨부 ${got.saved.length}개${got.bytes ? ` · ${sizeText(got.bytes)}` : ''}).`);
+      const json = { ...file, ...(got.saved.length ? { files: got.saved } : {}), ...(pics?.count ? { photos: pics.saved } : {}) };
+      downloadBlob(zip.finish(JSON.stringify(json, null, 1)), `${FILE_HEAD}_백업_${spaceName}_${stamp}.zip`);
+      if (got.failed.length) notes.push(`담지 못한 첨부 ${got.failed.length}개 (${someNames(got.failed)}) - 그 첨부는 되살려도 원래 주소 그대로입니다`);
+      if (pics?.failed.length) notes.push(`담지 못한 사진 ${pics.failed.length}장 (${someNames(pics.failed)})`);
+      if (notes.length) setExportNote(notes.join(' · '));
+      const allBytes = got.bytes + (pics?.bytes ?? 0);
+      const what = [got.saved.length ? `첨부 ${got.saved.length}개` : '', pics?.count ? `사진 ${pics.count}장` : '', allBytes ? sizeText(allBytes) : ''].filter(Boolean).join(' · ');
+      showToast(`✅ 압축 백업을 받았습니다 (${counts}${what ? ` · ${what}` : ''}).`);
     } catch (e) {
       if (e instanceof BackupTooBigError) showErrorToast(e.message);
       else showErrorToast(LITE ? '백업을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.' : '백업을 만들지 못했습니다. 네트워크를 확인해 주세요.', e);
@@ -213,8 +233,10 @@ export default function BackupTab() {
   const restore = async (skipFiles = false) => {
     if (!sid || files.length === 0) return;
     if (chosen.length === 0) return showToast('되살릴 것을 하나 이상 골라 주세요.');
-    const withFiles = !skipFiles && files.some((f) => f.zip && f.file.files?.length);
-    const asked = withFiles ? files : files.map((f) => ({ name: f.name, file: { ...f.file, files: undefined } }));
+    // 학생 사진은 개인 공간에 학급을 되살릴 때만 (P67-2)
+    const photosWanted = personal && chosen.includes('classes');
+    const withFiles = !skipFiles && files.some((f) => f.zip && (f.file.files?.length || (photosWanted && countPhotos(f.file.photos))));
+    const asked = files.map((f) => ({ name: f.name, file: { ...f.file, ...(withFiles && f.zip ? {} : { files: undefined }), ...(withFiles && f.zip && photosWanted ? {} : { photos: undefined }) } }));
     const ask = otherSpaceQuestion(asked, sid, personal ? '개인 공간' : groupName || '그룹 공간');
     if (ask && !window.confirm(ask)) return;
     // 첨부가 든 압축 파일 (P67): 드라이브 권한이 없으면 되살리지 않고 묻는다 - 자료만 들어가고 첨부가 옛 계정에 남는 것을 모르고 지나가지 않게
@@ -229,7 +251,7 @@ export default function BackupTab() {
     }
     setNeedDrive(false);
     setBusy('지금 자료와 맞춰 보는 중…');
-    const sum = { uploaded: 0, visible: 0, failed: [] as string[], full: false };
+    const sum = { uploaded: 0, visible: 0, failed: [] as string[], full: false, photos: 0, photosHad: 0, photosGone: 0, photosFailed: [] as string[] };
     try {
       const added: Record<BackupKind, number> = { events: 0, lessons: 0, records: 0, memos: 0, classes: 0, evaluations: 0 };
       let kept = 0;
@@ -242,8 +264,9 @@ export default function BackupTab() {
         const current = await readCurrentFor(sid, file);
         let plan = planRestore(file, want, current);
         // 첨부를 먼저 올리고 그 주소로 문서를 쓴다 (올리지 못한 첨부는 옛 주소 그대로)
-        const opened = run && zip && file.files?.length ? await openBackupZip(zip) : null;
-        const up = run && opened ? await uploadRestoreFiles(file, want, plan, current, opened, run, (msg) => setBusy(`${name} · ${msg}`)) : null;
+        const pics = photosWanted && file.photos ? file.photos : null;
+        const opened = run && zip && (file.files?.length || pics) ? await openBackupZip(zip) : null;
+        const up = run && opened && file.files?.length ? await uploadRestoreFiles(file, want, plan, current, opened, run, (msg) => setBusy(`${name} · ${msg}`)) : null;
         if (up) plan = up.plan;
         await writeRestore(sid, plan, (done, total) => setBusy(`${name} 되살리는 중… (${done}/${total})`));
         if (up) {
@@ -253,6 +276,18 @@ export default function BackupTab() {
           sum.failed.push(...up.failed);
           sum.full ||= up.full;
         }
+        // 학생 사진 (P67-2): 자료를 넣은 뒤 - 되살린 명렬표의 학생마다, 지금 계정 학급 폴더에 사진이 없는 학생만 올린다
+        if (run && opened && pics && !sum.full) {
+          const restored = Object.keys(pics)
+            .sort()
+            .flatMap((id) => restoredClassOf(id, file.colls.classes?.[id], current.classes?.[id]) ?? []);
+          const ph = await uploadRestorePhotos(pics, restored, opened, photoFolders(), run, (msg) => setBusy(`${name} · ${msg}`));
+          sum.photos += ph.uploaded;
+          sum.photosHad += ph.had;
+          sum.photosGone += ph.gone;
+          sum.photosFailed.push(...ph.failed);
+          sum.full ||= ph.full;
+        }
         for (const k of ALL_KINDS) added[k] += plan.added[k];
         kept += plan.kept;
         if (sum.full) break;
@@ -261,6 +296,10 @@ export default function BackupTab() {
         sum.uploaded ? ` · 첨부 ${sum.uploaded}개를 지금 계정 드라이브에 올렸습니다` : '',
         sum.visible ? ` · 이미 드라이브에 있는 첨부 ${sum.visible}개는 그대로` : '',
         sum.failed.length ? ` · 올리지 못한 첨부 ${sum.failed.length}개 (${someNames(sum.failed)})` : '',
+        sum.photos ? ` · 학생 사진 ${sum.photos}장을 지금 계정 드라이브에 올렸습니다` : '',
+        sum.photosHad ? ` · 이미 사진이 있는 학생 ${sum.photosHad}명은 그대로` : '',
+        sum.photosGone ? ` · 명렬표에 없는 학생 사진 ${sum.photosGone}장은 뺐습니다` : '',
+        sum.photosFailed.length ? ` · 올리지 못한 사진 ${sum.photosFailed.length}장 (${someNames(sum.photosFailed)})` : '',
         sum.full ? ' - 구글 드라이브 저장 공간이 가득 차 멈췄습니다. 공간을 비운 뒤 같은 파일로 다시 되살리면 남은 것만 올립니다' : '',
       ].join('');
       const text = `${describeCounts(added) || '넣은 것 없음'}${kept ? ` (지금 있는 ${kept}개는 그대로 두었습니다)` : ''}${left ? ` · 개인 공간에만 두는 ${left}개는 넣지 않았습니다` : ''}${filesText}`;
@@ -314,16 +353,31 @@ export default function BackupTab() {
             </label>
           ))}
         </div>
-        {attachable && (
+        {(attachable || photoable) && (
           <div data-backup-files className="mt-3">
             <p className="text-2xs font-bold text-slate-500 mb-1">파일도 함께</p>
-            <label className="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl p-2 cursor-pointer text-xs font-bold text-slate-700 sm:w-1/2">
-              <input type="checkbox" data-backup-files-attach checked={withAttach} onChange={(e) => setWithAttach(e.target.checked)} className="w-4 h-4 accent-primary cursor-pointer" />
-              <Glyph e="📎" /> 첨부·그림
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {attachable && (
+                <label className="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl p-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <input type="checkbox" data-backup-files-attach checked={withAttach} onChange={(e) => setWithAttach(e.target.checked)} className="w-4 h-4 accent-primary cursor-pointer" />
+                  <Glyph e="📎" /> 첨부·그림
+                </label>
+              )}
+              {photoable && (
+                <label className="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-xl p-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <input type="checkbox" data-backup-files-photos checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} className="w-4 h-4 accent-primary cursor-pointer" />
+                  <Glyph e="📷" /> 학생 사진
+                </label>
+              )}
+            </div>
             {zipOn && (
               <p data-backup-files-note className="mt-1 text-2xs text-slate-500">
                 압축 파일(.zip)로 받습니다 · 되살리면 지금 계정 구글 드라이브에 올립니다
+              </p>
+            )}
+            {photosOn && (
+              <p data-backup-photos-note className="mt-1 text-2xs text-amber-700">
+                학생 얼굴이 담깁니다 - 받은 파일을 조심해 보관해 주세요
               </p>
             )}
           </div>
@@ -367,6 +421,7 @@ export default function BackupTab() {
               <li key={name}>
                 <b>{name}</b> - {file.sid === LITE_SPACE_ID && !LITE ? 'SPL5 ' : ''}{file.spaceName || '공간'} · {file.exportedAt.slice(0, 10)} · {describeCounts(countBackup(file.colls)) || '담긴 것 없음'}
                 {zip && file.files?.length ? ` · 첨부 ${file.files.length}개` : ''}
+                {zip && countPhotos(file.photos) ? ` · 학생 사진 ${countPhotos(file.photos)}장` : ''}
               </li>
             ))}
           </ul>
@@ -382,7 +437,7 @@ export default function BackupTab() {
         </button>
         {needDrive && (
           <div data-restore-need-drive className="mt-2 text-xs text-amber-700">
-            <p>드라이브 권한을 허용해야 첨부와 함께 되살립니다. 되살리기를 다시 누르거나, 첨부는 원래 주소로 두고 자료만 넣을 수 있습니다.</p>
+            <p>드라이브 권한을 허용해야 첨부·사진과 함께 되살립니다. 되살리기를 다시 누르거나, 파일은 빼고 자료만 넣을 수 있습니다(첨부는 원래 주소 그대로).</p>
             <button
               type="button"
               data-restore-no-files

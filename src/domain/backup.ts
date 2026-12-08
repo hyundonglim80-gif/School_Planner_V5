@@ -7,6 +7,7 @@
 // 되살리기 = **없는 것(지운 것 포함)만 넣는다** - 지금 있는 것은 덮지 않는다(백업 뒤에 고친 것을 잃지 않게, PLAN 5장 P8-3).
 
 import { readFileEntries, type BackupFileEntry } from './backupFiles';
+import { countPhotos, readPhotoEntries, type BackupPhotos } from './backupPhotos';
 
 export const BACKUP_VERSION = 'SP5-BACKUP';
 
@@ -59,6 +60,8 @@ export interface BackupFile {
   auto?: true;
   /** 압축 파일(.zip)에 함께 담은 첨부 (P67 - 없으면 파일 없는 백업) */
   files?: BackupFileEntry[];
+  /** 압축 파일에 함께 담은 학생 사진 - 학급 문서 id → 사진 (P67-2 - 없으면 사진 없는 백업) */
+  photos?: BackupPhotos;
 }
 
 export interface DateRange {
@@ -157,11 +160,15 @@ export function readBackupFile(raw: unknown): BackupFile | null {
     include: Array.isArray(f.include) ? (f.include.filter((k) => BACKUP_KINDS.some((x) => x.key === k)) as BackupKind[]) : [],
     colls,
     ...withList('files', readFileEntries((raw as { files?: unknown }).files)),
+    ...withPhotos(readPhotoEntries((raw as { photos?: unknown }).photos)),
   };
 }
 
 /** 목록이 있을 때만 그 칸 (옛 파일은 칸이 없다) */
 const withList = <K extends string, V>(key: K, list: V[] | undefined): Partial<Record<K, V[]>> => (list ? ({ [key]: list } as Record<K, V[]>) : {});
+
+/** 사진이 있을 때만 그 칸 */
+const withPhotos = (photos: BackupPhotos | undefined): { photos?: BackupPhotos } => (photos && countPhotos(photos) ? { photos } : {});
 
 /** V4 백업 파일인가 (V5로는 되살리지 않는다 - 11-11 P31에 V4 가져오기도 뗐다) */
 export const isV4Backup = (raw: unknown) => !!raw && typeof raw === 'object' && (raw as { version?: unknown }).version === 'SP4-UNIFIED-BACKUP';
@@ -221,7 +228,9 @@ export function otherSpaceQuestion(files: ReadonlyArray<{ name: string; file: Ba
   const lines = others.map(({ name, file }) => `· ${name} - ${fileSpaceText(file, sid)}`).join('\n');
   const group = sid.startsWith('g_') ? '\n\n그룹 공간에 넣으면 구성원 모두가 봅니다. 학급·출결·진도처럼 개인 공간에만 두는 것은 넣지 않습니다.' : '';
   const attach = others.reduce((n, { file }) => n + (file.files?.length ?? 0), 0);
-  const filesLine = attach ? `\n\n압축 파일에 든 첨부 ${attach}개도 지금 계정 구글 드라이브에 올립니다(이미 보이는 것은 그대로).` : '';
+  const photos = others.reduce((n, { file }) => n + countPhotos(file.photos), 0);
+  const what = [attach ? `첨부 ${attach}개` : '', photos ? `학생 사진 ${photos}장` : ''].filter(Boolean).join(' · ');
+  const filesLine = what ? `\n\n압축 파일에 든 ${what}도 지금 계정 구글 드라이브에 올립니다(이미 있는 것은 그대로).` : '';
   return `지금 공간(${spaceText})의 백업이 아닌 파일이 있습니다.\n\n${lines}${group}${filesLine}\n\n지금 공간에 넣을까요?`;
 }
 

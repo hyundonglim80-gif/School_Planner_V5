@@ -10,6 +10,7 @@ import {
   getPhotoUrl,
   uploadStudentPhoto,
   forgetFolderCache,
+  folderCacheGen,
   ensureClassFolderId,
   PhotoAccessError,
   type DrivePhotoFile,
@@ -194,7 +195,7 @@ export function useStudentPhotos(cls: ClassKey | null, students: Student[], enab
         }
         tokenRef.current = token;
 
-        const key = `${rootId || ''}|${pickedId || ''}|${className}`;
+        const key = `${rootId || ''}|${pickedId || ''}|${className}|${folderCacheGen()}`;
         const cached = freshScan ? undefined : scanCache.get(key);
         const found = cached || (await scanClassPhotos(rootId, cls, token, pickedId));
         if (runId !== runIdRef.current) return;
