@@ -5,6 +5,7 @@
 //   주소는 깃허브 페이지 하위 경로 그대로(vite.config LITE_BASE - P66-4): 개발 서버도 http://localhost:5176/School_Planner_V5/
 //
 //   1) 로그인 없이 곧바로 '이 기기 사용자'로 열린다 · 서버를 부른 곳이 없다(콘솔 '[lite]' 0) · 밖으로 나간 요청 0
+//      P68 첫 화면 '자료 백업' 안내 창: 열 때마다 뜬다 · 확인 = 또 뜬다 · ☁️ 드라이브 백업 켜기 = 백업 창 자동 백업 칸 · 다시 보지 않기 = 안 뜬다
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
 //   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
@@ -78,6 +79,40 @@ try {
   r.check(await openLite(page), '로그인 화면 없이 곧바로 하루 화면');
   r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다');
   r.check(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'sp5-mirror-lite')), "기기 사본 'sp5-mirror-lite'를 연다");
+
+  // P68 - 열 때마다 뜨고(다시 보지 않기 전까지) 창이 누르기를 막으므로 아래 점검 앞에서 '다시 보지 않기'로 닫는다
+  r.section("첫 화면 '자료 백업' 안내 창 (P68)");
+  const notice = page.locator(sel('lite-notice'));
+  r.check(await waitFor(notice, 10000), '처음 열면 안내 창이 뜬다');
+  const noticeText = (await notice.textContent()) ?? '';
+  r.check(
+    (await notice.locator('li').count()) === 3 && noticeText.includes('이 기기(이 브라우저)에만') && !noticeText.includes('SP5'),
+    `안내 세 줄 · SP5를 쓰라는 글 없음 (${noticeText.slice(0, 30)}…)`,
+  );
+  r.check((await page.locator(sel('lite-notice-backup')).count()) === 1 && (await page.locator(sel('lite-notice-off')).count()) === 1, "'☁️ 드라이브 백업 켜기' · '다시 보지 않기'");
+  await page.locator(sel('lite-notice-ok')).click();
+  r.check(await waitFor(async () => (await notice.count()) === 0), '확인 → 닫힌다');
+  await page.reload();
+  r.check(await waitFor(notice, 15000), '다시 열면 또 뜬다');
+  await page.locator(sel('lite-notice-backup')).click();
+  const autoBackup = page.locator('[data-settings-section="auto-backup"]');
+  r.check((await waitFor(autoBackup, 8000)) && (await notice.count()) === 0, '☁️ 드라이브 백업 켜기 → 안내 창이 닫히고 백업 창');
+  r.check(
+    await waitFor(() => autoBackup.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.top >= 0 && b.top < window.innerHeight;
+    })),
+    '드라이브 자동 백업 칸이 보인다',
+  );
+  await page.keyboard.press('Escape');
+  await page.reload();
+  r.check(await waitFor(notice, 15000), '다시 보지 않기를 체크하지 않았으면 또 뜬다');
+  await page.locator(sel('lite-notice-off')).check();
+  await page.locator(sel('lite-notice-ok')).click();
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-lite-notice-off'))) === '1', '다시 보지 않기 → 이 기기에 기억');
+  await page.reload();
+  await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 30000 });
+  r.check(!(await waitFor(notice, 2500)), '다시 보지 않기 뒤에는 열어도 뜨지 않는다');
 
   r.section('쓰기 - 곧바로 화면에');
   await page.locator(sel('event-add')).click();
@@ -254,6 +289,7 @@ async function checkBuilt() {
   await page.goto(BUILT_SITE + `#/day/${DAY}`);
   r.check(await waitFor(page.locator(sel('session', 'signed-in')), 30000), `${BUILT_SITE} 에서 로그인 없이 열린다`);
   r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 하위 경로에서 받는다)');
+  r.check(await waitFor(page.locator(sel('lite-notice')), 10000), "'자료 백업' 안내 창 - 나눠 받는 조각도 하위 경로에서 (P68)");
   const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '');
   r.check(csp.includes("script-src 'self'") && csp.includes('https://accounts.google.com/gsi/client') && !csp.includes('frame-ancestors'), `보안 규칙 <meta> (${csp.slice(0, 60)}…)`);
   const gsi = await page.evaluate(
