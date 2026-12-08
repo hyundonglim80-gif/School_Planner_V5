@@ -36,6 +36,8 @@ export interface HelpTopic {
   examples: HelpExample[];
   /** 함께 보면 좋은 항목 */
   related?: string[];
+  /** 서버를 쓰는 기능 - SPL5(라이트)에는 없다: 라이트의 설명서는 세부 설명 위에 그렇다고 알린다 (P66-4) */
+  server?: boolean;
 }
 
 /** 기능별 분류(장). 설명서 첫 화면에 카드로 보인다. */

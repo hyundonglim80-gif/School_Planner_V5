@@ -198,6 +198,15 @@ try {
     await page.keyboard.press('Escape');
   });
 
+  // SPL5(라이트 - P66-4): SP5에서 설명서가 말하는 자리 = 권한 화면의 SPL5 연결(Sp5AccessScreen 부품 시험) · 옮길 파일을 넣는 '백업 파일로 되살리기'.
+  // SPL5 쪽(앱 탭 SP5로 옮기기·지키기·서버 기능 안내)은 inspect-lite가 본다
+  await topic('lite', async () => {
+    await q(sel('more-menu')).click();
+    await q(sel('menu-item', 'backup')).click();
+    r.check(await has(sel('backup-window')), '⋮ 💾 백업 · 가져오기 · 보내기');
+    r.check(await has(sel('restore-file')), "SPL5 옮길 파일을 넣는 '백업 파일로 되살리기'");
+  });
+
   await topic('install', async () => {
     await win('settings', { tab: 'app' });
     r.check(await has(sel('install-pwa')), "환경설정 '앱' 탭의 📱 앱으로 설치");

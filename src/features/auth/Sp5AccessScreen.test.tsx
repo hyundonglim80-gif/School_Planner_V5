@@ -33,8 +33,8 @@ describe('SP5 사용 권한 화면 (P65)', () => {
     fireEvent.change(container.querySelector('[data-sp5-note]')!, { target: { value: '3학년 담임' } });
     fireEvent.click(screen.getByText('SP5 사용 신청'));
     await waitFor(() => expect(api.requestSp5).toHaveBeenCalledWith(who, '3학년 담임'));
-    // SPL5 주소가 아직 없으면(P66 전) 그 줄은 없다
-    expect(container.querySelector('[data-sp5-gate-lite]')).toBeNull();
+    // 승인 없이 쓰는 SPL5(라이트 - P66-4 깃허브 페이지)로 가는 줄
+    expect(container.querySelector('[data-sp5-gate-lite] a')).toHaveAttribute('href', 'https://hyundonglim80-gif.github.io/School_Planner_V5/');
   });
 
   it('기다리는 동안은 상태만(다시 신청하지 않는다) · 거절·빠짐은 다시 신청할 수 있다', () => {

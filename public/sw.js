@@ -8,8 +8,12 @@
 // 공유받기(P8-3 - V4 그대로): manifest의 share_target으로 '/share-target'에 POST → 글·파일을 캐시에 두고 '/?share=<id>'로 연다
 //   → 앱이 로그인한 뒤 꺼내 새 메모 칸에 채운다(src/features/share/receive.ts - 캐시 이름·열쇠 모양이 같아야 한다).
 // ⚠️ 이 파일·manifest.json을 바꾸면 설치한 앱은 늦게 받는다 - 사용자에게 '지우고 크롬에서 다시 설치'를 함께 알린다(V4).
+// 앱 자리(P66-4): SP5는 사이트 맨 위('/'), SPL5(라이트)는 깃허브 페이지 하위 경로('/School_Planner_V5/') - 맨 위 '/'를 적지 않고 BASE를 붙인다.
+//   그 출처에는 옛 V3·V4 사이트도 있다 - BASE 밖의 요청은 가로채지 않는다.
 
 const APP_CACHE = 'sp5-app-v1';
+/** 이 파일이 놓인 경로 = 앱 자리 ('/' 또는 '/School_Planner_V5/') */
+const BASE = new URL('./', self.location.href).pathname;
 const SHARE_CACHE = 'sp5share-inbox';
 const shareKey = (id, part) => `${self.location.origin}/__sp5share/${id}/${part}`;
 
@@ -33,7 +37,7 @@ self.addEventListener('activate', (event) => {
 async function precache() {
   let manifest;
   try {
-    const res = await fetch('/asset-manifest.json', { cache: 'no-store' });
+    const res = await fetch(`${BASE}asset-manifest.json`, { cache: 'no-store' });
     if (!res.ok) return;
     manifest = await res.json();
   } catch {
@@ -41,19 +45,19 @@ async function precache() {
   }
   const want = new Set();
   for (const entry of Object.values(manifest)) {
-    if (entry && entry.file) want.add(`/${entry.file}`);
-    for (const f of (entry && entry.css) || []) want.add(`/${f}`);
-    for (const f of (entry && entry.assets) || []) want.add(`/${f}`);
+    if (entry && entry.file) want.add(`${BASE}${entry.file}`);
+    for (const f of (entry && entry.css) || []) want.add(`${BASE}${f}`);
+    for (const f of (entry && entry.assets) || []) want.add(`${BASE}${f}`);
   }
   const cache = await caches.open(APP_CACHE);
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
-    if (path.startsWith('/assets/') && !want.has(path)) await cache.delete(req);
+    if (path.startsWith(`${BASE}assets/`) && !want.has(path)) await cache.delete(req);
   }
   const todo = [];
   // 글꼴 조각(.woff2 - Pretendard 92조각 2.8MB, P53-1)은 미리 받지 않는다: 브라우저가 쓴 글자의 조각만 받고, 아래 fetch가 그것을 담는다.
   // want에는 남겨 둔다 - 위에서 지우지 않게(담아 둔 조각은 판이 바뀌어도 이름이 같으면 그대로 쓴다)
-  for (const path of want) if (path.startsWith('/assets/') && !path.endsWith('.woff2') && !(await cache.match(path, { ignoreVary: true }))) todo.push(path);
+  for (const path of want) if (path.startsWith(`${BASE}assets/`) && !path.endsWith('.woff2') && !(await cache.match(path, { ignoreVary: true }))) todo.push(path);
   // 여섯씩 함께 받는다 - 하나씩이면 휴대폰에서 오래 걸려, 그 사이 끊기면 아직 못 담은 창이 열리지 않는다(10-29)
   const next = async () => {
     for (let path = todo.shift(); path; path = todo.shift()) {
@@ -68,8 +72,8 @@ async function precache() {
   await Promise.all(Array.from({ length: 6 }, next));
   // 첫 화면도 - 처음 연 문서는 서비스 워커가 서기 전에 받아 담기지 않았다
   try {
-    const res = await fetch('/', { cache: 'reload' });
-    if (res.ok) await cache.put('/', res);
+    const res = await fetch(BASE, { cache: 'reload' });
+    if (res.ok) await cache.put(BASE, res);
   } catch {
     // 다음 열기에서
   }
@@ -113,12 +117,21 @@ const OFFLINE_PAGE = () =>
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
-  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share-target') {
+  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname === `${BASE}share-target`) {
     event.respondWith(receiveShare(req));
     return;
   }
-  // 다른 출처(Firebase·구글 API·글꼴)와 Firebase Hosting 예약 경로는 그대로 보낸다
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/__/') || url.pathname === '/asset-manifest.json') return;
+  // 다른 출처(Firebase·구글 API·글꼴)와 Firebase Hosting 예약 경로, 앱 자리 밖(같은 출처의 다른 사이트)은 그대로 보낸다
+  if (
+    req.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/__/') ||
+    !url.pathname.startsWith(BASE) ||
+    url.pathname === `${BASE}asset-manifest.json`
+  )
+    return;
+  /** 앱 자리 아래 경로 ('assets/…') */
+  const path = url.pathname.slice(BASE.length);
 
   if (req.mode === 'navigate') {
     event.respondWith(
@@ -127,18 +140,18 @@ self.addEventListener('fetch', (event) => {
           const res = await fetch(req, { cache: 'reload' });
           if (res.ok && res.type === 'basic') {
             const copy = res.clone();
-            event.waitUntil(caches.open(APP_CACHE).then((c) => c.put('/', copy)));
+            event.waitUntil(caches.open(APP_CACHE).then((c) => c.put(BASE, copy)));
           }
           return res;
         } catch {
-          return (await caches.match('/', { ignoreVary: true })) || OFFLINE_PAGE();
+          return (await caches.match(BASE, { ignoreVary: true })) || OFFLINE_PAGE();
         }
       })(),
     );
     return;
   }
 
-  if (url.pathname.startsWith('/assets/')) {
+  if (path.startsWith('assets/')) {
     event.respondWith(
       (async () => {
         // 모듈 스크립트는 Origin을 달고 오고, 미리 담은 것은 달지 않았다 - 'Vary: Origin'이면 짝이 안 맞아 오프라인에서 못 찾는다
@@ -156,7 +169,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 아이콘·매니페스트 - 네트워크 먼저, 안 되면 담아 둔 것
-  if (/^\/(manifest(-lite)?\.json|favicon(-lite)?\.svg|icon-[\w-]+\.png)$/.test(url.pathname)) {
+  if (/^(manifest(-lite)?\.json|favicon(-lite)?\.svg|icon-[\w-]+\.png)$/.test(path)) {
     event.respondWith(
       (async () => {
         try {

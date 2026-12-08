@@ -1,0 +1,95 @@
+# main에 올린 것을 SPL5(School Planner Lite v5 - 비용 0원 라이트) 무료 사이트에 내보낸다 (P66-4):
+#   https://hyundonglim80-gif.github.io/School_Planner_V5/
+#
+# CI(검사·시험·앱 파일·라이트 크롬 점검 inspect-lite)가 통과한 커밋만 - firebase-hosting-merge.yml(SP5 사이트)과 같은 문, 둘은 따로 돈다.
+# 비용 0원: 깃허브 무료 공간(공개 저장소의 깃허브 페이지) - SP5 서버(Firebase)에는 닿지 않는다(비밀값도 쓰지 않는다).
+# 주소(하위 경로)는 vite.config LITE_BASE · src/domain/sp5Access SPL5_URL과 같다 - 라이트 자료는 그 주소의 브라우저 저장소에만 있어 바꾸지 않는다.
+# 깃허브 페이지가 꺼져 있으면(저장소 설정 → Pages → 원본 'GitHub Actions') 알리고 내보내지 않는다 - 빨간 표시로 끝내지 않는다.
+# 손으로 다시 내보내기: Actions → 이 워크플로 → Run workflow (main 그대로).
+name: Deploy SPL5 to GitHub Pages
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 잇달아 올리면 마지막 것만 내보낸다
+concurrency:
+  group: lite-pages
+  cancel-in-progress: true
+
+jobs:
+  # 깃허브 페이지가 켜져 있나 (꺼져 있으면 아래 일은 건너뛴다)
+  pages-on:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      on: ${{ steps.check.outputs.on }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if src=$(gh api "repos/${{ github.repository }}/pages" --jq '.build_type' 2>/dev/null); then
+            echo "깃허브 페이지 켜짐 (원본 $src)"
+            if [ "$src" != "workflow" ]; then echo "::warning::깃허브 페이지 원본이 '$src'입니다 - 저장소 설정 → Pages → 원본을 'GitHub Actions'로 바꿔야 이 앱 파일이 나갑니다"; fi
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::깃허브 페이지가 꺼져 있어 SPL5를 내보내지 않았습니다 (저장소 설정 → Pages → 원본 'GitHub Actions')"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: pages-on
+    if: ${{ needs.pages-on.outputs.on == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # CI가 검사한 바로 그 커밋 (손으로 돌리면 main 그대로)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      # 타입 검사·시험은 CI가 했다 - 라이트 앱 파일만 (dist-lite, 하위 경로 /School_Planner_V5/)
+      - run: npm ci && npx vite build --mode lite && node tools/lite-check.mjs
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist-lite
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      # 나갔나 - 첫 화면·서비스 워커·설치 정보를 그 주소에서 받아 본다(깃허브 페이지가 새 판을 내기까지 조금 걸린다)
+      - name: Check the live site
+        env:
+          URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          want=$(grep -o 'assets/index-[^"]*\.js' dist-lite/index.html | head -1)
+          for i in $(seq 1 20); do
+            page=$(curl -fsS -H 'Cache-Control: no-cache' "${URL}?v=$GITHUB_RUN_ID" || true)
+            if echo "$page" | grep -q "$want" && curl -fsS -o /dev/null "${URL}sw.js" && curl -fsS -o /dev/null "${URL}manifest-lite.json"; then
+              echo "✔ ${URL} = 이 판 ($want)"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::${URL} 이 5분 안에 이 판($want)을 내지 않았습니다"
+          exit 1

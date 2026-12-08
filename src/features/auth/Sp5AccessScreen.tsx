@@ -87,15 +87,13 @@ export default function Sp5AccessScreen() {
             </button>
           </form>
         )}
-        {SPL5_URL && (
-          <p data-sp5-gate-lite className="mt-5 text-sm text-slate-600">
-            승인 없이 바로 쓰려면{' '}
-            <a href={SPL5_URL} className="font-bold text-primary underline">
-              SPL5 (School Planner Lite v5)
-            </a>
-            를 쓰세요 - 무료이고, 자료는 그 기기에만 둡니다.
-          </p>
-        )}
+        <p data-sp5-gate-lite className="mt-5 text-sm text-slate-600">
+          승인 없이 바로 쓰려면{' '}
+          <a href={SPL5_URL} className="font-bold text-primary underline">
+            SPL5 (School Planner Lite v5)
+          </a>
+          를 쓰세요 - 무료이고, 자료는 그 기기에만 둡니다.
+        </p>
         <button
           type="button"
           data-sp5-logout

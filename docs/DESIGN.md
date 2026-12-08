@@ -318,6 +318,9 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   앱 탭 `features/settings/LiteDataSections`(이 기기 자료 + 지키기 줄 · '📤 SP5로 옮기기' = 사용 신청 `SP5_URL` + 옮길 파일 받기) - 라이트만 나눠 받는다 · SP5 되살리기는 SPL5 파일(`u_lite`) ↔ 개인 공간을 묻지 않는다(`domain/backup` `isLiteMove`).
 - **구글 자체 로그인 (P66-3 ■4)**: `data/google/gis`(Google Identity Services 토큰 창 - SP5와 같은 구글 앱 번호, 라이트만 `import()`) · 토큰을 받는 세 길(`getValidGoogleToken`·`withGoogleToken`·`getGoogleTokenQuietly`)에 `need`(drive·calendar·sheets) - 라이트는 그 권한이 없는 토큰이면 더 묻는다(드라이브 먼저) ·
   드라이브 자동 백업은 라이트에서 모든 기기·할 때가 되면 곧바로 띠·이름 앞 `SPL5_자동백업_`(`domain/autoBackup` `backupFilePrefix`).
+- **무료 사이트 (P66-4)**: 이 저장소의 깃허브 페이지 `https://hyundonglim80-gif.github.io/School_Planner_V5/` - `.github/workflows/lite-pages.yml`이 CI 통과한 main마다 `dist-lite`를 내보낸다(비밀값 없음).
+  하위 경로 `vite.config` `LITE_BASE`(개발 서버·미리 보기·앱 파일 모두) · 앱은 `import.meta.env.BASE_URL`, 서비스 워커는 자기 자리 `BASE`(자리 밖 = 같은 출처의 옛 V3·V4 사이트는 가로채지 않는다), 설치 정보는 상대 주소 ·
+  보안 규칙은 index.html `<meta>`(`liteCspMeta` - firebase.json 값 + 구글 로그인 도구, − frame-ancestors) · 라이트 자료는 그 출처의 브라우저 저장소에만 있어 주소를 바꾸지 않는다(`SPL5_URL`).
 
 ### 6-3. 쓰던 글
 쓰는 칸의 글은 2초 뒤 IndexedDB `drafts`(이 기기만)에 남긴다. 칸을 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'. 저장하면 지운다.
