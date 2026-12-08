@@ -66,7 +66,7 @@ export default function CalendarSyncSection() {
     if (!KINDS.some((k) => include[k])) return showToast('보낼 대상을 하나 이상 골라 주세요.');
     let token: string;
     try {
-      token = await getValidGoogleToken('구글 캘린더로 보내려면 구글 로그인이 필요합니다.');
+      token = await getValidGoogleToken('구글 캘린더로 보내려면 구글 로그인이 필요합니다.', 'calendar');
     } catch (e) {
       return showErrorToast(e instanceof Error ? e.message : '구글 로그인을 하지 않아 보내지 못했습니다.', e);
     }

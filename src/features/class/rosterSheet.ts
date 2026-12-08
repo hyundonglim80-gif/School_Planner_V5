@@ -26,5 +26,5 @@ export function readRosterSheet(sid: string, classId: string, askCreate: (tab: s
     }
     const students = parseRosterSheet(await readSheet(token, id, tab));
     return students.length > 0 ? { kind: 'students', students, tab, url } : { kind: 'empty', tab, url };
-  });
+  }, 'sheets');
 }

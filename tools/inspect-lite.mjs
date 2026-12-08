@@ -7,7 +7,7 @@
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
 //   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
-//   5) P66-3: 브라우저 자료 지키기 요청 결과 · SP5 사용 신청 = SP5 사이트 · 옮길 파일(서버 없이 이 기기 자료) → 메모를 지우고 그 파일로 되살리기
+//   5) P66-3: 브라우저 자료 지키기 요청 결과 · SP5 사용 신청 = SP5 사이트 · 옮길 파일(서버 없이 이 기기 자료) → 메모를 지우고 그 파일로 되살리기 · 드라이브 백업 띠(한 번도 안 했으면 곧바로 · 나중에)
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -188,6 +188,11 @@ try {
   await page.keyboard.press('Escape');
   r.check(await waitFor(noteCard, 8000), '지운 메모가 돌아온다');
   await page.keyboard.press('Escape');
+  // 드라이브 자동 백업 띠 (■5) - 자료가 있고 한 번도 백업하지 않았으면 곧바로(SP5는 3일 밀린 뒤·PC만). '지금 백업'은 구글 창이라 누르지 않는다
+  const backupBanner = page.locator(sel('auto-backup-banner'));
+  r.check(await waitFor(backupBanner, 8000), '드라이브 백업 띠 - 한 번도 하지 않았으면 곧바로');
+  await page.locator(sel('auto-backup-banner-later')).click();
+  r.check(await waitFor(async () => (await backupBanner.count()) === 0), "'나중에' → 띠가 사라진다");
   // 공휴일은 앱 안 표 (서버 holidays를 읽지 않는다) - 2027-09 추석 셋
   await page.goto(LITE_SITE + '#/month/2027-09');
   r.check(

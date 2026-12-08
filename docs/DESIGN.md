@@ -316,6 +316,8 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   공휴일 = 앱 안 표 `data/builtinHolidays`(SP5 앱 파일에는 실리지 않는다 - 해마다 더하기는 PLAN 5장 'P66-2 정한 것').
 - **지키기·옮기기 (P66-3)**: 백업 읽기(`data/backup`)는 서버 대신 화면 store의 판(기기 사본에서 다 꺼낸 뒤 - 덜 꺼냈으면 멈춘다) · 브라우저 지키기 요청 `data/storageKeep`(`navigator.storage.persist` - 열 때·설치 때·앱 탭 단추) ·
   앱 탭 `features/settings/LiteDataSections`(이 기기 자료 + 지키기 줄 · '📤 SP5로 옮기기' = 사용 신청 `SP5_URL` + 옮길 파일 받기) - 라이트만 나눠 받는다 · SP5 되살리기는 SPL5 파일(`u_lite`) ↔ 개인 공간을 묻지 않는다(`domain/backup` `isLiteMove`).
+- **구글 자체 로그인 (P66-3 ■4)**: `data/google/gis`(Google Identity Services 토큰 창 - SP5와 같은 구글 앱 번호, 라이트만 `import()`) · 토큰을 받는 세 길(`getValidGoogleToken`·`withGoogleToken`·`getGoogleTokenQuietly`)에 `need`(drive·calendar·sheets) - 라이트는 그 권한이 없는 토큰이면 더 묻는다(드라이브 먼저) ·
+  드라이브 자동 백업은 라이트에서 모든 기기·할 때가 되면 곧바로 띠·이름 앞 `SPL5_자동백업_`(`domain/autoBackup` `backupFilePrefix`).
 
 ### 6-3. 쓰던 글
 쓰는 칸의 글은 2초 뒤 IndexedDB `drafts`(이 기기만)에 남긴다. 칸을 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'. 저장하면 지운다.

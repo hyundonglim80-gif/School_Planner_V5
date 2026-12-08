@@ -11,9 +11,11 @@ import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'fi
 import { auth, GOOGLE_SCOPES } from '../firebase';
 import { askGoogleLogin } from './prompt';
 import { LITE } from '../lite';
+import type { GoogleNeed } from './gis';
 
-/** SPL5(라이트)는 서버 로그인이 없어 아직 구글 토큰을 받지 못한다 - 구글 자체 로그인은 P66-3 */
-const LITE_NO_GOOGLE = 'SPL5는 아직 구글 연결(드라이브·캘린더·시트)을 쓸 수 없습니다.';
+// SPL5(라이트 - P66-3 ■4)는 서버 로그인이 없어 구글이 직접 주는 토큰 창(./gis - Google Identity Services)으로 받는다. 그 모듈은 라이트일 때만 import().
+// 라이트 토큰은 쓸 일(need)의 권한만 담을 수 있다 - 드라이브 먼저, 캘린더·시트는 처음 쓸 때 더 묻는다. SP5 토큰은 늘 셋 다라 need를 보지 않는다.
+export type { GoogleNeed };
 
 /** 이 기기 탭에 챙겨 둔 토큰 (로그인할 때 features/auth/login이 넣는다) */
 export const GOOGLE_TOKEN_KEY = 'sp5-google-token';
@@ -122,12 +124,20 @@ function canOpenPopupNow(): boolean {
  * 쓸 수 있는 토큰이 이미 있으면 준다. 없으면 null - 창을 띄우지 않는다.
  * 화면에 그리려고 부르는 자리(사진 찾기 등)에서는 이쪽만 쓴다.
  */
-export async function getGoogleTokenQuietly(): Promise<string | null> {
+export async function getGoogleTokenQuietly(need: GoogleNeed = 'drive'): Promise<string | null> {
   const stored = storedToken();
   if (!stored) return null;
   try {
     const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(stored)}`);
-    return res.ok ? stored : null;
+    if (!res.ok) return null;
+    if (LITE) {
+      // 라이트: 그 일의 권한이 없는 토큰이면 없는 것으로 (권한을 더 묻는다)
+      const info = (await res.json()) as { scope?: string; email?: string };
+      const g = await import('./gis');
+      g.rememberGoogleEmail(info.email);
+      if (!g.hasScope(info.scope, need)) return null;
+    }
+    return stored;
   } catch {
     // 물어보지 못했으면 있는 것으로 치고 써 본다. 정말 못 쓰는 토큰이면 그다음 호출이 401로 떨어진다.
     return stored;
@@ -142,9 +152,35 @@ function reauthProvider(email: string | null | undefined): GoogleAuthProvider {
   return p;
 }
 
-/** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). */
-export async function renewGoogleToken(): Promise<string | null> {
-  if (LITE) throw new GoogleAuthError(LITE_NO_GOOGLE);
+/** 라이트: 구글 토큰 창 (GIS) - 실패는 앱의 구글 오류로 */
+async function renewLiteToken(need: GoogleNeed): Promise<string> {
+  const g = await import('./gis');
+  let token: string;
+  try {
+    token = (await g.requestGisToken(need)).token;
+  } catch (e) {
+    const fail = e instanceof g.GisError ? e.fail : 'unknown';
+    if (fail === 'blocked') throw new GooglePopupBlockedError();
+    if (fail === 'closed') throw new GoogleLoginClosedError();
+    if (fail === 'denied') throw new GoogleAuthError('구글 권한을 허락하지 않아 진행하지 못했습니다.');
+    if (fail === 'scope') throw new GoogleAuthError('구글 로그인 창에서 권한 칸을 체크해 주세요.');
+    if (fail === 'load') throw new GoogleAuthError('구글 로그인 도구를 받지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    console.error('구글 권한 받기 실패:', e);
+    throw new GoogleAuthError('구글 권한을 받지 못했습니다. 다시 해 주세요.');
+  }
+  keepGoogleToken(token);
+  // 다음 창에서 계정 고르기를 건너뛰려고 메일만 - 기다리지 않고, 실패해도 받은 토큰은 그대로
+  void Promise.resolve()
+    .then(() => fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`))
+    .then((r) => (r?.ok ? (r.json() as Promise<{ email?: string }>) : null))
+    .then((info) => g.rememberGoogleEmail(info?.email))
+    .catch(() => {});
+  return token;
+}
+
+/** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). need = 라이트가 물을 권한 */
+export async function renewGoogleToken(need: GoogleNeed = 'drive'): Promise<string | null> {
+  if (LITE) return renewLiteToken(need);
   const user = auth.currentUser;
   try {
     const provider = reauthProvider(user?.email);
@@ -166,20 +202,19 @@ export async function renewGoogleToken(): Promise<string | null> {
  * 쓸 수 있는 토큰을 돌려준다 - 사용자가 단추를 눌러 시킨 일에서만.
  * 조용한 토큰 → (방금 누른 때면) 로그인 창 → '구글 로그인이 필요합니다' 창. 로그인하지 않고 닫으면 GoogleAuthError.
  */
-export async function getValidGoogleToken(reason?: string): Promise<string> {
-  if (LITE) throw new GoogleAuthError(LITE_NO_GOOGLE);
-  const quiet = await getGoogleTokenQuietly();
+export async function getValidGoogleToken(reason?: string, need: GoogleNeed = 'drive'): Promise<string> {
+  const quiet = await getGoogleTokenQuietly(need);
   if (quiet) return quiet;
   if (canOpenPopupNow()) {
     try {
-      const token = await renewGoogleToken();
+      const token = await renewGoogleToken(need);
       if (token) return token;
     } catch (e) {
       // 사용자가 닫은 것만 그대로 끝낸다. 막혔거나 다른 까닭이면 묻는 창으로 - 거기 단추는 '방금 누른 것'이다.
       if (e instanceof GoogleLoginClosedError) throw e;
     }
   }
-  const token = await askGoogleLogin(reason);
+  const token = await askGoogleLogin(reason, need);
   if (!token) throw new GoogleAuthError('구글 로그인을 하지 않아 진행하지 못했습니다.');
   return token;
 }
@@ -188,12 +223,12 @@ export async function getValidGoogleToken(reason?: string): Promise<string> {
  * 토큰으로 일을 한다. 토큰이 겉보기엔 살아 있었는데 구글이 거절하면(needsLogin) 잊고 다시 받아(로그인을 묻고) 한 번 더.
  * (V4 driveApi.uploadToDrive의 다시 하기를 한 곳으로)
  */
-export async function withGoogleToken<T>(reason: string | undefined, run: (token: string) => Promise<T>): Promise<T> {
+export async function withGoogleToken<T>(reason: string | undefined, run: (token: string) => Promise<T>, need: GoogleNeed = 'drive'): Promise<T> {
   try {
-    return await run(await getValidGoogleToken(reason));
+    return await run(await getValidGoogleToken(reason, need));
   } catch (e) {
     if (!(e instanceof GoogleApiError) || !e.needsLogin) throw e;
     forgetGoogleToken();
-    return run(await getValidGoogleToken(reason));
+    return run(await getValidGoogleToken(reason, need));
   }
 }

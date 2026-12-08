@@ -185,7 +185,7 @@ export function exportToSheets(d: SheetsData, range: { start: string; end: strin
       await writeSheet(token, id, SHEET_MEMO, buildMemoRows(list));
     }
     return result;
-  });
+  }, 'sheets');
 }
 
 export interface SheetsReadResult {
@@ -330,5 +330,5 @@ export function importFromSheets(d: SheetsData, include: SheetsInclude, onStep?:
       await batch(ops.slice(i, i + 400), { fail: '시트 내용을 다 적지 못했습니다. 다시 되읽으면 이미 들어간 것은 건너뜁니다.' });
     }
     return r;
-  });
+  }, 'sheets');
 }

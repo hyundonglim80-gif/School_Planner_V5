@@ -82,7 +82,7 @@ describe('쓸 수 있는 토큰', () => {
     active = false;
     const off = registerGoogleLoginHost();
     const p = getValidGoogleToken('캘린더 때문에');
-    await vi.waitFor(() => expect(useGoogleLoginPrompt.getState()).toEqual({ open: true, reason: '캘린더 때문에' }));
+    await vi.waitFor(() => expect(useGoogleLoginPrompt.getState()).toEqual({ open: true, reason: '캘린더 때문에', need: 'drive' }));
     expect(popup.calls).toBe(0);
     finishGoogleLogin('from-prompt');
     expect(await p).toBe('from-prompt');
