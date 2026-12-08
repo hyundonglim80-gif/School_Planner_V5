@@ -142,7 +142,7 @@ async function queueSentItems(): Promise<void> {
   const sid = state.sid;
   if (!sid) return;
   try {
-    const token = await getGoogleTokenQuietly();
+    const token = await getGoogleTokenQuietly('calendar');
     if (!token) return;
     if (!state.calId) state.calId = await getOrCreateCalendarByName(token, CALENDAR_NAME.event);
     const sent = await listCalendarEvents(token, state.calId, [`app=${APP_TAG}`, 'sp_auto=true']);
@@ -234,13 +234,13 @@ export async function flushGcalQueue(interactive: boolean): Promise<FlushResult>
   setFlushing(true);
   try {
     // 단추로 부르면 토큰부터 - 누른 직후라야 로그인 창이 막히지 않는다
-    let token = interactive ? await getValidGoogleToken(GCAL_LOGIN_REASON) : null;
+    let token = interactive ? await getValidGoogleToken(GCAL_LOGIN_REASON, 'calendar') : null;
     const queued = [...queueNow()];
     if (queued.length === 0) {
       if (interactive) showToast('📅 보낼 일정이 없습니다.');
       return 'empty';
     }
-    token ??= await getGoogleTokenQuietly();
+    token ??= await getGoogleTokenQuietly('calendar');
     if (!token) return 'no-token';
     if (!state.calId) state.calId = await getOrCreateCalendarByName(token, CALENDAR_NAME.event);
     let changed = 0;
@@ -283,9 +283,9 @@ export async function flushGcalQueue(interactive: boolean): Promise<FlushResult>
  */
 export async function ensureGcalLogin(): Promise<void> {
   if (!state.sid) return;
-  if (await getGoogleTokenQuietly()) return; // 로그인돼 있다 - 큐가 알아서 보낸다
+  if (await getGoogleTokenQuietly('calendar')) return; // 로그인돼 있다 - 큐가 알아서 보낸다
   try {
-    await getValidGoogleToken(GCAL_LOGIN_REASON);
+    await getValidGoogleToken(GCAL_LOGIN_REASON, 'calendar');
     // 큐에 아직 안 들어갔으면(1.2초 모으는 중) 들어간 뒤 commitPending이 보낸다
     await flushGcalQueue(false);
   } catch {

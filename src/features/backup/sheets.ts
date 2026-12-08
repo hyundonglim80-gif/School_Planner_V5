@@ -28,6 +28,8 @@ import {
   type SheetsInclude,
 } from '../../domain/sheets';
 import { db } from '../../data/firebase';
+import { LITE } from '../../data/lite';
+import { baseDoc } from '../../data/mirror/store';
 import { createSpreadsheet, listSheetTitles, readSheet, spreadsheetExists, writeSheet, ensureSheet } from '../../data/google/sheets';
 import { withGoogleToken } from '../../data/google/token';
 import { ensureLabelOps } from '../../data/labels';
@@ -53,10 +55,9 @@ export interface SheetsData {
   periodNames: string[];
 }
 
-/** 이 공간이 쓰는 시트 파일 id (없으면 null) */
+/** 이 공간이 쓰는 시트 파일 id (없으면 null) - SPL5(라이트)는 서버 대신 기기 사본의 설정 문서 (P66-3) */
 export async function readSheetRecord(sid: string): Promise<string | null> {
-  const snap = await getDocFromServer(doc(db, 'spaces', sid, 'settings', RECORD_ID));
-  const id = snap.data()?.spreadsheetId;
+  const id = LITE ? baseDoc(sid, 'settings', RECORD_ID)?.spreadsheetId : (await getDocFromServer(doc(db, 'spaces', sid, 'settings', RECORD_ID))).data()?.spreadsheetId;
   return typeof id === 'string' && id ? id : null;
 }
 
@@ -184,7 +185,7 @@ export function exportToSheets(d: SheetsData, range: { start: string; end: strin
       await writeSheet(token, id, SHEET_MEMO, buildMemoRows(list));
     }
     return result;
-  });
+  }, 'sheets');
 }
 
 export interface SheetsReadResult {
@@ -329,5 +330,5 @@ export function importFromSheets(d: SheetsData, include: SheetsInclude, onStep?:
       await batch(ops.slice(i, i + 400), { fail: '시트 내용을 다 적지 못했습니다. 다시 되읽으면 이미 들어간 것은 건너뜁니다.' });
     }
     return r;
-  });
+  }, 'sheets');
 }

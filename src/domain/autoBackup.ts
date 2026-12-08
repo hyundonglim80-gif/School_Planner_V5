@@ -29,6 +29,12 @@ export const NAG_AFTER_DAYS = 3;
 /** 드라이브 School_Planner/백업 폴더 (V4와 같은 폴더 - 이름 앞이 달라 서로의 파일을 지우지 않는다) */
 export const BACKUP_FOLDER_NAME = '백업';
 export const BACKUP_FILE_PREFIX = 'SP5_자동백업_';
+/**
+ * SPL5(라이트 - P66-3 ■5) 자동 백업 이름 앞. 라이트는 SP5와 같은 구글 앱 번호라 같은 드라이브 폴더를 본다 -
+ * 이름 앞이 달라야 서로의 '남길 개수' 정리가 상대 백업을 지우지 않는다('SPL5_…'는 'SP5_자동백업_'을 담지 않는다).
+ */
+export const LITE_BACKUP_FILE_PREFIX = 'SPL5_자동백업_';
+export const backupFilePrefix = (lite: boolean) => (lite ? LITE_BACKUP_FILE_PREFIX : BACKUP_FILE_PREFIX);
 
 const DAY = 86_400_000;
 
@@ -67,14 +73,15 @@ export function overdueDays(s: AutoBackupSettings, log: BackupLog, now: number):
   return Math.floor((now - log.lastAt - s.intervalDays * DAY) / DAY);
 }
 
-/** 띠를 띄울 만큼 밀렸나 */
-export function shouldNag(s: AutoBackupSettings, log: BackupLog, now: number): boolean {
-  return overdueDays(s, log, now) >= NAG_AFTER_DAYS;
+/** 띠를 띄울 만큼 밀렸나 (nagAfter = 할 때가 지나고 며칠 - 라이트는 0: 조용한 백업이 드물어 할 때가 되면 곧바로) */
+export function shouldNag(s: AutoBackupSettings, log: BackupLog, now: number, nagAfter: number = NAG_AFTER_DAYS): boolean {
+  // 할 때가 아니면 overdueDays도 0이라 nagAfter 0과 같아진다 - 할 때인지 먼저
+  return isBackupDue(s, log, now) && overdueDays(s, log, now) >= nagAfter;
 }
 
 /** 오늘 이미 같은 이름이 있으면 시각을 붙인다 ('지금 백업'을 하루에 여러 번 눌러도 덮지 않게) */
-export function backupFileName(now: Date, existing: string[]): string {
-  const base = `${BACKUP_FILE_PREFIX}${formatDate(now)}`;
+export function backupFileName(now: Date, existing: string[], prefix: string = BACKUP_FILE_PREFIX): string {
+  const base = `${prefix}${formatDate(now)}`;
   if (!existing.includes(`${base}.json`)) return `${base}.json`;
   const hhmm = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
   return `${base}_${hhmm}.json`;

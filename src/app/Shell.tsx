@@ -22,6 +22,7 @@ import { useSearchFocusRunner } from '../features/search/focus';
 import { useTrashAutoEmpty } from '../features/trash/auto';
 import { useGcalOverlayAuto } from '../features/gcal/overlayAuto';
 import { LITE } from '../data/lite';
+import { LiteRunners } from './LiteRunners';
 import { ServerRunners } from './ServerRunners';
 import { useWeekShortcuts } from '../features/week/prefs';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
@@ -201,6 +202,7 @@ export default function Shell() {
       {/* 창·쓰는 칸 (창 목록). 화면과 따로 살아서 다른 화면으로 옮겨도 남는다. */}
       <WindowHost />
       {!LITE && <ServerRunners />}
+      {LITE && <LiteRunners />}
       {/* ⏰ 일정 알림 (앱 안 - 서버 푸시는 P8-2) */}
       <EventAlarms />
       {/* 이월: 처음 따라오는 일정에 carrying 한 번 (DESIGN 5-1) */}

@@ -51,7 +51,7 @@ export default function GcalOverlaySection() {
     if (listing) return;
     setListing(true);
     try {
-      const got = pickableCalendars(await withGoogleToken(LIST_REASON, listCalendars));
+      const got = pickableCalendars(await withGoogleToken(LIST_REASON, listCalendars, 'calendar'));
       setList(got);
       // 고른 것의 이름·색이 구글에서 바뀌었으면 따라간다
       const fresh = new Map(got.map((c) => [c.id, c]));

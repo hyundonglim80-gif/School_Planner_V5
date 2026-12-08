@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUP_VERSION, countBackup, csvRowsOf, describeCounts, isV4Backup, keepInBackup, kindOf, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind } from './backup';
+import { LITE_UID } from '../data/lite';
+import { BACKUP_VERSION, countBackup, csvRowsOf, describeCounts, isLiteMove, isV4Backup, keepInBackup, kindOf, LITE_SPACE_ID, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind } from './backup';
 
 const ALL = new Set<BackupKind>(['events', 'lessons', 'records', 'memos', 'classes', 'evaluations']);
 const R = { start: '2026-03-01', end: '2027-02-28' };
@@ -96,6 +97,21 @@ describe('다른 공간 파일 되살리기 (P22-4)', () => {
 
   it('공간을 모르는 옛 파일도 묻는다', () => {
     expect(otherSpaceQuestion([{ name: 'a.json', file: fileOf('', '') }], 'u_me', '개인 공간')).toContain('a.json');
+  });
+
+  it('SP5 ↔ SPL5 옮기기(개인 공간끼리)는 묻지 않는다 - 그룹에 넣을 때는 SPL5 자료라고 적어 묻는다 (P66-3)', () => {
+    const lite = { name: 'SPL5.json', file: fileOf(LITE_SPACE_ID, '개인 공간') };
+    expect(otherSpaceQuestion([lite], 'u_me', '개인 공간')).toBeNull();
+    expect(otherSpaceQuestion([mine], LITE_SPACE_ID, '개인 공간')).toBeNull();
+    expect(otherSpaceQuestion([lite], 'g_x', '3학년 모임')).toContain('SPL5(라이트) 자료');
+    // 다른 사람 개인 백업은 그대로 묻는다
+    expect(otherSpaceQuestion([lite, { name: '남.json', file: fileOf('u_other', '개인') }], 'u_me', '개인 공간')).toContain('남.json');
+    expect(isLiteMove('u_me', 'u_other')).toBe(false);
+  });
+
+  it('SPL5 공간 = 라이트 사용자의 개인 공간', () => {
+    // data/space personalSpaceId와 같은 꼴 (그 파일은 Firebase를 띄워 여기서 부르지 않는다)
+    expect(`u_${LITE_UID}`).toBe(LITE_SPACE_ID);
   });
 
   it('둘 수 있는 컬렉션만 남기고 빠진 수를 안다 - 그룹에 학급·출결·설정이 들어가지 않는다', () => {

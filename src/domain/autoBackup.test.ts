@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, backupsToTrash, isBackupDue, overdueDays, readBackupLog, sanitizeAutoBackup, shouldNag } from './autoBackup';
+import { BACKUP_FILE_PREFIX, backupFileName, backupFilePrefix, backupsToTrash, isBackupDue, overdueDays, readBackupLog, sanitizeAutoBackup, shouldNag } from './autoBackup';
 
 // 드라이브 자동 백업 (V4 lib/autoBackup.test.ts의 셈 부분)
 const DAY = 86_400_000;
@@ -34,11 +34,24 @@ describe('언제 백업하나', () => {
     expect(shouldNag({ ...base, enabled: false }, {}, NOW)).toBe(false);
   });
 
+  it('SPL5(라이트)는 할 때가 되면 곧바로 띠 (P66-3)', () => {
+    expect(shouldNag(base, { lastAt: NOW - 7 * DAY }, NOW, 0)).toBe(true);
+    expect(shouldNag(base, { lastAt: NOW - 6 * DAY }, NOW, 0)).toBe(false);
+  });
+
   it('같은 날 두 번째 백업은 시각을 붙여 덮지 않는다 (V4 파일과 이름 앞이 다르다)', () => {
     const now = new Date(2026, 9, 1, 14, 5);
     expect(backupFileName(now, [])).toBe('SP5_자동백업_2026-10-01.json');
     expect(backupFileName(now, ['SP5_자동백업_2026-10-01.json'])).toBe('SP5_자동백업_2026-10-01_1405.json');
     expect(backupFileName(now, ['SP4_자동백업_2026-10-01.json'])).toBe('SP5_자동백업_2026-10-01.json');
+  });
+
+  it('SPL5(라이트) 백업은 이름 앞이 SPL5_ - 같은 드라이브 폴더에서 SP5 백업으로 세지 않는다 (P66-3)', () => {
+    const now = new Date(2026, 11, 8, 9, 30);
+    const lite = backupFileName(now, [], backupFilePrefix(true));
+    expect(lite).toBe('SPL5_자동백업_2026-12-08.json');
+    expect(lite.includes(BACKUP_FILE_PREFIX)).toBe(false);
+    expect(backupFilePrefix(false)).toBe(BACKUP_FILE_PREFIX);
   });
 
   it('최신 N개만 남기고, 적어도 하나는 늘 남긴다', () => {

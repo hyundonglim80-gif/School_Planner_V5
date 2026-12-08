@@ -188,7 +188,7 @@ export async function ensureGcalMonths(uid: string, cals: readonly string[], mon
   let token: string | null;
   if (opts.interactive) {
     try {
-      token = await getValidGoogleToken(GCAL_OVERLAY_LOGIN_REASON);
+      token = await getValidGoogleToken(GCAL_OVERLAY_LOGIN_REASON, 'calendar');
     } catch (e) {
       useGcalOverlay.setState({ needsLogin: true, error: e instanceof GoogleAuthError ? e.message : '구글 로그인을 하지 못했습니다.' });
       return;
@@ -197,7 +197,7 @@ export async function ensureGcalMonths(uid: string, cals: readonly string[], mon
     // 방금 조용한 토큰이 없었으면 날을 옮길 때마다 구글에 토큰을 묻지 않는다 (1분 - 그새 다른 일로 로그인하면 그 뒤에 받는다)
     const now = opts.now ?? Date.now();
     if (useGcalOverlay.getState().needsLogin && now - lastQuietMiss < QUIET_RETRY_MS) return;
-    token = await getGoogleTokenQuietly();
+    token = await getGoogleTokenQuietly('calendar');
     if (!token) lastQuietMiss = now;
   }
   if (!token) {

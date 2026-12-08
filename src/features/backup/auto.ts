@@ -1,6 +1,6 @@
 // 드라이브 자동 백업 (V4 hooks/useAutoBackup.ts·lib/autoBackup.ts, P8-3).
 //
-// - PC에서만. 마지막 백업에서 정한 날(처음 7일)이 지났고 구글 권한(토큰)이 **이미** 있으면 개인 공간 전체를 V5 백업 JSON으로
+// - PC에서만(SPL5 라이트는 모든 기기 - 자료가 그 기기에만 있다, 띠도 할 때가 되면 곧바로 - P66-3). 마지막 백업에서 정한 날(처음 7일)이 지났고 구글 권한(토큰)이 **이미** 있으면 개인 공간 전체를 V5 백업 JSON으로
 //   드라이브 School_Planner/백업 폴더에 공개하지 않고 올린다. 최근 N개(처음 8개)만 남기고 오래된 것은 드라이브 휴지통으로.
 // - 권한 창은 띄우지 않는다(시키지 않은 로그인 창 금지). 앱을 연 채 30분마다 다시 본다. 3일 넘게 밀리면 본문 위 띠가 '지금 백업'을 권한다
 //   (개인 공간에 적은 자료가 하나도 없으면 띄우지 않는다 - P22-7 새 계정).
@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { detectDeviceKind, useCommonSettings } from '../../app/prefs';
+import { LITE } from '../../data/lite';
 import { showErrorToast, showToast } from '../../app/toast';
 import { overdueDays, isBackupDue, shouldNag, type BackupLog } from '../../domain/autoBackup';
 import { watchBackupLog } from '../../data/backupLog';
@@ -99,7 +100,8 @@ export function useAutoBackupRunner() {
   const uid = useSession((s) => s.user?.uid);
   const settings = useCommonSettings((s) => s.autoBackup);
   const { log, loaded } = useBackupLog();
-  const isPc = detectDeviceKind() === 'pc';
+  // SPL5(라이트 - P66-3 ■5): 자료가 그 기기에만 있어 휴대폰·태블릿에서도 돈다 · 조용한 백업이 드물어(토큰은 그 탭에만) 할 때가 되면 곧바로 띠
+  const isPc = LITE || detectDeviceKind() === 'pc';
   // 백업할 자료가 아직 없는 새 계정에는 띠를 띄우지 않는다. 자료가 있다고 안 뒤에만 띄운다(P31 - 전에는 '모르면 띄운다'였다:
   // 자료가 있는 계정은 기기 사본에 문서가 있어 곧바로 true이고, 모르는 동안은 받는 중이라 새 계정에 띠가 잠깐 떴다)
   const hasData = useHasLive(OWN_DATA_COLLS, usePersonalSpaceId());
@@ -154,7 +156,7 @@ export function useAutoBackupRunner() {
   }, []);
 
   return {
-    nag: isPc && loaded && tried && !snoozed && hasData === true && shouldNag(settings, log, now),
+    nag: isPc && loaded && tried && !snoozed && hasData === true && shouldNag(settings, log, now, LITE ? 0 : undefined),
     overdue: overdueDays(settings, log, now),
     snooze,
   };

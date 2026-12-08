@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { useNav } from '../../app/nav';
 import { showErrorToast, showToast, ShownError } from '../../app/toast';
-import { BACKUP_COLLS, BACKUP_KINDS, countBackup, csvRowsOf, describeCounts, isV4Backup, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind, type DateRange } from '../../domain/backup';
+import { BACKUP_COLLS, BACKUP_KINDS, countBackup, csvRowsOf, describeCounts, isV4Backup, LITE_SPACE_ID, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind, type DateRange } from '../../domain/backup';
 import { academicYearOf, addDays, todayStr } from '../../domain/dateUtils';
 import { fileLooksLikeKeep } from '../../domain/keepImport';
 import { lessonsOn } from '../../domain/lessons';
 import { classIdOf, describeClass, genderToText } from '../../domain/roster';
 import { schoolYearSpan } from '../../domain/semester';
 import { buildBackup, readCurrentFor, writeRestore } from '../../data/backup';
+import { LITE } from '../../data/lite';
 import { itemLabels, itemsBetween, labelTreeOf, memos, noteDaysBetween, useDocs } from '../../data/select';
 import { GROUP_MIRRORED } from '../../data/mirror/sync';
 import { useCurrentSpaceId } from '../../data/session';
@@ -34,6 +35,8 @@ const PERIODS: ReadonlyArray<{ key: Period; name: string }> = [
 ];
 
 const ALL_KINDS = BACKUP_KINDS.map((k) => k.key);
+/** 받는 파일 이름 머리 - SPL5(라이트)는 SPL5 (P66-3) */
+const FILE_HEAD = LITE ? 'SPL5' : 'School_Planner_V5';
 
 export default function BackupTab() {
   const sid = useCurrentSpaceId();
@@ -72,10 +75,10 @@ export default function BackupTab() {
     setBusy('백업을 만드는 중…');
     try {
       const file = await buildBackup(sid, spaceName, chosen, r, (msg) => setBusy(msg));
-      downloadJson(file, `School_Planner_V5_백업_${spaceName}_${stamp}.json`);
+      downloadJson(file, `${FILE_HEAD}_백업_${spaceName}_${stamp}.json`);
       showToast(`✅ 백업 파일을 받았습니다 (${describeCounts(countBackup(file.colls)) || '담긴 것 없음'}).`);
     } catch (e) {
-      showErrorToast('백업을 만들지 못했습니다. 네트워크를 확인해 주세요.', e);
+      showErrorToast(LITE ? '백업을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.' : '백업을 만들지 못했습니다. 네트워크를 확인해 주세요.', e);
     } finally {
       setBusy('');
     }
@@ -113,7 +116,7 @@ export default function BackupTab() {
         : [],
     });
     if (rows.length <= 1) return showErrorToast('고른 조건에 맞는 내보낼 자료가 없습니다.');
-    downloadCsv(rows, `School_Planner_V5_${spaceName}_${stamp}.csv`);
+    downloadCsv(rows, `${FILE_HEAD}_${spaceName}_${stamp}.csv`);
     showToast(`✅ ${rows.length - 1}건을 CSV 파일로 받았습니다.`);
   };
 
@@ -240,14 +243,14 @@ export default function BackupTab() {
       <Section
         id="backup-restore"
         title="백업 파일로 되살리기"
-        desc="위에서 고른 것 가운데 지금 없는 것만 넣습니다 - 있는 것은 덮지 않습니다."
+        desc={`위에서 고른 것 가운데 지금 없는 것만 넣습니다 - 있는 것은 덮지 않습니다.${LITE ? '' : ' SPL5(라이트)에서 받은 옮길 파일도 여기에.'}`}
       >
         <input type="file" accept=".json,application/json" multiple data-restore-file onChange={(e) => void pickFiles(e.target.files)} className="text-xs" />
         {files.length > 0 && (
           <ul data-restore-preview={files.length} className="mt-2 space-y-1 text-xs text-slate-600">
             {files.map(({ name, file }) => (
               <li key={name}>
-                <b>{name}</b> - {file.spaceName || '공간'} · {file.exportedAt.slice(0, 10)} · {describeCounts(countBackup(file.colls)) || '담긴 것 없음'}
+                <b>{name}</b> - {file.sid === LITE_SPACE_ID && !LITE ? 'SPL5 ' : ''}{file.spaceName || '공간'} · {file.exportedAt.slice(0, 10)} · {describeCounts(countBackup(file.colls)) || '담긴 것 없음'}
               </li>
             ))}
           </ul>

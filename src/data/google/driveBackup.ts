@@ -1,6 +1,10 @@
 // 드라이브 자동 백업 파일 (V4 lib/driveApi.ts의 백업 부분). School_Planner/백업 폴더에 **공개하지 않고** 올린다.
 // V4와 같은 폴더다 - 이름 앞(SP5_자동백업_)으로 V5 것만 훑고 지운다.
-import { BACKUP_FILE_PREFIX, BACKUP_FOLDER_NAME } from '../../domain/autoBackup';
+import { backupFilePrefix, BACKUP_FOLDER_NAME } from '../../domain/autoBackup';
+import { LITE } from '../lite';
+
+/** 이 앱의 자동 백업 이름 앞 (SPL5는 SPL5_ - SP5 백업과 섞어 세지 않는다, P66-3) */
+const BACKUP_FILE_PREFIX = backupFilePrefix(LITE);
 import { driveFetch, getOrCreateFolder } from './drive';
 import { GoogleApiError } from './token';
 
