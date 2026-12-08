@@ -44,16 +44,55 @@ const LITE_HTML: ReadonlyArray<[string, string]> = [
 ]
 const liteHtml = {
   name: 'spl5-html',
-  transformIndexHtml: (html: string) =>
-    LITE_HTML.reduce((out, [from, to]) => {
-      if (!out.includes(from)) throw new Error(`[lite] index.html에 '${from}'이 없습니다 - vite.config LITE_HTML을 고치세요`)
-      return out.replace(from, to)
-    }, html),
+  // 'pre' = vite가 주소에 base를 붙이기 전에 바꾼다(뒤에 하면 '/favicon.svg'가 이미 '/School_Planner_V5/favicon.svg'라 못 찾는다 - P66-4)
+  transformIndexHtml: {
+    order: 'pre' as const,
+    handler: (html: string) =>
+      LITE_HTML.reduce((out, [from, to]) => {
+        if (!out.includes(from)) throw new Error(`[lite] index.html에 '${from}'이 없습니다 - vite.config LITE_HTML을 고치세요`)
+        return out.replace(from, to)
+      }, html),
+  },
 }
+
+// SPL5 보안 규칙(CSP - P66-4): 깃허브 페이지는 응답 머리(헤더)를 정할 수 없어 앱 파일의 index.html에 <meta>로 싣는다(개발 서버는 싣지 않는다 - SP5와 같다).
+// 값은 firebase.json의 SP5 규칙에서 만든다(한 곳): + 구글 자체 로그인 도구(GIS - data/google/gis GIS_SRC, 그 도구가 쓰는 /gsi/ 자리) · − frame-ancestors(<meta>로는 듣지 않고 콘솔에 경고를 남긴다).
+// 머리 안 인라인 스크립트(테마)의 sha256은 SP5와 같은 글이라 그대로 맞는다 - 그 스크립트를 고치면 firebase.json의 값을 고친다(inspect-headers·inspect-lite가 본다).
+const LITE_CSP_ADD: Record<string, string> = {
+  'script-src': 'https://accounts.google.com/gsi/client',
+  'style-src': 'https://accounts.google.com/gsi/style',
+  'connect-src': 'https://accounts.google.com/gsi/',
+}
+const liteCsp = (csp: string) =>
+  csp
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part && !part.startsWith('frame-ancestors'))
+    .map((part) => {
+      const name = part.split(' ')[0]
+      return LITE_CSP_ADD[name] ? `${part} ${LITE_CSP_ADD[name]}` : part
+    })
+    .join('; ')
+const liteCspMeta = {
+  name: 'spl5-csp',
+  apply: 'build' as const,
+  transformIndexHtml: (html: string) => {
+    const csp = SECURITY_HEADERS['Content-Security-Policy']
+    if (!csp || !html.includes('<meta charset="UTF-8" />')) throw new Error('[lite] 보안 규칙을 실을 자리(firebase.json CSP·index.html charset)가 없습니다')
+    // charset 바로 뒤 = 머리의 어떤 스크립트보다 앞(뒤에 두면 그 앞 스크립트는 규칙 밖에서 돈다)
+    return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${liteCsp(csp)}" />`)
+  },
+}
+
+// SPL5 무료 사이트(깃허브 페이지 - P66-4)는 이 저장소의 하위 경로에 선다: https://hyundonglim80-gif.github.io/School_Planner_V5/
+// 개발 서버·미리 보기·앱 파일 모두 같은 경로로 - 점검한 것 = 내보내는 것(주소는 src/domain/sp5Access SPL5_URL과 같게).
+// 앱·서비스 워커·설치 정보는 맨 위 '/'를 적지 않고 이 경로를 따른다(import.meta.env.BASE_URL · sw.js 자기 자리 · manifest 상대 주소).
+const LITE_BASE = '/School_Planner_V5/'
 
 export default defineConfig(({ mode }) => ({
   // V5는 Firebase Hosting 새 사이트의 맨 위에 선다(V3·V4의 github.io 하위 경로와 출처를 나누려고 - PLAN 2장).
-  base: '/',
+  // SPL5는 깃허브 페이지 하위 경로(위 LITE_BASE - P66-4, 출처는 V3·V4와 같다: 기기 저장소 이름이 모두 sp5 머리라 겹치지 않는다).
+  base: mode === 'lite' ? LITE_BASE : '/',
   // re2js(Firestore 파이프라인 정규식 엔진 - 첫 화면 gzip 44KB)를 빈 대신 것으로 (P25-1 첫 화면 JS). 까닭·지킴은 src/data/re2jsStub.ts·.test.ts.
   resolve: {
     alias: [
@@ -72,7 +111,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    ...(mode === 'lite' ? [liteHtml] : []),
+    ...(mode === 'lite' ? [liteHtml, liteCspMeta] : []),
   ],
   // 서비스 워커가 이 판의 앱 파일을 미리 담을 목록 (public/sw.js precache - P8-3 오프라인 앱).
   // 점(.)으로 시작하는 기본 자리(.vite/)는 Firebase Hosting이 올리지 않아 맨 위에 둔다.
@@ -96,5 +135,6 @@ export default defineConfig(({ mode }) => ({
   },
   // V4 개발 서버(5173)·미리 보기(4173)와 같이 켜 둘 수 있게 번호를 비킨다.
   server: { port: 5175, strictPort: true, headers: DEV_HEADERS },
-  preview: { port: 4175, strictPort: true, headers: PREVIEW_HEADERS },
+  // 라이트 미리 보기는 응답 머리를 내지 않는다 - 깃허브 페이지처럼(보안 규칙은 index.html <meta>, 위 liteCspMeta) · 4176(inspect-lite)
+  preview: mode === 'lite' ? { port: 4176, strictPort: true } : { port: 4175, strictPort: true, headers: PREVIEW_HEADERS },
 }))

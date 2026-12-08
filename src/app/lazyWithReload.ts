@@ -31,7 +31,7 @@ if (typeof window !== 'undefined') window.addEventListener('online', () => renew
 async function reachable(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
-    await fetch('/asset-manifest.json', { cache: 'no-store' });
+    await fetch(`${import.meta.env.BASE_URL}asset-manifest.json`, { cache: 'no-store' }); // 앱 자리 아래(SPL5 하위 경로 - P66-4)
     return true;
   } catch {
     return false;

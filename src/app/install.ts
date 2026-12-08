@@ -4,6 +4,7 @@
 // '📱 앱으로 설치'를 누르면 설치 창을 띄운다. 이벤트는 화면이 그려지기 전에 올 수 있어 main.tsx에서 일찍 듣는다.
 // 이미 설치했거나 사파리처럼 설치 창이 없는 브라우저면 손으로 하는 길을 알려 준다.
 import { create } from 'zustand';
+import { APP_NAME } from '../data/lite';
 import { showToast } from './toast';
 
 interface InstallPromptEvent extends Event {
@@ -98,11 +99,12 @@ export function startInstall() {
   window.addEventListener('appinstalled', () => {
     deferred = null;
     useInstall.setState({ canPrompt: false });
-    showToast('📱 앱으로 설치했습니다. 홈 화면·바탕화면의 SP5 아이콘으로 열 수 있습니다.');
+    showToast(`📱 앱으로 설치했습니다. 홈 화면·바탕화면의 ${APP_NAME} 아이콘으로 열 수 있습니다.`);
   });
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((err: unknown) => console.warn('[sw] 서비스 워커 등록 실패:', err));
+      // 앱 자리(BASE_URL) 아래 - SPL5는 깃허브 페이지 하위 경로라 '/sw.js'가 아니다(P66-4). 범위도 그 자리 아래가 된다
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err: unknown) => console.warn('[sw] 서비스 워커 등록 실패:', err));
       // 앱이 다 뜬 뒤 이 판의 앱 파일을 미리 담아 둔다(오프라인으로 열기 - P8-3). 처음 여는 동안의 받기와 겹치지 않게 조금 뒤에
       void navigator.serviceWorker.ready.then((reg) => window.setTimeout(() => reg.active?.postMessage({ type: 'sp5-precache' }), 3000));
     });

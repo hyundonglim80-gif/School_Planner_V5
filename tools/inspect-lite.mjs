@@ -1,19 +1,25 @@
 // tools/inspect-lite.mjs - P66-1: SPL5(라이트 - 서버 없이 기기에만)를 실제 크롬에서 본다.
 //
 //   LITE_SITE가 없으면 라이트 개발 서버(vite --mode lite, 5176)를 스스로 띄우고 끝에 끈다. 연습용 서버(에뮬레이터)는 쓰지 않는다.
-//   빌드로 보려면: npm run build:lite → npx vite preview --mode lite --port 4176 → LITE_SITE=http://localhost:4176/ node tools/inspect-lite.mjs
+//   빌드로 보려면: npm run build:lite → npx vite preview --mode lite → LITE_SITE=http://localhost:4176/School_Planner_V5/ node tools/inspect-lite.mjs
+//   주소는 깃허브 페이지 하위 경로 그대로(vite.config LITE_BASE - P66-4): 개발 서버도 http://localhost:5176/School_Planner_V5/
 //
 //   1) 로그인 없이 곧바로 '이 기기 사용자'로 열린다 · 서버를 부른 곳이 없다(콘솔 '[lite]' 0) · 밖으로 나간 요청 0
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
 //   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
 //   5) P66-3: 브라우저 자료 지키기 요청 결과 · SP5 사용 신청 = SP5 사이트 · 옮길 파일(서버 없이 이 기기 자료) → 메모를 지우고 그 파일로 되살리기 · 드라이브 백업 띠(한 번도 안 했으면 곧바로 · 나중에)
+//   6) P66-4 무료 사이트에 내보내는 앱 파일: 라이트 앱 파일을 만들어(dist-lite) 미리 보기(4176 - 깃허브 페이지처럼 응답 머리 없음)로 연다 -
+//      하위 경로에서 열림 · 보안 규칙(<meta>) 위반 0·구글 로그인 도구 허락 · 설치 정보(상대 주소)·아이콘 · 서비스 워커 범위 = 하위 경로 · 담아 두고 끊긴 채 다시 열기
+//      LITE_BUILT_SITE=주소면 그 주소를(만들지도 띄우지도 않는다 - 실제 깃허브 페이지도 된다) · SKIP_BUILT=1이면 건너뛴다
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
 
-const LITE_SITE = process.env.LITE_SITE || 'http://localhost:5176/';
+const BASE = '/School_Planner_V5/'; // vite.config LITE_BASE
+const LITE_SITE = process.env.LITE_SITE || `http://localhost:5176${BASE}`;
+const BUILT_SITE = process.env.LITE_BUILT_SITE || `http://localhost:4176${BASE}`;
 const DAY = '2027-09-06';
 const r = report();
 
@@ -53,7 +59,7 @@ async function litePage(browser, ctx) {
   });
   page.on('request', (q) => {
     const { hostname, protocol } = new URL(q.url());
-    if (protocol.startsWith('http') && hostname !== 'localhost' && hostname !== '127.0.0.1') made.outside.push(q.url().slice(0, 120));
+    if (protocol.startsWith('http') && hostname !== 'localhost' && hostname !== '127.0.0.1' && hostname !== new URL(BUILT_SITE).hostname) made.outside.push(q.url().slice(0, 120));
   });
   return made;
 }
@@ -134,7 +140,7 @@ try {
   r.section('서버 기능이 없다 · 이름 SPL5 (P66-2)');
   r.check((await page.locator(sel('app-name')).getAttribute('data-app-name')) === 'SPL5', '머리줄 이름 SPL5');
   const head = await page.evaluate(() => ({ title: document.title, manifest: document.querySelector('link[rel=manifest]')?.getAttribute('href') }));
-  r.check(head.title === 'School Planner Lite v5' && head.manifest === '/manifest-lite.json', `탭 이름·설치 정보 라이트 (${head.title} · ${head.manifest})`);
+  r.check(head.title === 'School Planner Lite v5' && head.manifest === `${BASE}manifest-lite.json`, `탭 이름·설치 정보 라이트 (${head.title} · ${head.manifest})`);
   r.check((await page.locator(sel('account')).count()) === 0, '계정 사진 칸(공유 그룹·대화·로그아웃) 없음');
   r.check((await page.locator(sel('header-chat')).count()) === 0, '머리줄 💬 대화 없음');
   await page.locator(sel('event-add')).click();
@@ -208,10 +214,84 @@ try {
   r.check(lite.length === 0, `서버를 부른 곳 0 (${[...new Set(lite)].join(' / ') || '없음'})`);
   r.check(outside.length === 0, `밖으로 나간 요청 0 (${[...new Set(outside)].slice(0, 5).join(' / ') || '없음'})`);
   r.check(A.errors.length === 0 && B.errors.length === 0, `처리하지 않은 오류 0 (${[...A.errors, ...B.errors].join(' / ').slice(0, 300) || '없음'})`);
+
+  if (!process.env.SKIP_BUILT) await checkBuilt();
 } catch (e) {
   r.bad(`점검이 멈췄다: ${e?.stack ?? e}`);
 } finally {
   await browser.close();
   r.done();
   process.exit();
+}
+
+/** 6) P66-4 - 무료 사이트(깃허브 페이지)에 내보내는 앱 파일을 그 하위 경로로 연다 */
+async function checkBuilt() {
+  r.section('무료 사이트 앱 파일 - 하위 경로 · 보안 규칙 · 서비스 워커 (P66-4)');
+  if (!process.env.LITE_BUILT_SITE && !(await up(BUILT_SITE, 500))) {
+    const built = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'lite', '--logLevel', 'warn'], { stdio: 'inherit' });
+    if (built.status !== 0) return r.bad('라이트 앱 파일을 만들지 못했다 (vite build --mode lite)');
+    const preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'lite'], { stdio: 'ignore' });
+    process.on('exit', () => preview.kill());
+    if (!(await up(BUILT_SITE, 30000))) return r.bad('라이트 미리 보기(4176)가 30초 안에 뜨지 않았다');
+  }
+  const C = await litePage(browser);
+  const { page, ctx } = C;
+  // 보안 규칙 위반을 모은다(그리기 전부터) · 구글 로그인 도구는 밖에 나가지 않게 빈 글로 대신 준다
+  await ctx.addInitScript(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.__gsiStub = true;' }));
+  await page.goto(BUILT_SITE + `#/day/${DAY}`);
+  r.check(await waitFor(page.locator(sel('session', 'signed-in')), 30000), `${BUILT_SITE} 에서 로그인 없이 열린다`);
+  r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 하위 경로에서 받는다)');
+  const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '');
+  r.check(csp.includes("script-src 'self'") && csp.includes('https://accounts.google.com/gsi/client') && !csp.includes('frame-ancestors'), `보안 규칙 <meta> (${csp.slice(0, 60)}…)`);
+  const gsi = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = () => done(window.__gsiStub === true);
+        s.onerror = () => done(false);
+        document.head.appendChild(s);
+      }),
+  );
+  r.check(gsi, '보안 규칙이 구글 로그인 도구(accounts.google.com/gsi/client)를 막지 않는다');
+
+  const res = await page.evaluate(async (base) => {
+    const man = await (await fetch(`${base}manifest-lite.json`)).json();
+    const at = (u) => new URL(u, new URL(`${base}manifest-lite.json`, location.href)).pathname;
+    const icons = await Promise.all(man.icons.map(async (i) => (await fetch(new URL(i.src, new URL(`${base}manifest-lite.json`, location.href)))).ok));
+    return { start: at(man.start_url), scope: at(man.scope), share: at(man.share_target.action), icons };
+  }, BASE);
+  r.check(
+    res.start === BASE && res.scope === BASE && res.share === `${BASE}share-target` && res.icons.every(Boolean),
+    `설치 정보가 하위 경로를 가리킨다 (시작 ${res.start} · 범위 ${res.scope} · 공유 ${res.share} · 아이콘 ${res.icons.filter(Boolean).length}/${res.icons.length})`,
+  );
+  const cdp = await ctx.newCDPSession(page);
+  const man = await cdp.send('Page.getAppManifest');
+  r.check(man.url.endsWith(`${BASE}manifest-lite.json`) && man.errors.length === 0, `크롬이 읽은 설치 정보 오류 없음 (${JSON.stringify(man.errors)})`);
+
+  // 서비스 워커 - 범위 = 하위 경로, 앱이 이 판의 파일을 담는다(3초 뒤 'sp5-precache')
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  r.check(scope === new URL(BUILT_SITE).origin + BASE, `서비스 워커 범위 = 하위 경로 (${scope})`);
+  const cached = async () =>
+    page.evaluate(async (base) => {
+      const keys = (await (await caches.open('sp5-app-v1')).keys()).map((q) => new URL(q.url).pathname);
+      return { assets: keys.filter((p) => p.startsWith(`${base}assets/`)).length, top: keys.includes(base), outside: keys.filter((p) => !p.startsWith(base)).length };
+    }, BASE);
+  r.check(await waitFor(async () => { const c = await cached(); return c.assets > 50 && c.top; }, 30000), `이 판의 앱 파일을 담는다 (${JSON.stringify(await cached())})`);
+  r.check((await cached()).outside === 0, '하위 경로 밖의 주소는 담지 않는다');
+  await ctx.setOffline(true);
+  await page.reload();
+  r.check(await waitFor(page.locator(sel('session', 'signed-in')), 20000), '인터넷이 끊긴 채 다시 열어도 앱이 열린다');
+  r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '끊긴 채 수업 칸');
+  await ctx.setOffline(false);
+
+  const violations = await page.evaluate(() => window.__csp);
+  r.check(violations.length === 0, `보안 규칙 위반 0 (${violations.join(' / ') || '없음'})`);
+  const outside = C.outside.filter((u) => !u.startsWith('https://accounts.google.com/gsi/client'));
+  r.check(C.lite.length === 0 && outside.length === 0, `서버 부름·밖으로 나간 요청 0 (${[...C.lite, ...outside].slice(0, 5).join(' / ') || '없음'})`);
+  r.check(C.errors.length === 0, `처리하지 않은 오류 0 (${C.errors.join(' / ').slice(0, 300) || '없음'})`);
 }
