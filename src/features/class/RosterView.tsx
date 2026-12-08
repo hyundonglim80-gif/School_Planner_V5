@@ -1,5 +1,6 @@
 // 🧑‍🤝‍🧑 명렬표 (V4 components/RosterModal.tsx - 학급 화면 안에 펼친다, MENU 3-3). 위: 학년도·학년·반 고르기 · 학급 편집 · 관리 / 검색 / 암기 탭.
-//   관리: 학생 줄(번호·이름·성별·상태·특이사항·✕), 인원 + 학생 추가, 학급 하나 ↑↓ CSV, 전체 학급 ↑↓ CSV(파일에 없는 학급은 그대로), 💾 저장(Ctrl+S).
+//   관리: 학생 줄(번호·이름·성별·상태·특이사항·✕), 인원 + 학생 추가, ↑ CSV(학급 칸이 있으면 파일의 학급마다 - 파일에 없는 학급은 그대로, 없으면 지금 학급)
+//   · ↓ CSV(학급 여러 개 고르기 - RosterCsvDown, P69), 💾 저장(Ctrl+S).
 //   검색: 학년도·학년·반·번호·이름(초성)으로 모든 학급에서 - 누르면 관리 탭의 그 줄로.
 //   고친 것은 💾 저장 전까지 이 탭에 남는다(학급 화면을 떠났다 와도). 저장 = 바뀐 학급만(features/class/classes).
 //   📷 사진(켤 때만 드라이브를 부른다 - features/photos): 목록의 사진 칸·타일 보기·끌어다 놓기·여러 장 업로드·사진 폴더.
@@ -12,11 +13,11 @@ import { decodeTextBytes, parseCsv } from '../../domain/csv';
 import { todayStr } from '../../domain/dateUtils';
 import { matchesName, matchRange } from '../../domain/hangul';
 import {
-  classCsvRows,
   classesInScope,
   classIdOf,
   describeClass,
   gradeOptions,
+  hasClassColumns,
   indexOfPick,
   isActive,
   numOptions,
@@ -24,8 +25,8 @@ import {
   parseRosterCsv,
   pickOf,
   reconcilePick,
+  rosterCsvName,
   rosterCsvRows,
-  ROSTER_CSV_HEADER,
   withSids,
   yearOptions,
   type ClassPick,
@@ -40,6 +41,7 @@ import { saveRoster, useClasses, type ClassDraft } from './classes';
 import { draftActions, draftsOf, isDirty, useRosterDraft } from './rosterDraft';
 import { useClassView, type RosterTab } from './view';
 import MemorizeTab from './MemorizeTab';
+import RosterCsvDown from './RosterCsvDown';
 import { readRosterSheet } from './rosterSheet';
 import { quizStudentsOf } from '../quiz/usePhotoQuiz';
 import { Glyph } from '../../ui/Icon';
@@ -75,8 +77,7 @@ export default function RosterView() {
   const [addCount, setAddCount] = useState('');
   const [saving, setSaving] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
-  const classInput = useRef<HTMLInputElement>(null);
-  const allInput = useRef<HTMLInputElement>(null);
+  const csvInput = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [showPhotos, setShowPhotos] = useState(() => readOn(PHOTOS_KEY));
   const [view, setView] = useState<ListView>('list');
@@ -145,21 +146,47 @@ export default function RosterView() {
     void saveRef.current();
   };
 
-  // ── CSV ──
-  const downloadClass = () => {
-    if (students.length === 0) return showErrorToast('내려받을 명단이 없습니다.');
-    downloadCsv(classCsvRows(students), `${cur.year}년_${cur.grade}학년_${cur.num}반_명렬표.csv`);
+  // ── CSV (P69 - ↑·↓ 하나씩) ──
+  /** 고른 학급들 → 파일 (저장된 것을 담는다 - 파일과 계정이 같은 것을 담게, V4) */
+  const downloadPicked = (ids: string[]) => {
+    const picked = classes.filter((c) => ids.includes(c.id));
+    if (picked.length === 0) return showErrorToast(classes.length === 0 ? '내려받을 명단이 없습니다. 💾 저장한 뒤 받아 주세요.' : '받을 학급을 골라 주세요.');
+    const rows = rosterCsvRows(picked);
+    if (rows.length <= 1) return showErrorToast('고른 학급에 학생이 없습니다.');
+    downloadCsv(rows, rosterCsvName(picked, classes.length, todayStr()));
+    const unsaved = dirty ? ' (💾 저장하지 않은 고침은 빠졌습니다)' : '';
+    showToast(`✅ 학급 ${picked.length}개, 학생 ${rows.length - 1}명을 CSV로 내려받았습니다.${unsaved}`, unsaved ? 6000 : undefined);
   };
-  const uploadClass = async (e: ChangeEvent<HTMLInputElement>) => {
+  /** 머리말에 학년·반이 있으면 파일의 학급마다(없으면 더한다 - 파일에 없는 학급은 그대로), 없으면(번호·이름만) 지금 학급으로 */
+  const uploadCsv = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
-      const parsed = parseClassCsv(parseCsv(decodeTextBytes(await file.arrayBuffer())));
-      if (parsed.length === 0) return showErrorToast('CSV 파일에서 학생을 찾지 못했습니다. 번호·이름 칸이 있는지 봐 주세요.');
-      if (!window.confirm(`CSV에서 ${parsed.length}명을 찾았습니다. ${describeClass(cur)} 명단을 이것으로 바꿀까요?`)) return;
-      act.setStudents(withSids(parsed, students, newId));
-      showToast('✅ 명단을 바꿨습니다. 💾 저장을 눌러야 반영됩니다.');
+      const table = parseCsv(decodeTextBytes(await file.arrayBuffer()));
+      if (!hasClassColumns(table[0] ?? [])) {
+        const parsed = parseClassCsv(table);
+        if (parsed.length === 0) return showErrorToast('CSV 파일에서 학생을 찾지 못했습니다. 번호·이름 칸이 있는지 봐 주세요.');
+        if (!window.confirm(`CSV에서 ${parsed.length}명을 찾았습니다. ${describeClass(cur)} 명단을 이것으로 바꿀까요?`)) return;
+        act.setStudents(withSids(parsed, students, newId));
+        showToast('✅ 명단을 바꿨습니다. 💾 저장을 눌러야 반영됩니다.');
+        return;
+      }
+      const { classes: incoming, skipped } = parseRosterCsv(table, cur?.year);
+      if (incoming.length === 0) return showErrorToast('CSV에서 학생을 찾지 못했습니다. 번호·이름·학년·반이 채워져 있는지 확인해 주세요.');
+      const summary = incoming
+        .map((c) => `${describeClass(c)} (${c.students.length}명)${drafts.some((d) => classIdOf(d) === classIdOf(c)) ? '' : ' - 새 학급'}`)
+        .join('\n');
+      const others = drafts.some((d) => !incoming.some((c) => classIdOf(c) === classIdOf(d)) && (d.origId || d.students.length > 0)) ? '\n\n파일에 없는 학급은 그대로 둡니다.' : '';
+      if (!window.confirm(`다음 학급의 명단을 파일 내용으로 바꿉니다.\n\n${summary}${others}\n\n계속할까요?`)) return;
+      act.mergeClasses(
+        incoming.map((c) => {
+          const same = drafts.find((d) => classIdOf(d) === classIdOf(c));
+          return { year: c.year, grade: c.grade, num: c.num, students: withSids(c.students, same?.students ?? [], newId) };
+        }),
+      );
+      const n = incoming.reduce((sum, c) => sum + c.students.length, 0);
+      showToast(`✅ 학급 ${incoming.length}개, 학생 ${n}명을 넣었습니다.${skipped > 0 ? ` (읽지 못한 줄 ${skipped}개는 건너뛰었습니다)` : ''} 💾 저장을 눌러야 반영됩니다.`);
     } catch (err) {
       showErrorToast('CSV를 읽지 못했습니다.', err);
     }
@@ -196,40 +223,6 @@ export default function RosterView() {
       setSheetBusy(false);
     }
   };
-  const downloadAll = () => {
-    // 고치는 중인 것이 아니라 저장된 것을 담는다(파일과 계정이 같은 것을 담게 - V4)
-    const rows = rosterCsvRows(classes);
-    if (rows.length <= 1) return showErrorToast('내보낼 명단이 없습니다.');
-    downloadCsv(rows, `School_Planner_명렬표_전체_${todayStr()}.csv`);
-    showToast(`✅ 학급 ${classes.length}개, 학생 ${rows.length - 1}명을 CSV로 내보냈습니다.`);
-  };
-  const uploadAll = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const table = parseCsv(decodeTextBytes(await file.arrayBuffer()));
-      const header = (table[0] ?? []).map((h) => String(h ?? '').trim());
-      if (!['학년도', '학년', '반', '번호', '이름'].every((k) => header.includes(k))) {
-        return showErrorToast(`전체 학급 CSV가 아닙니다. 머리말에 ${ROSTER_CSV_HEADER.join(', ')}가 있어야 합니다. 한 학급짜리 파일은 옆의 [↑ CSV]로 넣어 주세요.`);
-      }
-      const { classes: incoming, skipped } = parseRosterCsv(table);
-      if (incoming.length === 0) return showErrorToast('CSV에서 학생을 찾지 못했습니다. 번호·이름·학년·반이 채워져 있는지 확인해 주세요.');
-      const summary = incoming.map((c) => `${describeClass(c)} (${c.students.length}명)`).join('\n');
-      if (!window.confirm(`다음 학급의 명단을 파일 내용으로 바꿉니다.\n\n${summary}\n\n파일에 없는 학급은 그대로 둡니다. 계속할까요?`)) return;
-      act.mergeClasses(
-        incoming.map((c) => {
-          const same = drafts.find((d) => classIdOf(d) === classIdOf(c));
-          return { year: c.year, grade: c.grade, num: c.num, students: withSids(c.students, same?.students ?? [], newId) };
-        }),
-      );
-      const n = incoming.reduce((sum, c) => sum + c.students.length, 0);
-      showToast(`✅ 학급 ${incoming.length}개, 학생 ${n}명을 넣었습니다.${skipped > 0 ? ` (읽지 못한 줄 ${skipped}개는 건너뛰었습니다)` : ''} 💾 저장을 눌러야 반영됩니다.`);
-    } catch (err) {
-      showErrorToast('CSV를 읽는 중 오류가 났습니다.', err);
-    }
-  };
-
   const removeClass = () => {
     const ok = drafts.length <= 1 ? window.confirm('모든 학급 정보를 비울까요? (💾 저장을 눌러야 반영됩니다)') : window.confirm(`[${describeClass(cur)}] 학급을 지울까요? (💾 저장하면 휴지통으로 갑니다)`);
     if (!ok) return;
@@ -247,9 +240,10 @@ export default function RosterView() {
   const activeCount = students.filter(isActive).length;
 
   return (
-    <div ref={rootRef} onKeyDown={onKeyDown} className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col" data-roster={classIdOf(cur)}>
+    // overflow-hidden을 두지 않는다 - ↓ CSV 고르기 판(흐름 밖)이 명단이 짧으면 상자 밖으로 나간다(P69). 모서리 바탕은 머리·바닥 줄이 둥글게.
+    <div ref={rootRef} onKeyDown={onKeyDown} className="bg-white border border-slate-200 rounded-xl flex flex-col" data-roster={classIdOf(cur)}>
       {/* 왼쪽 학년도·학년·반, 오른쪽 세 탭 */}
-      <div className="flex items-center justify-between gap-2.5 px-4 py-2.5 bg-blue-50 border-b border-blue-100 flex-wrap">
+      <div className="flex items-center justify-between gap-2.5 px-4 py-2.5 bg-blue-50 border-b border-blue-100 rounded-t-xl flex-wrap">
         <div className="flex items-center gap-1.5">
           {(
             [
@@ -382,13 +376,17 @@ export default function RosterView() {
                   </div>
                 )}
                 <div className="flex items-center gap-1 bg-slate-100 rounded-lg px-1.5 py-1">
-                  <input type="file" accept=".csv,text/csv" ref={classInput} onChange={(e) => void uploadClass(e)} className="hidden" data-roster-csv-input />
-                  <button type="button" data-roster-csv-up onClick={() => classInput.current?.click()} title="이 학급 명단을 CSV에서 올립니다" className="px-2 py-0.5 bg-white text-slate-700 border border-slate-300 rounded text-xs font-bold hover:bg-slate-50 cursor-pointer">
+                  <input type="file" accept=".csv,text/csv" ref={csvInput} onChange={(e) => void uploadCsv(e)} className="hidden" data-roster-csv-input />
+                  <button
+                    type="button"
+                    data-roster-csv-up
+                    onClick={() => csvInput.current?.click()}
+                    title="CSV에서 명단 올리기 - 학년·반 칸이 있으면 파일의 학급마다(파일에 없는 학급은 그대로), 번호·이름만 있으면 지금 학급"
+                    className="px-2 py-0.5 bg-white text-slate-700 border border-slate-300 rounded text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  >
                     ↑ CSV
                   </button>
-                  <button type="button" data-roster-csv-down onClick={downloadClass} title="지금 고른 학급만 CSV로 내려받기" className="px-2 py-0.5 bg-white text-slate-700 border border-slate-300 rounded text-xs font-bold hover:bg-slate-50 cursor-pointer">
-                    ↓ CSV
-                  </button>
+                  <RosterCsvDown classes={classes} base={cur} onDownload={downloadPicked} />
                   <button
                     type="button"
                     data-roster-sheet
@@ -398,16 +396,6 @@ export default function RosterView() {
                     className="px-2 py-0.5 bg-white text-slate-700 border border-slate-300 rounded text-xs font-bold hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
                     {glyphText(sheetBusy ? '…' : '📊 시트')}
-                  </button>
-                </div>
-                <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-lg px-1.5 py-1">
-                  <span className="text-2xs font-bold text-amber-700 px-0.5">전체 학급</span>
-                  <input type="file" accept=".csv,text/csv" ref={allInput} onChange={(e) => void uploadAll(e)} className="hidden" data-roster-all-csv-input />
-                  <button type="button" data-roster-all-csv-up onClick={() => allInput.current?.click()} title="모든 학급이 담긴 CSV를 올립니다. 파일에 없는 학급은 그대로 둡니다." className="px-2 py-0.5 bg-white text-amber-800 border border-amber-300 rounded text-xs font-bold hover:bg-amber-100 cursor-pointer">
-                    ↑ CSV
-                  </button>
-                  <button type="button" data-roster-all-csv-down onClick={downloadAll} title="모든 학급의 명단을 한 파일로 (학년도, 학년, 반, 번호, 이름, 성별, 상태, 특이사항)" className="px-2 py-0.5 bg-white text-amber-800 border border-amber-300 rounded text-xs font-bold hover:bg-amber-100 cursor-pointer">
-                    ↓ CSV
                   </button>
                 </div>
                 <div className="flex items-center gap-1">
@@ -520,7 +508,7 @@ export default function RosterView() {
         )}
       </div>
 
-      <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+      <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 rounded-b-xl flex items-center justify-end gap-2">
         <button
           type="button"
           data-roster-photo-folder

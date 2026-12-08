@@ -79,15 +79,22 @@ export const draftActions = (classes: readonly ClassItem[]) => ({
     update((d, i) => {
       d[i] = { ...d[i], students };
     }, classes),
-  /** 모든 학급 CSV - 같은 학급은 명단을 바꾸고 없으면 더한다(파일에 없는 학급은 그대로) */
+  /**
+   * 학급 칸이 든 CSV - 같은 학급은 명단을 바꾸고 없으면 더한다(파일에 없는 학급은 그대로).
+   * 학급이 하나도 없을 때 처음 보이는 빈 1학년 1반은 걷는다(파일 학급만 남게 - 처음 넣기). 고른 학급 = 지금 학급이 파일에 있으면 그대로, 없으면 파일의 첫 학급 (P69).
+   */
   mergeClasses: (incoming: ClassDraft[]) =>
-    update((d) => {
+    update((d, i) => {
+      const curId = d[i] ? classIdOf(d[i]) : '';
+      const lone = d.length === 1 ? d[0] : null;
+      if (classes.length === 0 && lone && !lone.origId && !lone.name && lone.students.length === 0 && !incoming.some((c) => classIdOf(c) === classIdOf(lone))) d.splice(0, 1);
       for (const c of incoming) {
         const at = d.findIndex((x) => classIdOf(x) === classIdOf(c));
         if (at >= 0) d[at] = { ...d[at], students: c.students };
         else d.push(c);
       }
-      return { index: 0 };
+      const want = incoming.some((c) => classIdOf(c) === curId) || !incoming[0] ? curId : classIdOf(incoming[0]);
+      return { index: Math.max(0, d.findIndex((x) => classIdOf(x) === want)) };
     }, classes),
   /** 저장했거나 버렸다 - 다시 서버를 따라간다 */
   reset: () => useRosterDraft.setState({ drafts: null }),
