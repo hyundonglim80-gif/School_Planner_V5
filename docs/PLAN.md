@@ -2451,7 +2451,8 @@ P3 끝부터 사용자가 **내 자료로** 써 볼 수 있게 한다. 수업(P6
     ⓒ **보안 규칙은 `<meta>`**(깃허브 페이지는 응답 머리를 정할 수 없다) - firebase.json 값에서 만든다(한 곳): + GIS(script·style·connect의 accounts.google.com/gsi) · − frame-ancestors(<meta>로는 듣지 않고 경고) · X-Frame-Options 등 다른 머리는 깃허브 페이지에서 낼 수 없다(SPL5는 서버 자료가 없어 남의 사이트에 끼워 넣어도 훔칠 것이 그 기기 자료뿐 - CSP가 스크립트를 막는다) ·
     ⓓ **내보내기 = CI 통과한 main만**(`lite-pages.yml` - SP5 사이트와 같은 문, 비밀값 없음) · 페이지가 꺼져 있으면 알리고 성공으로 끝(본 줄기에 빨간 표시를 남기지 않게) · 내보낸 뒤 그 주소에서 이 판의 첫 스크립트를 받을 때까지 확인(5분) · 손으로 다시 = Actions → Run workflow ·
     ⓔ **12-08 PC가 넘긴 ⓒ(그룹·대화 창 조각 59KB)는 이미 없었다**(dist-lite에 GroupsWindow·ChatWindow 조각 0 - 메모 칸 조각의 `data-chat-*`은 Claude 대화 글 칸 공용 부품) · 남은 라이트 전용 아닌 조각은 SP5 권한 화면 3KB(받지 않는다) ·
-    ⓕ 설명서: 새 주제 `lite`(시작 장 - SP5·SPL5 둘 다 보인다: SP5 쪽은 옮겨 오기·권한 화면 연결) · 서버 기능 주제(groups·chat)는 라이트에서 감추지 않고 세부 설명 위에 '없습니다' 안내(`HelpTopic.server` - 감추면 다른 주제의 연결이 끊긴다) · 단축키 목록의 `server`와 같은 뜻.
+    ⓕ 설명서: 새 주제 `lite`(시작 장 - SP5·SPL5 둘 다 보인다: SP5 쪽은 옮겨 오기·권한 화면 연결) · 서버 기능 주제(groups·chat)는 라이트에서 감추지 않고 세부 설명 위에 '없습니다' 안내(`HelpTopic.server` - 감추면 다른 주제의 연결이 끊긴다) · 단축키 목록의 `server`와 같은 뜻 ·
+    ⓖ **사이트 켜기는 사용자가 했다**(12-08 - 클라우드 작업 환경이 깃허브 저장소 설정(Pages) 길을 막아(403) Claude가 켜지 못함 → 사용자가 저장소 설정 → Pages → 원본 'GitHub Actions') · 켠 뒤 손으로 내보내기(워크플로 시작은 클라우드에서도 된다) → **첫 내보내기 성공**(그 주소가 이 판의 첫 스크립트·sw.js·설치 정보를 냄 - 워크플로 '확인' 단계) · 클라우드 컨테이너는 `github.io`에 닿지 못한다(프록시 403) - 실제 사이트 확인은 그 단계 기록으로(PROBES.md).
   ⑧ **SPL5에서 SP5로 옮기기 = 드라이브 백업 경유**(있는 V5 백업·되살리기를 그대로): SPL5 'SP5로 옮기기' = 백업을 드라이브에 → SP5에서 승인 뒤 'SPL5 자료 가져오기'. 기기끼리 드라이브로 맞추기는 P66 뒤 사용자가 고르면.
 
 ## 6. 세션별 내용
@@ -5570,7 +5571,7 @@ CLAUDE.md 5장 '하루 화면'(수업 칸 단추 '마우스를 올렸을 때만(
   - [x] ■4 구글 자체 로그인 → **12-08 PC**(5장 ⓔ): `data/google/gis`(토큰 창·도구 받기·권한 확인·메일 기억) · `token` 라이트 갈래(`renewLiteToken` · `need`) · '구글 로그인이 필요합니다' 창이 `need`를 들고 열리고 라이트는 도구를 미리 받음·라이트 글 · 캘린더 부르는 곳 `'calendar'`·시트 `'sheets'` ·
     부품 시험 `token.lite.test` 4(권한 없는 토큰·더 묻기·묻는 창·실패 바꾸기) · 임시 크롬 확인: '지금 백업' → accounts.google.com 창이 SP5 앱 번호로 열림, 열 때 밖으로 나간 요청 0 · **진짜 로그인은 맨 위 PC 일**(👤 허용 주소).
   - [x] ■5 라이트 드라이브 자동 백업 → **12-08 PC**(5장 ⓕ): `auto` 라이트는 모든 기기·띠 곧바로(`shouldNag` nagAfter - 할 때가 아니면 띄우지 않게 부품 시험이 잡은 것 고침) · `backupFilePrefix` `SPL5_자동백업_` · 띠·설정 칸 라이트 글 · inspect-lite 띠 둘(곧바로 · 나중에) 모두 통과 · SP5 inspect-backup 모두 통과.
-- [x] P66-4 깃허브 무료 사이트로 내보내기(자동 검사·내보내기 워크플로) · 설명서 · 저장소 설정에서 무료 사이트 켜기(사용자 허락으로 Claude가) · 👤 구글 로그인 허용 주소에 SPL5 주소(맨 위 PC 일). → **12-08 클라우드 끝**(5장 'P66-4 정한 것'):
+- [x] P66-4 깃허브 무료 사이트로 내보내기(자동 검사·내보내기 워크플로) · 설명서 · 저장소 설정에서 무료 사이트 켜기(Claude가 하려 했으나 클라우드에서 막혀 사용자가 - ⑬ⓖ) · 👤 구글 로그인 허용 주소에 SPL5 주소(맨 위 PC 일). → **12-08 클라우드 끝**(5장 'P66-4 정한 것'):
   ■1 하위 경로: `vite.config` `LITE_BASE`(라이트 base - 개발 서버 5176·미리 보기 4176·dist-lite 모두 `/School_Planner_V5/`, `LITE_HTML` 바꾸기는 `order: 'pre'`) · `public/sw.js` `BASE`(자기 자리 - 담기·문서·공유받기·아이콘, 자리 밖 요청은 가로채지 않음) · `app/install`·`lazyWithReload` `BASE_URL` · `manifest-lite.json` 상대 주소 ·
   ■2 보안 규칙: 라이트 앱 파일 index.html `<meta http-equiv=CSP>`(`vite.config` `liteCspMeta` - firebase.json 값 + GIS, − frame-ancestors) · 라이트 미리 보기는 응답 머리 없음 · `SPL5_URL` → SP5 권한 화면 SPL5 줄 늘 ·
   ■3 `.github/workflows/lite-pages.yml`(CI 통과한 main → 라이트 앱 파일 → 깃허브 페이지 · 꺼져 있으면 알리고 건너뜀 · 나간 판 확인) · ■4 설명서 주제 `lite` + `HelpTopic.server`(groups·chat - 라이트 설명서 안내) ·
