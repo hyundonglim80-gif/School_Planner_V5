@@ -144,6 +144,17 @@ export default function Header() {
 
       {/* 오른쪽 끝 - 드롭다운이 잘리지 않게 줄바꿈 묶음 밖에 둔다 */}
       <div className="flex items-center gap-0.5 sm:gap-2 shrink-0 pl-1 border-l border-slate-200">
+        {/* 🖨️ 인쇄 - ⋮ 안에만 있어 못 찾는다는 요청(#246)으로 PC 머리줄에도 둔다(휴대폰은 좁아 ⋮ 안) */}
+        <button
+          type="button"
+          data-header-print
+          onClick={() => runFromButton('print')}
+          className="hidden sm:flex w-8 h-8 items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors"
+          title={withShortcut('이 화면 인쇄', 'print')}
+          aria-label="이 화면 인쇄"
+        >
+          <Glyph e="🖨️" />
+        </button>
         <button
           type="button"
           data-header-help
