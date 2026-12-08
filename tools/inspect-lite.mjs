@@ -208,6 +208,15 @@ try {
   await page.goto(LITE_SITE + '#/month/2027-10');
   r.check(await waitFor(page.locator('[data-holiday-name="대체공휴일(한글날)"]').first(), 10000), '월간 2027-10 대체공휴일(한글날)');
 
+  r.section('설명서 - 서버 기능 안내 · SPL5 항목 (P66-4)');
+  await page.evaluate(() => window.sp5.openWindow('help', { topic: 'groups' }));
+  r.check(await waitFor(page.locator(sel('help-detail', 'groups')), 8000), "설명서 '공유 그룹' 항목");
+  r.check(await waitFor(page.locator(sel('help-server-only')), 3000), '서버 기능 항목 위에 SPL5에는 없다는 안내');
+  await page.locator(`${sel('help-server-only')} ${sel('help-link', 'lite')}`).click();
+  r.check(await waitFor(page.locator(sel('help-detail', 'lite')), 5000), "안내의 연결 → 'SPL5 (라이트)' 항목");
+  r.check((await page.locator(sel('help-server-only')).count()) === 0, 'SPL5 항목에는 그 안내가 없다');
+  await page.keyboard.press('Escape');
+
   r.section('서버를 부르지 않는다');
   const lite = [...A.lite, ...B.lite];
   const outside = [...A.outside, ...B.outside];

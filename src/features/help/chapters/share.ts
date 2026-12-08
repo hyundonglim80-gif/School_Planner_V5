@@ -9,6 +9,7 @@ const share: HelpCategory = {
   topics: [
     {
       id: 'groups',
+      server: true,
       icon: '👥',
       title: '공유 그룹 (동료와 함께 쓰기)',
       summary: '초대 코드로 같은 일정·수업·메모 공유, 개인·그룹 일정 겹쳐 보기',
@@ -67,6 +68,7 @@ const share: HelpCategory = {
     },
     {
       id: 'chat',
+      server: true,
       icon: '💬',
       title: '대화 (그룹 구성원끼리)',
       summary: '같은 공유 그룹 선생님과 1:1 · 그룹 전체 · 고른 사람 방으로 주고받기',

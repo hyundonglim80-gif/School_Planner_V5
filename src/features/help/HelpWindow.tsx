@@ -38,6 +38,12 @@ import { glyphText } from '../../ui/glyphText';
 import { Glyph } from '../../ui/Icon';
 import { APP_FULL_NAME, LITE } from '../../data/lite';
 
+/** SPL5(라이트)에서 서버 기능 항목 위에 (P66-4 - 항목은 그대로 두어 다른 항목의 연결이 끊기지 않게) */
+const LITE_SERVER_NOTE: HelpBlock = {
+  t: 'note',
+  text: '**SPL5(라이트)에는 이 기능이 없습니다** - 서버를 쓰는 기능이라 SP5(관리자가 승인한 계정)에서 씁니다. [[lite|SPL5 (라이트)]]',
+};
+
 export interface HelpParams {
   /** 이 항목을 열고 연다 (설명서 주제 id - 창 목록의 `help`) */
   topic?: string;
@@ -470,6 +476,7 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
           <h4 id="help-detail-heading" className="text-sm font-extrabold text-slate-800">
             <Glyph e="📖" /> 세부 설명
           </h4>
+          {LITE && topic.server && <div data-help-server-only>{renderBlock(LITE_SERVER_NOTE, -1)}</div>}
           {topic.blocks.map(renderBlock)}
         </section>
 
