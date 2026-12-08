@@ -72,7 +72,7 @@ export default function ProgressMarkLine({ mark, date, period, alwaysShowAction 
       ' (누르면 진도 관리)';
 
   return (
-    <div data-progress-mark={mark.bumped ? 'bumped' : n} className={`flex text-sm min-w-0 ${narrow ? 'flex-col gap-1' : 'gap-2 items-start'}`}>
+    <div data-progress-mark={mark.bumped ? 'bumped' : n} className={`flex text-base min-w-0 ${narrow ? 'flex-col gap-1' : 'gap-2 items-start'}`}>
       {/* 단원 · 차시 · 내용 · 준비물은 항목마다 줄을 바꿔 보인다 */}
       <div className="flex-1 min-w-0 flex flex-col items-start gap-0.5">
         <button
@@ -87,13 +87,13 @@ export default function ProgressMarkLine({ mark, date, period, alwaysShowAction 
           ) : (
             hideContent ? (
               // 하루 수업 카드: 단원 오른쪽에 '70-71쪽(2/2차시)' 한 줄 (같은 작은 글자)
-              <span className="flex items-baseline gap-2 min-w-0">
+              <span className="flex flex-col items-start gap-0.5 min-w-0 max-w-full">
                 {lesson?.unit ? (
-                  <span className="min-w-0 truncate text-indigo-500"><Glyph e="📘" /> {lesson.unit}</span>
+                  <span className="max-w-full min-w-0 truncate text-indigo-500"><Glyph e="📘" /> {lesson.unit}</span>
                 ) : (
                   <span className="text-indigo-500"><Glyph e="📘" /></span>
                 )}
-                <span className="shrink-0 text-indigo-700 tabular-nums">
+                <span className="text-indigo-700 tabular-nums">
                   {page && <span data-progress-page>{page}</span>}
                   <b>
                     ({mark.run.k}/{mark.run.n}차시)
