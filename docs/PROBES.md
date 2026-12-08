@@ -87,7 +87,7 @@
   그림은 `SHOTS=<폴더>`(걸린 상황만, `SHOTS_ALL=1` = 모든 상황) - **측정은 단추 밖 글이 세로로 꺾인 것은 보지 않는다**(11-23 P57-2 ■5 가로 휴대폰 한눈에 달 목록 제목을 그림으로 찾았다) → 고친 화면은 그림도 본다.
 - **에뮬레이터에 `sharedConfig/initialSettings`(관리자 처음 설정 - P33-3)가 남으면 새 계정(`?as=new-…`)은 그 값으로 시작한다** - 처음 쓰는 사람 점검의 글자 크기·단축키·색 테마가 앱 기본이 아니면 그 문서부터 본다(inspect-initial-settings는 끝에 되돌린다). seed 계정도 설정 문서(`settings/pc|common`)가 없으면 한 번 받는다.
 - **크롬 예약 키·윈도우 키는 점검으로 볼 수 없다**(P34 - Playwright 키(CDP)는 렌더러에 바로 가서 Ctrl + Tab·Alt + Tab도 앱까지 온다): '앱까지 오지 않는다'는 크롬 소스(`IsReservedCommandOrKey`)·윈도우 기본 키로 정하고, 점검은 띠가 막는지만 본다.
-- **리눅스 크롬은 언어 설정(LANG)이 비면 한글 파일 경로를 버린다**(P44-1 11-17 - 클라우드 컨테이너는 LANG이 비어 inspect-chat·attach의 끌어 놓기 덮개가 늘 안 떴다, `'놓은파일.txt'` 끌기에 dataTransfer 'Files'가 없다. CI 러너·PC는 UTF-8): probe `browserOptions`가 `LANG=C.UTF-8`을 준다. 컨테이너 '한글 내려받기 이름 = download'도 같은 뿌리로 보인다(확인 전).
+- **리눅스 크롬은 언어 설정(LANG)이 비면 한글 파일 경로를 버린다**(P44-1 11-17 - 클라우드 컨테이너는 LANG이 비어 inspect-chat·attach의 끌어 놓기 덮개가 늘 안 떴다, `'놓은파일.txt'` 끌기에 dataTransfer 'Files'가 없다. CI 러너·PC는 UTF-8): probe `browserOptions`가 `LANG=C.UTF-8`을 준다. 컨테이너 '한글 내려받기 이름 = download'도 같은 뿌리였다(12-08 P69 inspect-class - LANG을 준 뒤 `2026년_5학년_2반_명렬표.csv`가 그대로 나옴).
 - **크롬 점검은 하나씩 차례로 돌린다**(P14-7 - 셋을 한꺼번에 돌리면 hover·기다림이 '요소가 멈추지 않음'으로 틀렸다, 하나씩은 통과).
 - **C: 디스크가 차면 에뮬레이터가 죽는다**: `firebase-debug.log`·`firestore-debug.log`(git 무시)가 커진다. 긴 점검 전에 `df -h /c`, 차면 두 로그를 비우고 `npm run emu` → seed.
   클라우드 컨테이너는 두 로그를 `/dev/null` 링크로 둔다(`ln -s /dev/null firebase-debug.log` - P4-3에 30GB가 되어 Auth 에뮬레이터가 죽었다). 링크는 git 무시라 기기마다 한 번.

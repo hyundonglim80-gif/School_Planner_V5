@@ -722,7 +722,8 @@ try {
     await openRoster();
     r.check(await has(sel('roster')), '🧑‍🤝‍🧑 명렬표 (학급 화면 안)');
     r.check((await count(sel('roster-tab'))) === 3, '관리 · 검색 · 암기');
-    for (const s of ['roster-csv-up', 'roster-csv-down', 'roster-all-csv-up', 'roster-all-csv-down']) r.check((await count(sel(s))) === 1, `주고받기 ${s}`);
+    for (const s of ['roster-csv-up', 'roster-csv-down']) r.check((await count(sel(s))) === 1, `주고받기 ${s}`);
+    r.check((await count('[data-roster-all-csv-up], [data-roster-all-csv-down]')) === 0, '전체 학급 CSV 단추는 없다 (↑·↓ 하나씩 - P69)');
   });
 
   await topic('student-photos', async () => {

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv, toCsv } from './csv';
 import {
   addStudents,
-  classCsvRows,
   classesInScope,
   classIdOf,
+  classIdsInScope,
   cleanStudent,
   describeClass,
   gradeOptions,
+  hasClassColumns,
   hubPickOf,
   indexOfPick,
   nextClassNum,
@@ -16,6 +17,7 @@ import {
   parseClassCsv,
   parseRosterCsv,
   reconcilePick,
+  rosterCsvName,
   rosterCsvRows,
   textToGender,
   withSids,
@@ -106,13 +108,48 @@ describe('CSV (V4 rosterCsv·csvHelper)', () => {
     { sid: 'a', num: 1, name: '김하늘', gender: 'F', status: 'active', note: '체육 면제' },
     { sid: 'b', num: 2, name: '이바다', gender: 'M', status: 'out' },
   ];
-  it('학급 하나: 내려받은 것을 그대로 다시 읽는다', () => {
-    const rows = classCsvRows(students);
-    expect(rows[0]).toEqual(['번호', '이름', '성별', '상태', '특이사항']);
+  it('학급 칸 없는 파일(번호·이름만) = 지금 학급으로 읽는다', () => {
+    const rows = [['번호', '이름', '성별', '상태', '특이사항'], ['1', '김하늘', '여', '재학', '체육 면제'], ['2', '이바다', '남', '전출', '']];
+    expect(hasClassColumns(rows[0])).toBe(false);
     expect(parseClassCsv(parseCsv(toCsv(rows)))).toEqual([
       { num: 1, name: '김하늘', gender: 'F', status: 'active', note: '체육 면제' },
       { num: 2, name: '이바다', gender: 'M', status: 'out', note: '' },
     ]);
+    expect(hasClassColumns(['번호', '이름'])).toBe(false);
+    expect(hasClassColumns(['번호', '이름', '반'])).toBe(false);
+  });
+  it('내려받는 파일은 학급 하나여도 학년도·학년·반이 든 모양 - 다시 올리면 제 학급으로', () => {
+    const rows = rosterCsvRows([cls(2027, 5, 2, students)]);
+    expect(rows[0]).toEqual(['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항']);
+    expect(hasClassColumns(rows[0])).toBe(true);
+    const back = parseRosterCsv(parseCsv(toCsv(rows)));
+    expect(back.classes.map(classIdOf)).toEqual(['2027-5-2']);
+    expect(back.classes[0].students).toEqual([
+      { num: 1, name: '김하늘', gender: 'F', status: 'active', note: '체육 면제' },
+      { num: 2, name: '이바다', gender: 'M', status: 'out', note: '' },
+    ]);
+  });
+  it('학년·반은 있고 학년도가 없으면 지금 학급의 학년도 (학년 칸을 학년도로 읽지 않는다)', () => {
+    const rows = [[' 학년', '반 ', '번호', '이름'], ['3', '2', '1', '가'], ['3', '1', '1', '나']];
+    expect(hasClassColumns(rows[0])).toBe(true);
+    expect(parseRosterCsv(rows, 2027).classes.map(classIdOf)).toEqual(['2027-3-1', '2027-3-2']);
+    // 학년도를 모르면 읽지 않는다
+    expect(parseRosterCsv(rows).skipped).toBe(2);
+  });
+  it('받을 학급 빠른 고르기 - 이 학년 · 이 학년도 · 전체', () => {
+    const list = [cls(2027, 5, 1), cls(2027, 5, 2), cls(2027, 6, 1), cls(2026, 5, 1)];
+    const base = { year: 2027, grade: 5 };
+    expect(classIdsInScope(list, base, 'grade')).toEqual(['2027-5-1', '2027-5-2']);
+    expect(classIdsInScope(list, base, 'year')).toEqual(['2027-5-1', '2027-5-2', '2027-6-1']);
+    expect(classIdsInScope(list, base, 'all')).toHaveLength(4);
+  });
+  it('내려받는 파일 이름', () => {
+    const day = '2027-03-02';
+    expect(rosterCsvName([cls(2027, 5, 2)], 4, day)).toBe('2027년_5학년_2반_명렬표.csv');
+    expect(rosterCsvName([cls(2027, 5, 1), cls(2027, 5, 2)], 4, day)).toBe('School_Planner_명렬표_2027년_5학년_2027-03-02.csv');
+    expect(rosterCsvName([cls(2027, 5, 1), cls(2027, 6, 1)], 4, day)).toBe('School_Planner_명렬표_2027년_2027-03-02.csv');
+    expect(rosterCsvName([cls(2027, 5, 1), cls(2026, 5, 1)], 2, day)).toBe('School_Planner_명렬표_전체_2027-03-02.csv');
+    expect(rosterCsvName([cls(2027, 5, 1), cls(2026, 5, 1)], 4, day)).toBe('School_Planner_명렬표_여러학급_2027-03-02.csv');
   });
   it('모든 학급: 학년도·학년·반으로 묶고, 칸 차례가 바뀌어도 머리말로 찾는다', () => {
     const rows = rosterCsvRows([cls(2026, 3, 2, students), cls(2026, 3, 1, [{ sid: 'c', num: 1, name: '박구름', status: 'active' }])]);

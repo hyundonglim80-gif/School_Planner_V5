@@ -140,19 +140,43 @@ export function textToGender(text: string): string {
   return '';
 }
 
-// ── CSV (학급 하나 · 모든 학급) ──
+// ── CSV (P69 - ↑·↓ 하나씩: 내려받는 파일은 늘 학급 칸이 든 모양, 올릴 때는 학급 칸이 없는 파일(번호·이름만)도 받는다) ──
 
+/** 학급 칸 없는 파일(나이스에서 옮기거나 손으로 적은 명단)의 칸 - 지금 고른 학급으로 넣는다 */
 export const CLASS_CSV_HEADER = ['번호', '이름', '성별', '상태', '특이사항'];
 export const ROSTER_CSV_HEADER = ['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항'];
 
 const studentCells = (s: RosterStudent) => [String(s.num ?? ''), s.name || '', genderToText(s.gender), isActive(s) ? '재학' : '전출', s.note || ''];
 
-/** 학급 하나 → 표 */
-export function classCsvRows(students: readonly RosterStudent[]): string[][] {
-  return [CLASS_CSV_HEADER, ...students.map(studentCells)];
+/** 머리말에 학급 칸(학년·반)이 있나 - 있으면 파일의 학급마다, 없으면 지금 고른 학급으로 (학년도는 없어도 된다 - 지금 학급의 학년도) */
+export function hasClassColumns(header: readonly unknown[]): boolean {
+  const h = header.map((x) => String(x ?? '').trim());
+  return h.includes('학년') && h.includes('반');
 }
 
-/** 모든 학급 → 표 */
+/** ↓ CSV 빠른 고르기 - 이 학년(같은 학년도·학년) · 이 학년도 · 전체 */
+export type CsvScope = 'grade' | 'year' | 'all';
+export function classIdsInScope(classes: readonly Pick<RosterClass, 'year' | 'grade' | 'num'>[], base: Pick<RosterClass, 'year' | 'grade'>, scope: CsvScope): string[] {
+  return classes.filter((c) => scope === 'all' || (c.year === base.year && (scope === 'year' || c.grade === base.grade))).map(classIdOf);
+}
+
+/** 내려받는 파일 이름 - 학급 하나면 그 학급, 여럿이면 학년·학년도·전체 + 날짜 */
+export function rosterCsvName(picked: readonly Pick<RosterClass, 'year' | 'grade' | 'num'>[], total: number, today: string): string {
+  if (picked.length === 1) return `${picked[0].year}년_${picked[0].grade}학년_${picked[0].num}반_명렬표.csv`;
+  const first = picked[0];
+  const what = !first
+    ? '전체'
+    : picked.every((c) => c.year === first.year && c.grade === first.grade)
+      ? `${first.year}년_${first.grade}학년`
+      : picked.every((c) => c.year === first.year)
+        ? `${first.year}년`
+        : picked.length >= total
+          ? '전체'
+          : '여러학급';
+  return `School_Planner_명렬표_${what}_${today}.csv`;
+}
+
+/** 학급들 → 표 (학년도·학년·반이 든 모양 - 학급 하나여도. 다시 올리면 제 학급으로) */
 export function rosterCsvRows(classes: readonly RosterClass[]): string[][] {
   const rows = [ROSTER_CSV_HEADER];
   for (const c of classes) for (const s of c.students) rows.push([String(c.year), String(c.grade), String(c.num), ...studentCells(s)]);
@@ -184,17 +208,22 @@ export interface RosterCsvResult {
   skipped: number;
 }
 
-/** 모든 학급 CSV → 학급들 (학년도·학년·반이 같으면 한 학급, 학급·학생 차례로) */
-export function parseRosterCsv(rows: string[][]): RosterCsvResult {
+/**
+ * 학급 칸이 든 CSV → 학급들 (학년도·학년·반이 같으면 한 학급, 학급·학생 차례로).
+ * 머리말에 학년도가 없으면 fallbackYear(지금 학급의 학년도) - 없는 칸을 자리로 찾으면 학년 칸을 학년도로 읽는다.
+ */
+export function parseRosterCsv(rows: string[][], fallbackYear?: number): RosterCsvResult {
   if (rows.length < 2) return { classes: [], skipped: 0 };
-  const col = columnsOf(rows[0].map((h) => String(h ?? '').trim()), ROSTER_CSV_HEADER);
+  const header = rows[0].map((h) => String(h ?? '').trim());
+  const col = columnsOf(header, ROSTER_CSV_HEADER);
+  const hasYear = header.includes('학년도');
   const byClass = new Map<string, RosterCsvResult['classes'][number]>();
   let skipped = 0;
   for (const row of rows.slice(1)) {
     const cell = (i: number) => String(row[i] ?? '').trim();
     const num = parseInt(cell(col['번호']), 10);
     const name = cell(col['이름']);
-    const year = parseInt(cell(col['학년도']), 10);
+    const year = hasYear ? parseInt(cell(col['학년도']), 10) : (fallbackYear ?? NaN);
     const grade = parseInt(cell(col['학년']), 10);
     const classNum = parseInt(cell(col['반']), 10);
     if (!Number.isFinite(num) || !name || !Number.isFinite(grade) || !Number.isFinite(classNum) || !Number.isFinite(year)) {

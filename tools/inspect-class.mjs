@@ -1,7 +1,7 @@
 // tools/inspect-class.mjs - P7-1 ■1·■2: 학급(명렬표)·학급 화면을 실제 크롬에서 본다.
 //   1) 학급이 없으면 '명렬표 만들기' → 학급 편집(학년·반) → + 학생 추가 → 이름·성별·전출 → 💾 저장 = classes/{학년도-학년-반} 문서 하나(학생 sid)
 //   2) 저장 안 한 표시·Ctrl+S·화면을 떠났다 와도 고치던 것 · + 새 학급 추가(같은 학년의 빈 반) · 고르기 세 칸
-//   3) 검색 탭(초성) → 관리 탭의 그 줄 · CSV(학급 하나 내려받기/올리기 - 이름이 같으면 sid를 잇는다, 전체 학급 내려받기)
+//   3) 검색 탭(초성) → 관리 탭의 그 줄 · CSV(P69 ↑·↓ 하나씩 - ↓ 고르기 판 = 지금 학급 하나·전체, ↑ 번호·이름만 = 지금 학급(이름이 같으면 sid를 잇는다)·학년·반이 든 파일 = 그 학급으로)
 //   4) 학급 삭제 = 지운 표시(휴지통) · 안내의 되돌리기
 //   5) 학급 도구: 학급 고르기(이 기기에 남는다)·도구 카드(담임 7 / 전담 6)·학생 명단·단축키 '명렬표', 전담(teacher3)은 학년별 반 칩
 //
@@ -128,18 +128,45 @@ try {
   await page.locator(sel('search-name')).fill('김하');
   await page.locator(sel('search-hit', sid0)).click();
   r.check(await waitFor(page.locator(`${sel('roster-row')}[data-sid="${sid0}"].bg-blue-50`)), '누르면 관리 탭의 그 줄을 짚는다');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator(sel('roster-csv-down')).click()]);
+  r.check((await page.locator('[data-roster-all-csv-up], [data-roster-all-csv-down]').count()) === 0, 'CSV 단추는 ↑·↓ 하나씩 (P69)');
+  await page.locator(sel('roster-csv-down')).click();
+  r.check(await waitFor(page.locator(sel('roster-csv-pop'))), '↓ CSV = 받을 학급 고르기 판 (학급이 둘)');
+  r.check(
+    (await page.locator(`${sel('roster-csv-pick', `${year}-5-2`)}[aria-pressed="true"]`).count()) === 1 && (await page.locator(`${sel('roster-csv-pick', `${year}-5-1`)}[aria-pressed="false"]`).count()) === 1,
+    '처음에는 지금 학급만 켜져 있다',
+  );
+  await page.keyboard.press('Escape');
+  r.check(await waitFor(async () => !(await page.locator(sel('roster-csv-pop')).count()) && (await page.locator(sel('roster')).count()) === 1), 'ESC = 판만 닫는다 (명렬표는 그대로)');
+  await page.locator(sel('roster-csv-down')).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator(sel('roster-csv-go')).click()]);
   const csv = readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '');
-  r.check(csv.startsWith('번호,이름,성별,상태,특이사항') && csv.includes('1,김하늘,여,재학') && csv.includes('전출'), '↓ CSV = 학급 하나');
+  // 컨테이너 Chromium은 한글 파일 이름을 'download'로 바꾼다(inspect-progress) - 이름은 PC 크롬에서만
+  r.check(
+    csv.startsWith('학년도,학년,반,번호,이름,성별,상태,특이사항') && csv.includes(`${year},5,2,1,김하늘,여,재학`) && csv.includes('전출') && !csv.includes('최하나') && [`${year}년_5학년_2반_명렬표.csv`, 'download'].includes(dl.suggestedFilename()),
+    `↓ 받기 = 지금 학급 하나, 학년도·학년·반이 든 모양 (${dl.suggestedFilename()})`,
+  );
+  r.check(await waitFor(async () => !(await page.locator(sel('roster-csv-pop')).count())), '받으면 판이 닫힌다');
   const upload = '번호,이름,성별,상태,특이사항\n1,새학생,남,재학,\n2,김하늘,여,재학,반장\n3,이바다,,재학,\n';
   await page.locator(sel('roster-csv-input')).setInputFiles({ name: 'class.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${upload}`, 'utf8') });
-  r.check(await waitFor(async () => (await page.locator(sel('roster-row')).count()) === 3 && (await field(0, 'name').inputValue()) === '새학생'), '↑ CSV = 명단 바꾸기 (묻고)');
+  r.check(await waitFor(async () => (await page.locator(sel('roster-row')).count()) === 3 && (await field(0, 'name').inputValue()) === '새학생'), '↑ CSV 번호·이름만 = 지금 학급 명단 바꾸기 (묻고)');
   await page.locator(sel('roster-save')).click();
   const after = await serverUntil(() => read(A.ref('classes', `${year}-5-2`)), (d) => d?.students?.[0]?.name === '새학생');
   r.check(after?.students?.find((s) => s.name === '김하늘')?.sid === sid0 && after.students.find((s) => s.name === '김하늘')?.note === '반장', '이름이 같은 학생은 sid를 잇는다 (번호가 바뀌어도)');
-  const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator(sel('roster-all-csv-down')).click()]);
+  await page.locator(sel('roster-csv-down')).click();
+  await page.locator(sel('roster-csv-quick', 'all')).click();
+  r.check(await waitFor(page.locator(sel('roster-csv-total', 2))), "빠른 고르기 '전체' = 두 학급");
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator(sel('roster-csv-go')).click()]);
   const all = readFileSync(await dl2.path(), 'utf8').replace(/^﻿/, '');
-  r.check(all.startsWith('학년도,학년,반,번호,이름') && all.includes(`${year},5,1,1,최하나`), '전체 학급 ↓ CSV');
+  r.check(all.startsWith('학년도,학년,반,번호,이름') && all.includes(`${year},5,1,1,최하나`) && all.includes(`${year},5,2,1,새학생`) && (dl2.suggestedFilename() === 'download' || dl2.suggestedFilename().startsWith('School_Planner_명렬표_')), `↓ 전체 = 모든 학급 한 파일 (${dl2.suggestedFilename()})`);
+  // 학년·반이 든 파일 = 지금 학급(5-2)이 아니라 파일의 학급(5-1)으로, 파일에 없는 5-2는 그대로
+  const c51 = await read(A.ref('classes', `${year}-5-1`));
+  const upload2 = `학년도,학년,반,번호,이름,성별,상태,특이사항\n${year},5,1,1,최하나,여,재학,회장\n${year},5,1,2,정두리,,재학,\n`;
+  await page.locator(sel('roster-csv-input')).setInputFiles({ name: 'all.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${upload2}`, 'utf8') });
+  r.check(await waitFor(async () => (await page.locator(sel('roster-pick', 'num')).inputValue()) === '1' && (await field(0, 'name').inputValue()) === '최하나'), '↑ CSV 학년·반이 든 파일 = 그 학급으로 (고른 학급도 그리로)');
+  await page.locator(sel('roster-save')).click();
+  const after51 = await serverUntil(() => read(A.ref('classes', `${year}-5-1`)), (d) => d?.students?.[0]?.note === '회장');
+  const kept52 = await read(A.ref('classes', `${year}-5-2`));
+  r.check(after51?.students?.length === 2 && after51.students[0].sid === c51.students[0].sid && kept52?.students?.[0]?.name === '새학생', '그 학급만 바뀌고(sid 이음) 파일에 없는 학급은 그대로');
 
   r.section('학급 삭제 · 되돌리기');
   await page.locator(sel('roster-pick', 'num')).selectOption('1');
