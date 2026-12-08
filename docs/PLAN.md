@@ -5621,7 +5621,7 @@ CLAUDE.md 5장 '하루 화면'(수업 칸 단추 '마우스를 올렸을 때만(
 **시작 조건**: P67-1·P67-2는 클라우드도 된다(흉내 드라이브로 부품 시험·화면 점검) · P67-3만 PC(진짜 구글 드라이브 두 계정). 백업 창은 나눠 받는 창이라 첫 화면 JS는 그대로여야 한다(`npm run check:size` - fflate는 백업 창에서만 `import()`).
 **의존성 하나 더함**: `fflate`(MIT) - 메모 🤖 요청은 의존성을 못 바꾸니 이 세션(사람이 보는 대화)에서. `npx -y npm@11 install fflate`(컨테이너 - CLAUDE.md 2장) · package-lock 함께 올림.
 - [ ] P67-1 압축 백업 + 첨부·그림
-  - [ ] ■1 자료 모양·셈(`domain`): `BackupFile.files`(파일 목록 - key·path·name·mime·size) · `readBackupFile`이 목록을 읽고 모양이 틀린 줄은 버림(옛 파일 = 목록 없음) ·
+  - [x] ■1 자료 모양·셈(`domain`): `BackupFile.files`(파일 목록 - key·path·name·mime·size) · `readBackupFile`이 목록을 읽고 모양이 틀린 줄은 버림(옛 파일 = 목록 없음) ·
     첨부 모으기 `collectBackupFiles(colls)`(문서를 통째로 훑어 `url`·`driveId`가 있는 첨부 모양 - 드라이브 id(`driveId` 먼저, 없으면 `driveFileIdOf(url)`)·옛 저장소 주소, 휴지통 문서 뺌, 같은 파일 한 번, 문서 안 자리) ·
     zip 안 이름 짓기(`files/` + 원래 이름, 같은 이름은 '(2)' · 윈도우가 못 쓰는 글자 바꿈) · 크기 셈(받기 전 안내 · 1GB 안내 · 4GB 막기) ·
     되살릴 첨부 셈 `planFileRestore(plan, current, files, visible)`(더할 문서의 첨부 + 이미 있는 문서 중 첨부가 아직 옛 `driveId`인 것 → 올릴 파일 목록 · 지금 계정에서 보이는 파일은 뺌) · 새 주소로 바꾸기(자리마다 `url`·`driveId` - `changesForNewUrls` 꼴) ·

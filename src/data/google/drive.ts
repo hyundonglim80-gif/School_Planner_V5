@@ -5,6 +5,7 @@
 //
 // ⚠️ 그림을 화면에 펼칠 때: 드라이브의 uc?export=download 주소는 <img>로 직접 불러오면 안내 페이지가 오기도 한다.
 //    화면에는 thumbnail 주소를 쓴다(공식 문서에 없는 경로라 구글이 바꾸면 깨질 수 있다 - V4와 같다).
+import { driveFileIdOf } from '../../domain/attachments';
 import { googleFetch, GoogleApiError, withGoogleToken } from './token';
 
 export const DRIVE_FOLDER_NAME = 'School_Planner';
@@ -22,12 +23,8 @@ export function driveImageSrc(fileId: string, width = 1000): string {
   return `https://drive.google.com/thumbnail?id=${fileId}&sz=w${width}`;
 }
 
-/** 주소에서 드라이브 파일 id (없으면 null) */
-export function driveFileIdOf(url: string | undefined | null): string | null {
-  if (!url) return null;
-  const m = url.match(/[?&]id=([A-Za-z0-9_-]+)/) || url.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || url.match(/\/d\/([A-Za-z0-9_-]+)/);
-  return m ? m[1] : null;
-}
+/** 주소에서 드라이브 파일 id (없으면 null) - 셈은 domain/attachments (P67 백업 셈도 쓴다) */
+export { driveFileIdOf };
 
 /**
  * 첨부를 그림으로 펼칠 때의 주소. 드라이브 것이면 thumbnail로(driveId가 없는 옛 것은 주소에서 id를 뽑는다),

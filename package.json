@@ -21,6 +21,7 @@
     "check:size": "node --test tools/first-screen-js.test.mjs && node tools/first-screen-js.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "firebase": "^13.4.0",
     "idb": "^8.0.0",
     "react": "^19.2.8",
