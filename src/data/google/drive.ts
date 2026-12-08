@@ -112,6 +112,9 @@ async function uploadOnce(file: Blob, name: string, token: string): Promise<Driv
   return { id: data.id, name: data.name, webViewLink: data.webViewLink, downloadLink: `https://drive.google.com/uc?export=download&id=${data.id}` };
 }
 
+/** 받은 토큰으로 올리기 (여러 파일을 잇달아 올리는 곳 - P67 되살리기. 토큰 다시 받기는 부르는 쪽이) */
+export const uploadToDriveWith = (token: string, file: Blob, name: string): Promise<DriveFile> => uploadOnce(file, name, token);
+
 /**
  * 파일 하나를 드라이브에 올린다(원본 그대로 - 캡처는 글자가 많아 다시 그리면 뭉개진다).
  * 토큰은 사용자가 시킨 일이라 getValidGoogleToken - 만료면 로그인을 묻고, 겉보기만 살아 있던 토큰이면 잊고 한 번 더.

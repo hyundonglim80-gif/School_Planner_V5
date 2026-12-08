@@ -5630,11 +5630,11 @@ CLAUDE.md 5장 '하루 화면'(수업 칸 단추 '마우스를 올렸을 때만(
     zip 안 이름 짓기(`files/` + 원래 이름, 같은 이름은 '(2)' · 윈도우가 못 쓰는 글자 바꿈) · 크기 셈(받기 전 안내 · 1GB 안내 · 4GB 막기) ·
     되살릴 첨부 셈 `planFileRestore(plan, current, files, visible)`(더할 문서의 첨부 + 이미 있는 문서 중 첨부가 아직 옛 `driveId`인 것 → 올릴 파일 목록 · 지금 계정에서 보이는 파일은 뺌) · 새 주소로 바꾸기(자리마다 `url`·`driveId` - `changesForNewUrls` 꼴) ·
     부품 시험(옛 파일·틀린 줄·메모·일정·수업 칸 첨부·옛 저장소 주소·휴지통·겹침·이름 겹침·보이는 것 뺌·다시 되살리기 = 남은 것만).
-  - [ ] ■2 받기: fflate 더함 · zip 도우미 `data/backupZip.ts`(만들기 - `backup.json`만 줄이고 파일은 그대로 · 풀기 - `backup.json` 읽고 파일은 필요할 때 꺼냄 · 둘 다 `import('fflate')`) ·
+  - [x] ■2 받기: fflate 더함 · zip 도우미 `data/backupZip.ts`(만들기 - `backup.json`만 줄이고 파일은 그대로 · 풀기 - `backup.json` 읽고 파일은 필요할 때 꺼냄 · 둘 다 `import('fflate')`) ·
     드라이브 파일 원본 받기 도우미(`?alt=media` → Blob · 옛 저장소 주소는 그 주소로) · `data/backup` 첨부 받기(진행 콜백 · 실패 건너뜀·이름 모음) ·
     백업 창 '파일도 함께' 칸 '📎 첨부·그림'(기본 꺼짐 · 고른 종류에 일정·수업·메모가 있을 때만) · 켜면 단추 '🗄️ 압축 파일로 받기' · 누른 때 드라이브 권한(거절 = .json + 안내) · 받기 전 크기 안내 · 진행 띠 · 끝에 실패 수 ·
     드라이브 자동 백업·CSV에는 없음 · 부품 시험(흉내 fetch - zip을 다시 풀어 목록·파일이 맞는지).
-  - [ ] ■3 되살리기: 파일 고르기 `accept` .json·.zip · zip이면 풀어 `backup.json` → `readBackupFile` · 목록이 있으면 누른 때 드라이브 권한(없으면 되살리지 않고 '파일 빼고 자료만 되살리기' 단추) ·
+  - [x] ■3 되살리기: 파일 고르기 `accept` .json·.zip · zip이면 풀어 `backup.json` → `readBackupFile` · 목록이 있으면 누른 때 드라이브 권한(없으면 되살리지 않고 '파일 빼고 자료만 되살리기' 단추) ·
     원본 보이나 묻기(`files/{id}?fields=id,trashed` - 보이면 그대로) → 올리기(`uploadToDrive`, 같은 파일 한 번) → 바꾼 문서로 `writeRestore` · 이미 있는 문서는 첨부 칸만 고치기(`batch` - 되살리기 쓰기와 같은 길) ·
     진행 '첨부 n/m' · 실패 수 · 저장 공간이 가득 차면 멈추고 안내 · `otherSpaceQuestion`에 '첨부 n개도 올립니다' · 같은 파일 다시 = 남은 것만 · 부품 시험.
   - [ ] ■4 설명서·점검: 설명서 `backup`(파일도 함께 · 압축 파일 · 되살리면 지금 계정 드라이브에 올림 · 계정 옮기기 순서 ⓖ · 자동 백업에는 없음) · `attach`(다른 계정으로 옮길 때 '파일도 함께' 한 줄) → `MATCH=backup`·`MATCH=attach` inspect-manual ·

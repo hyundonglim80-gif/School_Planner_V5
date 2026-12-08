@@ -67,22 +67,17 @@ export function changesForNewUrls(
   /** 바꾼 칸의 깊이 - 수업 칸은 2('periods.3' - 다른 교시를 덮지 않게) */
   depth = 1,
 ): Record<string, unknown> {
-  const clone = withNewUrls(data, changes);
-  const top = new Set(changes.map((c) => c.path.slice(0, depth).join('.')));
-  const at = (key: string) => key.split('.').reduce<unknown>((n, k) => (n as Record<string, unknown>)?.[k], clone);
-  return Object.fromEntries([...top].filter((k) => at(k) !== undefined).map((k) => [k, at(k)]));
-}
-
-/** 찾은 자리의 주소를 새 주소로 갈아 끼운 **문서 사본 통째로**(P67 되살리기가 넣을 문서) - 원본은 건드리지 않는다. 'url' 칸이면 driveId도 단다 */
-export function withNewUrls(data: Record<string, unknown>, changes: ReadonlyArray<{ path: (string | number)[]; url: string; driveId: string }>): Record<string, unknown> {
   const clone = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+  const top = new Set<string>();
   for (const c of changes) {
     let node: Record<string | number, unknown> = clone;
     for (let i = 0; i < c.path.length - 1; i++) node = node?.[c.path[i]] as Record<string | number, unknown>;
-    if (!node || typeof node !== 'object') continue;
+    if (!node) continue;
     const last = c.path[c.path.length - 1];
     node[last] = c.url;
     if (last === 'url') node.driveId = c.driveId;
+    top.add(c.path.slice(0, depth).join('.'));
   }
-  return clone;
+  const at = (key: string) => key.split('.').reduce<unknown>((n, k) => (n as Record<string, unknown>)?.[k], clone);
+  return Object.fromEntries([...top].map((k) => [k, at(k)]));
 }

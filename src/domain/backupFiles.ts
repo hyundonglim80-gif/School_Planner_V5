@@ -3,7 +3,7 @@
 // 첨부·그림(메모·일정 📎, 붙여 넣은 그림, ✏️ 손글씨, Keep 그림, 수업 칸 📎)은 그 계정 구글 드라이브에 있고 문서에는 주소(url·driveId)만 있다.
 // '파일도 함께'를 켜면 백업이 압축 파일(.zip) 하나: backup.json(지금 백업 파일 + 파일 목록 `files`) · files/(첨부 원본, 원래 이름).
 // 되살리면 지금 계정 드라이브에서 원본이 보이지 않는 첨부만 올리고 그 문서의 주소를 새 파일로 바꾼다(같은 계정이면 그대로 - 또 올리지 않는다).
-import { isStorageUrl, nameFromUrl, withNewUrls } from './attachCollect';
+import { isStorageUrl, nameFromUrl } from './attachCollect';
 import { driveFileIdOf } from './attachments';
 import { BACKUP_COLLS, kindOf, type BackupColl, type BackupKind, type RestorePlan } from './backup';
 
@@ -229,6 +229,20 @@ export function urlChangesOf(doc: FileRestoreDoc, moved: MovedFiles): Array<{ pa
     const m = moved.get(a.key);
     return m ? [{ path: [...a.path, 'url'], ...m }] : [];
   });
+}
+
+/** 찾은 자리의 주소를 새 주소로 갈아 끼운 **문서 사본 통째로** - 원본은 건드리지 않는다. 'url' 칸이면 driveId도 단다(attachCollect changesForNewUrls와 같은 바꾸기) */
+export function withNewUrls(data: Doc, changes: ReadonlyArray<{ path: Path; url: string; driveId: string }>): Doc {
+  const clone = JSON.parse(JSON.stringify(data)) as Doc;
+  for (const c of changes) {
+    let node: Record<string | number, unknown> = clone;
+    for (let i = 0; i < c.path.length - 1; i++) node = node?.[c.path[i]] as Record<string | number, unknown>;
+    if (!node || typeof node !== 'object') continue;
+    const last = c.path[c.path.length - 1];
+    node[last] = c.url;
+    if (last === 'url') node.driveId = c.driveId;
+  }
+  return clone;
 }
 
 /** 되살리기가 넣을 문서들의 첨부 주소를 새 파일로 바꾼 plan (원본은 그대로) */
