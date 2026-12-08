@@ -1,4 +1,4 @@
-// 백업 창 '백업' 탭 (V4 BackupModal의 JSON·CSV, P8-3): 지금 공간 - 기간 · 담을 것 → 🗄️ JSON 백업 받기 / 📄 CSV 받기, 그리고 백업 파일로 되살리기.
+// 백업 창 '백업' 탭 (V4 BackupModal의 JSON·CSV, P8-3): 지금 공간 - 기간 · 담을 것 · 파일도 함께(📎 첨부·그림 - P67) → 🗄️ JSON 백업(또는 압축 파일) 받기 / 📄 CSV 받기, 그리고 백업 파일로 되살리기.
 // 되살리기는 없는 것(지운 것 포함)만 넣는다 - 지금 있는 것은 덮지 않는다(domain/backup planRestore). 여러 파일을 한 번에 고를 수 있다(V4 그대로).
 import { useState } from 'react';
 import { useNav } from '../../app/nav';
