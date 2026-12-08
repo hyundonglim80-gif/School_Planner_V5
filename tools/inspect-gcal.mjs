@@ -222,7 +222,11 @@ async function overlayBundle() {
   await page.evaluate(() => sessionStorage.setItem('sp5-google-token', 'tok2'));
   await page.locator(sel('gcal-overlay-refresh')).click();
   r.check(await waitFor(async () => (await page.locator(sel('gcal-overlay-login')).count()) === 0, 8000), '🔄 다시 받기 → 받고 안내가 사라진다');
-  r.check(ov.asks.slice(asked3).some(([c, lo]) => c === GRADE && lo === monthStart(2027, 9)), '10월 ±1(9~11월)을 받았다');
+  // 안내는 구글에 묻기 전에 사라진다(ensureGcalMonths가 needsLogin: false를 받기보다 먼저 적는다) - 물음이 올 때까지 기다린다
+  // (12-08 #229 - 곧바로 보면 느린 자동 검사에서 물음이 아직 오지 않아 틀렸다. 뒤 확인에서 10월 칸은 받아져 있었다)
+  r.check(await waitFor(() => ov.asks.slice(asked3).some(([c, lo]) => c === GRADE && lo === monthStart(2027, 9)), 8000), '10월 ±1(9~11월)을 받았다');
+  // 받은 것이 이 기기에 다 적힌 뒤에 센다 (늦게 적히면 아래 '지우지 않는다'의 수가 어긋난다)
+  await waitFor(async () => (await idbRows()).some((x) => x.key === `${GRADE}|2027-10`), 8000);
   const kept = await countNow();
   ov.down = true;
   await page.locator(sel('gcal-overlay-refresh')).click();
