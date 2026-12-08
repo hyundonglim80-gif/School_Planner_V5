@@ -870,6 +870,7 @@ try {
     r.check(await has(sel('backup-window')), '⋮ 💾 백업 · 가져오기 · 보내기');
     const tabs = await page.locator(sel('backup-tab-btn')).evaluateAll((els) => els.map((e) => e.getAttribute('data-backup-tab-btn')));
     r.check(tabs.join(',') === 'backup,import,send,tidy', `탭 넷 (${tabs.join('·')})`);
+    r.check((await has(sel('backup-files-attach'))) && (await has(sel('backup-files-photos'))), "백업 탭 '파일도 함께' - 📎 첨부·그림 · 📷 학생 사진 (P67)");
   });
 
   // ════════ 10장 설정 · 단축키 ════════

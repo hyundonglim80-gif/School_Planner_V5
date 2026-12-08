@@ -5,7 +5,7 @@
 //  2. 자리가 다르다 - 사진은 School_Planner / Students_Poto / 2026-3-1 로 학급마다 나뉜다(V4와 같은 폴더 - 같은 구글 앱이라 V4가 올린 사진이 보인다).
 import { getOrCreateFolder } from './drive';
 import { pickDriveImages, type PickedFile } from './picker';
-import { getValidGoogleToken } from './token';
+import { getValidGoogleToken, GoogleApiError } from './token';
 import { shrinkPhoto, type ShrinkResult } from '../../ui/imageShrink';
 import {
   classFolderName,
@@ -64,12 +64,16 @@ async function driveFetch(url: string, token: string, init?: RequestInit): Promi
   });
   if (res.ok) return res;
 
+  // 로그인이 끝났다 - 받는 쪽(백업 tokenRunner)이 다시 로그인해 한 번 더 할 수 있게 (P67-2)
+  if (res.status === 401) throw new GoogleApiError(401, '구글 드라이브가 로그인을 받지 않았습니다 (401).');
+  // 저장 공간이 가득 찬 것을 '폴더를 읽을 수 없다'로 알리지 않는다 (P67-2 - 백업 되살리기가 거기서 멈춘다)
+  const body = await res.text().catch(() => '');
+  if (res.status === 403 && /storageQuotaExceeded/i.test(body)) throw new Error('구글 드라이브 저장 공간이 가득 찼습니다.');
   if (res.status === 403 || res.status === 404) {
     throw new PhotoAccessError(
       '고른 폴더를 읽을 수 없습니다. 폴더를 다시 골라 주시거나, 폴더가 지워지지 않았는지 확인해 주세요.'
     );
   }
-  const body = await res.text().catch(() => '');
   throw new Error(`구글 드라이브 오류 ${res.status} ${body.slice(0, 200)}`);
 }
 
@@ -102,6 +106,9 @@ export const PHOTO_SUBFOLDER_NAME = 'Students_Poto';
 
 /** Students_Poto 폴더 id를 기억해 둔다 */
 let managedRootId: string | null = null;
+/** 폴더 기억을 잊은 횟수 - 훑어 둔 학급 폴더(features/photos scanCache)도 이것이 바뀌면 버린다 (백업 되살리기가 올린 사진 - P67-2) */
+let folderGen = 0;
+export const folderCacheGen = () => folderGen;
 
 /** 한 폴더 아래에서 이름이 같은 폴더를 찾는다 */
 async function findChildFolder(
@@ -630,6 +637,7 @@ async function replaceContent(
 /** 폴더를 다시 찾게 한다 (사진을 올린 뒤, 또는 연결을 바꾼 뒤) */
 export function forgetFolderCache(): void {
   managedRootId = null;
+  folderGen++;
 }
 
 /** 로그아웃 - 이 기기에 재어 둔 사진을 지운다 (다음 사람이 보지 않게) */
