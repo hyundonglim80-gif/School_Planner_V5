@@ -1,6 +1,6 @@
 // '💾 백업 · 가져오기 · 보내기' 창 (P8-3 - MENU 2-3, V4 BackupModal·KeepImportModal·CalendarSyncModal·환경설정 가져오기를 한 창에).
 // 탭: 백업(JSON·CSV·되살리기·드라이브 자동 백업) / 가져오기(구글 Keep) / 보내기(구글 캘린더·구글 시트) / 정리(첨부 모으기). 탭을 바꿔도 적던 것이 남게 숨기기만 한다.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WindowProps } from '../../app/windows';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
 import CalendarSyncSection from '../gcal/CalendarSyncSection';
@@ -30,9 +30,16 @@ export default function BackupWindow({ params, close, raise }: WindowProps<Backu
     setAsked(params);
     if (params?.tab) setTab(params.tab);
   }
+  // 구역을 정해 열면 그 구역을 내려 보인다(P68 - 드라이브 자동 백업 칸은 받기 칸 아래라 좁은 화면에서는 가려 있다)
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!params?.section) return;
+    const id = window.setTimeout(() => boxRef.current?.querySelector(`[data-settings-section="${params.section}"]`)?.scrollIntoView({ block: 'center' }), 0);
+    return () => window.clearTimeout(id);
+  }, [params]);
   return (
     <ModalShell isOpen onClose={close} raise={raise} width="lg" title="💾 백업 · 가져오기 · 보내기" bare footer={<ModalCloseButton onClose={close} />}>
-      <div data-backup-window={tab}>
+      <div ref={boxRef} data-backup-window={tab}>
         <div role="tablist" className="flex gap-1 px-4 pt-3 border-b border-slate-100 sticky top-0 bg-white z-10">
           {TABS.map((t) => (
             <button

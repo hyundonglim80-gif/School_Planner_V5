@@ -7,8 +7,12 @@ export const BACKUP_WINDOW = 'backup';
 
 export type BackupTabId = 'backup' | 'import' | 'send' | 'tidy';
 
+/** 열면서 내려 보일 구역 (P68 - SPL5 첫 화면 안내 '☁️ 드라이브 백업 켜기' → 드라이브 자동 백업 칸) */
+export type BackupSectionId = 'auto-backup';
+
 export interface BackupParams {
   tab?: BackupTabId;
+  section?: BackupSectionId;
 }
 
-export const openBackup = (tab?: BackupTabId) => openWindow(BACKUP_WINDOW, tab ? { tab } : {});
+export const openBackup = (tab?: BackupTabId, section?: BackupSectionId) => openWindow(BACKUP_WINDOW, tab ? { tab, ...(section ? { section } : {}) } : {});
