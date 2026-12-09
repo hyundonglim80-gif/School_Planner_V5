@@ -24,6 +24,7 @@
   `repo/`(저장 도우미 - `ops.ts` 무엇을 적나·되돌리는 쓰기(순수 - 순수 모듈은 `repo/ops`에서 import, `repo/index`는 Firebase째 끌고 온다), `index.ts` `create`·`patch`·`remove`(누가 - 가져오기만)·`restore`·`put`·`purge`·`batch`·`newPath`·`writeOps`, 모두 `Undo`를 돌려준다) ·
   `undo.ts`(`recordUndo` = 안내의 되돌리기 단추 + Ctrl+Z 더미(공간마다 20) - `quiet`면 안내 없이 더미에만, `undoLast` - `main.tsx`가 단축키 'undo'에 잇는다).
   `google/`(구글 API - `token.ts` 조용한 토큰 `getGoogleTokenQuietly`(화면 그리기용)·`getValidGoogleToken(reason)`(누른 일만)·`renewGoogleToken`(지금 계정으로)·`withGoogleToken`(거절되면 잊고 한 번 더)·`googleFetch`·`GoogleApiError` ·
+  `scopes.ts` 권한 이름·확인(P71-1 - SP5·SPL5 함께: `NEED_SCOPES` 드라이브·캘린더·시트 · `hasScope` · 로그인 창 `GRANTED_SCOPES_PARAM` include_granted_scopes · 로그인은 드라이브만, 캘린더·시트는 `need`로 처음 쓸 때) ·
   `prompt.ts` '구글 로그인이 필요합니다' 상태 · `drive.ts` `uploadToDrive`(School_Planner 폴더·공개 읽기)·`attachmentImageSrc`(thumbnail)·`driveUrlToStore`·`uploadFailReason`) ·
   `clipboard.ts`(클립보드 칸 목록·이 기기 휴지통 `useClipboard` - DB `sp5-clipboard-{uid}`, 로그아웃하면 지움, 시스템 클립보드 읽기).
   `mirror/`(기기 사본 - `db.ts` IndexedDB `sp5-mirror-{uid}` 저장소 docs·meta · `codec.ts` Timestamp 지키기 · `store.ts` 화면 store `useMirror`(서버 판 + 내 쓰기 덧칠 `beginLocalWrite`) ·

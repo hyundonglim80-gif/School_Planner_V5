@@ -5,6 +5,7 @@ import { initializeApp } from 'firebase/app';
 import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { connectEmulators } from './emulator';
+import { NEED_SCOPES } from './google/scopes';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyBd1z4RZnSbZWdwAIFvPOue5AaZ8wQ9ka0',
@@ -41,13 +42,11 @@ export const auth = getAuth(app);
 // 점검용 에뮬레이터. 에뮬레이터 빌드에서만 붙는다(운영 빌드에서는 빠진다).
 connectEmulators(auth, db);
 
-// 쓰는 API의 권한만 받는다. 빠지면 그 API(캘린더·시트 …)를 부를 때 401이 난다.
-// (V4에 있던 'auth/tasks'는 부르는 곳이 없어 뺐다 - P22-6. 이미 받은 토큰은 그대로 쓴다.)
-export const GOOGLE_SCOPES = [
-  'https://www.googleapis.com/auth/calendar',
-  'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/drive.file',
-];
+// 로그인 창은 드라이브 '앱이 만든 파일'만 묻는다(P71-1 - 그것뿐이면 구글 '확인하지 않은 앱' 경고가 없다).
+// 캘린더·시트는 그 기능을 처음 쓸 때 data/google/token이 그 권한만 더 묻는다.
+// include_granted_scopes: 받은 토큰이 전에 허락한 권한(P71-1 전에 셋을 모두 허락한 계정의 캘린더·시트)도 담는다 - 다시 묻지 않는다.
+// (V4에 있던 'auth/tasks'는 부르는 곳이 없어 뺐다 - P22-6.)
+export const GOOGLE_SCOPES = [NEED_SCOPES.drive];
 
 export const googleProvider = new GoogleAuthProvider();
 for (const scope of GOOGLE_SCOPES) googleProvider.addScope(scope);

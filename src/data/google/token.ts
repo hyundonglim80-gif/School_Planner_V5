@@ -8,13 +8,14 @@
 //    띄워 그 단추를 누를 때 로그인 창을 연다.
 // ⚠️ 시키지 않은 일(화면을 그리려고 사진을 찾는 일 등)에서는 getGoogleTokenQuietly만 쓴다 - 로그인 창을 띄우지 않는다(V4 명렬표).
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup } from 'firebase/auth';
-import { auth, GOOGLE_SCOPES } from '../firebase';
+import { auth } from '../firebase';
 import { askGoogleLogin } from './prompt';
 import { LITE } from '../lite';
-import type { GoogleNeed } from './gis';
+import { GRANTED_SCOPES_PARAM, hasScope, NEED_SCOPES, type GoogleNeed } from './scopes';
 
 // SPL5(라이트 - P66-3 ■4)는 서버 로그인이 없어 구글이 직접 주는 토큰 창(./gis - Google Identity Services)으로 받는다. 그 모듈은 라이트일 때만 import().
-// 라이트 토큰은 쓸 일(need)의 권한만 담을 수 있다 - 드라이브 먼저, 캘린더·시트는 처음 쓸 때 더 묻는다. SP5 토큰은 늘 셋 다라 need를 보지 않는다.
+// 토큰은 쓸 일(need)의 권한만 담을 수 있다 - 드라이브 먼저, 캘린더·시트는 처음 쓸 때 더 묻는다(라이트 P66-3 · SP5 P71-1 - 로그인은 드라이브만,
+// 구글 '확인하지 않은 앱' 경고는 민감한 권한(캘린더·시트)을 물을 때만 뜬다). SP5 드라이브 권한은 로그인 토큰에 늘 있어 따로 보지 않는다.
 export type { GoogleNeed };
 
 /** 이 기기 탭에 챙겨 둔 토큰 (로그인할 때 features/auth/login이 넣는다) */
@@ -105,7 +106,9 @@ export async function googleFetch<T = unknown>(url: string, method: 'GET' | 'POS
     } catch {
       /* 본문이 JSON이 아닐 수 있다 */
     }
-    throw new GoogleApiError(res.status, `구글 API 오류 (${res.status}): ${message}`);
+    // 403 '권한 모자람' = 그 일의 권한 칸을 빼고 허용한 토큰 - 토큰을 잊고 그 권한을 다시 묻는다(withGoogleToken)
+    const scopeShort = res.status === 403 && /insufficient authentication scopes|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(message);
+    throw new GoogleApiError(res.status, `구글 API 오류 (${res.status}): ${message}`, res.status === 401 || scopeShort);
   }
   if (res.status === 204) return null;
   return (await res.json()) as T;
@@ -130,13 +133,10 @@ export async function getGoogleTokenQuietly(need: GoogleNeed = 'drive'): Promise
   try {
     const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(stored)}`);
     if (!res.ok) return null;
-    if (LITE) {
-      // 라이트: 그 일의 권한이 없는 토큰이면 없는 것으로 (권한을 더 묻는다)
-      const info = (await res.json()) as { scope?: string; email?: string };
-      const g = await import('./gis');
-      g.rememberGoogleEmail(info.email);
-      if (!g.hasScope(info.scope, need)) return null;
-    }
+    const info = (await res.json()) as { scope?: string; email?: string };
+    if (LITE) (await import('./gis')).rememberGoogleEmail(info.email);
+    // 그 일의 권한이 없는 토큰이면 없는 것으로 (권한을 더 묻는다 - SP5 드라이브는 로그인 토큰에 늘 있다, 칸을 빼고 허용했으면 드라이브가 403으로 알린다)
+    if ((LITE || need !== 'drive') && !hasScope(info.scope, need)) return null;
     return stored;
   } catch {
     // 물어보지 못했으면 있는 것으로 치고 써 본다. 정말 못 쓰는 토큰이면 그다음 호출이 401로 떨어진다.
@@ -144,12 +144,26 @@ export async function getGoogleTokenQuietly(need: GoogleNeed = 'drive'): Promise
   }
 }
 
-/** 다시 받는 로그인 창은 늘 지금 계정으로 (V5 - 다른 계정을 고르면 앱 계정이 바뀌던 것을 막는다, PLAN 5장) */
-function reauthProvider(email: string | null | undefined): GoogleAuthProvider {
+/**
+ * 다시 받는 로그인 창은 늘 지금 계정으로 (V5 - 다른 계정을 고르면 앱 계정이 바뀌던 것을 막는다, PLAN 5장).
+ * 권한은 드라이브 + 그 일의 것만 묻고(P71-1), 전에 허락한 권한도 토큰에 담게 한다(include_granted_scopes).
+ */
+function reauthProvider(email: string | null | undefined, need: GoogleNeed): GoogleAuthProvider {
   const p = new GoogleAuthProvider();
-  for (const scope of GOOGLE_SCOPES) p.addScope(scope);
-  if (email) p.setCustomParameters({ login_hint: email });
+  for (const scope of new Set([NEED_SCOPES.drive, NEED_SCOPES[need]])) p.addScope(scope);
+  p.setCustomParameters(email ? { ...GRANTED_SCOPES_PARAM, login_hint: email } : { ...GRANTED_SCOPES_PARAM });
   return p;
+}
+
+/** 토큰이 담은 권한 (구글에 물어보지 못했으면 null - 그때는 API가 403으로 알린다) */
+async function scopeOfToken(token: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`);
+    if (!res.ok) return null;
+    return ((await res.json()) as { scope?: string }).scope ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** 라이트: 구글 토큰 창 (GIS) - 실패는 앱의 구글 오류로 */
@@ -178,16 +192,16 @@ async function renewLiteToken(need: GoogleNeed): Promise<string> {
   return token;
 }
 
-/** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). need = 라이트가 물을 권한 */
+/** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). need = 물을 권한(드라이브는 늘 함께) */
 export async function renewGoogleToken(need: GoogleNeed = 'drive'): Promise<string | null> {
   if (LITE) return renewLiteToken(need);
   const user = auth.currentUser;
+  let token: string | null;
   try {
-    const provider = reauthProvider(user?.email);
+    const provider = reauthProvider(user?.email, need);
     const result = user ? await reauthenticateWithPopup(user, provider) : await signInWithPopup(auth, provider);
-    const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken ?? null;
+    token = GoogleAuthProvider.credentialFromResult(result)?.accessToken ?? null;
     if (token) keepGoogleToken(token);
-    return token;
   } catch (e) {
     const code = String((e as { code?: string })?.code ?? '');
     if (code === 'auth/popup-blocked') throw new GooglePopupBlockedError();
@@ -196,6 +210,12 @@ export async function renewGoogleToken(need: GoogleNeed = 'drive'): Promise<stri
     console.error('구글 권한 받기 실패:', e);
     throw new GoogleAuthError('구글 권한을 받지 못했습니다. 다시 해 보고, 계속 안 되면 로그아웃 후 다시 로그인해 주세요.');
   }
+  // 캘린더·시트: 구글 창은 권한마다 체크 칸이 있다 - 그 칸을 빼고 허용했으면 알린다 (받은 토큰은 그대로 - 드라이브 등은 쓴다)
+  if (token && need !== 'drive') {
+    const scope = await scopeOfToken(token);
+    if (scope !== null && !hasScope(scope, need)) throw new GoogleAuthError('구글 로그인 창에서 권한 칸을 체크해 주세요.');
+  }
+  return token;
 }
 
 /**
