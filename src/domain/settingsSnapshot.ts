@@ -50,10 +50,12 @@ export const MEMO_SORT_KEYS = ['manual', 'modified', 'created', 'title', 'label'
 
 /** 이 기기에만 두는 것 (계정에 올리지 않는다 - 각 store의 localStorage) */
 export interface LocalPrefs {
-  /** 한눈에 경계선 셋 (app/boardPrefs - %, null = 기본) */
+  /** 한눈에 경계선 다섯 (app/boardPrefs - %, null = 기본) */
   boardMain: number | null;
   boardDay: number | null;
   boardMemo: number | null;
+  boardMonth: number | null;
+  boardWeek: number | null;
   /** 창 칸 폭(왼쪽 클립보드 칸은 P47-1에 없앴다) (app/layoutPrefs - px, null = 기본) */
   rightPanelWidth: number | null;
   /** 화면 밝기 (app/theme - 정하지 않았으면 어둡게) */
@@ -87,6 +89,8 @@ export const LOCAL_PREFS: SettingsSpec<LocalPrefs> = {
   boardMain: ratioField,
   boardDay: ratioField,
   boardMemo: ratioField,
+  boardMonth: ratioField,
+  boardWeek: ratioField,
   rightPanelWidth: widthField,
   theme: oneOfField<LocalPrefs['theme']>('dark', ['light', 'dark', 'system']),
   contrast: boolField(false),
