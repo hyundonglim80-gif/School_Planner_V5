@@ -13,7 +13,14 @@ import TeachingBanner from './TeachingBanner';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {} }));
 const opened = vi.hoisted(() => [] as string[]);
-vi.mock('../../app/windows', async (orig) => ({ ...(await orig<typeof import('../../app/windows')>()), openWindow: vi.fn((id: string) => opened.push(id)) }));
+const openedParams = vi.hoisted(() => [] as unknown[]);
+vi.mock('../../app/windows', async (orig) => ({
+  ...(await orig<typeof import('../../app/windows')>()),
+  openWindow: vi.fn((id: string, params?: unknown) => {
+    opened.push(id);
+    openedParams.push(params);
+  }),
+}));
 
 const SID = 'u_me';
 const t = new Timestamp(1, 0);
@@ -29,6 +36,7 @@ function seed(coll: 'timetables' | 'classes', docs: Record<string, Record<string
 beforeEach(() => {
   resetMirrorStore();
   opened.length = 0;
+  openedParams.length = 0;
   document.body.innerHTML = '';
   useSession.setState({ loading: false, user: { uid: 'me', email: '', displayName: '', photoURL: '' } });
   useCommonLoaded.setState({ loaded: true });
@@ -69,6 +77,13 @@ describe('다음 할 일 띠 (P22-7)', () => {
     expect(q('[data-first-step="class"]')!.dataset.done).toBe('false');
     fireEvent.click(q('[data-first-step="timetable"]')!);
     expect(opened).toEqual(['timetable']);
+  });
+
+  it("'처음이면 따라 하기' = 설명서 따라 하기 첫 항목 (P70)", () => {
+    render(<FirstStepsBanner />);
+    fireEvent.click(q('[data-first-steps-tour]')!);
+    expect(opened).toEqual(['help']);
+    expect(openedParams).toEqual([{ topic: 'tour-start' }]);
   });
 
   it('저장만 한 시간표는 아직, 적용하면 ✓ (P37) · 학급 만들기 = 학급 화면 · 둘 다 하면 사라진다', () => {

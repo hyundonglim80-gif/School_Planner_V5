@@ -50,7 +50,8 @@ import { startRouting } from './history';
 import Header from './Header';
 import { useHeaderFold } from './headerFold';
 import HeaderFoldHandle from './HeaderFoldHandle';
-import { useAppKeys } from './keys';
+import { runFromButton, useAppKeys } from './keys';
+import { SHORTCUT_ACTIONS, type ShortcutId } from '../domain/shortcuts';
 // 환경설정 값 단축키(P28-2)의 할 일을 키 처리에 단다
 import './optionShortcuts';
 import { useLayoutPrefs, useSideLeft } from './layoutPrefs';
@@ -69,6 +70,11 @@ import { Glyph } from '../ui/Icon';
 // 누를 때만 쓰는 부품은 그때 나눠 받는다 (P44-2 첫 화면 JS - DESIGN 10장 12). 끊겨 못 받으면 그리지 않는다.
 const ImageViewer = lazyWithReload(() => import('../ui/ImageViewer'), () => null);
 
+/** 팝업창 설명서의 '열어 보기'(P70 따라 하기) - 그 기능을 이 큰 창에서. 아는 단축키 기능만 (소식은 같은 주소의 창에서만 온다) */
+function runFromPopup(id: string) {
+  if (SHORTCUT_ACTIONS.some((a) => a.id === id)) runFromButton(id as ShortcutId);
+}
+
 export default function Shell() {
   const scope = useNav((s) => s.scope);
   const viewerOpen = useImageViewer((s) => s.images.length > 0);
@@ -85,7 +91,7 @@ export default function Shell() {
   useSemesterFollow();
   useAppKeys();
   // 창 위치 '팝업창' - 팝업창에서 옮긴 화면·새로 저장한 것·단축키 설정 시작을 받는다 (app/popupWindows)
-  usePopupBridge(undefined, startRecordFromPopup);
+  usePopupBridge(undefined, startRecordFromPopup, undefined, runFromPopup);
   // ＋ 새로 → 새 일정 (단축키 newEvent)
   useEventShortcuts();
   useNoteShortcuts();

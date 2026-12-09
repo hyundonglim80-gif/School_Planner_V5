@@ -1,17 +1,23 @@
 // 사용 설명서 창 (V4 components/HelpModal.test.tsx에서 옮김 - P9-1). 글은 고쳐 가므로 설명서 표(HELP_CATEGORIES)에서 골라 본다.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetHistoryForTest } from '../../app/history';
 import { setShortcutOverrides } from '../../app/keys';
 import { setPopupStyle } from '../../app/layoutPrefs';
+import { useNav } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
+import { PRACTICE_FILE } from '../../domain/practiceRoster';
+import { parseRosterCsv } from '../../domain/roster';
 import { FIXED_SHORTCUTS } from '../../domain/shortcuts';
 import HelpWindow, { type HelpParams } from './HelpWindow';
 import { ALL_HELP_TOPICS, findHelpTopic, HELP_CATEGORIES, topicText } from './topics';
 
 // 진짜 Firebase 앱을 띄우지 않는다 (CLAUDE.md 2장 - app/prefs가 설정 맞추기를 부른다)
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
+// 연습용 가상 명렬표 받기 (P70) - 파일을 내려주지 않고 받은 표만 본다
+const downloads = vi.hoisted(() => [] as Array<{ rows: unknown[][]; name: string }>);
+vi.mock('../../ui/download', () => ({ downloadCsv: (rows: unknown[][], name: string) => downloads.push({ rows, name }) }));
 
 beforeEach(() => {
   resetHistoryForTest();
@@ -318,5 +324,76 @@ describe('사용 설명서 - 왼쪽 목차', () => {
     await user.click(q('[data-help-tree-toggle]'));
     expect(q('[data-help-tree]')).toBeInTheDocument();
     expect(localStorage.getItem('sp5-help-tree-hidden')).toBe('0');
+  });
+});
+
+describe('사용 설명서 - 👣 따라 하기 (P70)', () => {
+  /** 오른쪽 칸이 옆에 붙는 넓은 화면인 척 (matchMedia - 없으면 좁은 화면 = 설명서가 화면을 덮는다) */
+  const wideScreen = (on: boolean) => {
+    window.matchMedia = on ? (((query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia) : (undefined as unknown as typeof window.matchMedia);
+  };
+  const realMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    downloads.length = 0;
+    useNav.setState({ scope: 'day' });
+    // 창 위치 오른쪽 칸 (위 beforeEach는 가운데 창 - 가운데 창은 늘 화면을 덮는다)
+    setPopupStyle('side');
+    wideScreen(false);
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it('첫 화면 맨 위 \'처음이면 - 따라 하기\'를 누르면 따라 하기 날들이 나온다', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(q('[data-help-tour-open]'));
+    expect(q('[data-help-category-view]').dataset.helpCategoryView).toBe('tour');
+    expect(qa('[data-help-topic]').map((b) => b.dataset.helpTopic)).toEqual(['tour-start', 'tour-day1', 'tour-day2', 'tour-day3', 'tour-day4', 'tour-day5', 'tour-day6', 'tour-day7']);
+  });
+
+  it('날마다 단계 = 할 일 + 보이는 것, 열어 보기 단추는 그 기능 이름을 단다', () => {
+    open({ topic: 'tour-day3' });
+    const steps = qa('[data-help-step]');
+    expect(steps.length).toBeGreaterThanOrEqual(4);
+    for (const st of steps) expect(st.querySelector('[data-help-step-see]')!.textContent!.length).toBeGreaterThan(3);
+    expect(q('[data-help-open="scopeMonth"]')).toHaveAttribute('title', '월간 화면 열기');
+  });
+
+  it('넓은 화면(칸이 옆에 붙는다)에서 열어 보기 = 설명서는 그대로, 화면만 옮긴다', async () => {
+    wideScreen(true);
+    const user = userEvent.setup();
+    const close = vi.fn();
+    render(<HelpWindow params={{ topic: 'tour-day3' }} close={close} raise={0} setParams={vi.fn()} />);
+    await user.click(q('[data-help-open="scopeMonth"]'));
+    expect(useNav.getState().scope).toBe('month');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('설명서가 화면을 덮으면(휴대폰) 화면을 옮기는 열어 보기는 설명서를 닫고, 다시 열면 보던 날이 한 번 열린다', async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    const first = render(<HelpWindow params={{ topic: 'tour-day4' }} close={close} raise={0} setParams={vi.fn()} />);
+    await user.click(q('[data-help-open="scopeMemo"]'));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(useNav.getState().scope).toBe('memo');
+    first.unmount();
+    // 주제 없이 다시 열면 그 날
+    const again = open();
+    expect(q('[data-help-detail]').dataset.helpDetail).toBe('tour-day4');
+    again.unmount();
+    // 한 번만 - 그다음은 처음 화면
+    open();
+    expect(qa('[data-help-home]').length).toBeGreaterThan(0);
+  });
+
+  it('둘째 날 받기 = 명렬표 ↑ CSV가 읽는 3학년 2반 25명 파일', async () => {
+    const user = userEvent.setup();
+    open({ topic: 'tour-day2' });
+    await user.click(q('[data-help-download="practice-roster"]'));
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0].name).toBe(PRACTICE_FILE);
+    const { classes } = parseRosterCsv(downloads[0].rows as string[][]);
+    expect(classes.map((c) => [c.grade, c.num, c.students.length])).toEqual([[3, 2, 25]]);
   });
 });

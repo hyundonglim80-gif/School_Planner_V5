@@ -23,13 +23,15 @@ import notes from './chapters/notes';
 import settings from './chapters/settings';
 import share from './chapters/share';
 import start from './chapters/start';
+import tour from './chapters/tour';
 import trouble from './chapters/trouble';
 import views from './chapters/views';
 import type { HelpCategory, HelpTopic } from './types';
 
-export type { HelpBlock, HelpCategory, HelpExample, HelpTopic } from './types';
+export type { HelpBlock, HelpCategory, HelpDownload, HelpExample, HelpStep, HelpTopic } from './types';
 
-export const HELP_CATEGORIES: HelpCategory[] = [start, views, events, lessons, notes, attachments, classroom, find, share, settings, trouble];
+// 따라 하기(P70)는 시작하기 바로 뒤 - 처음 쓰는 사람이 차례대로 따라 한다
+export const HELP_CATEGORIES: HelpCategory[] = [start, tour, views, events, lessons, notes, attachments, classroom, find, share, settings, trouble];
 
 // ── 자리표 풀기 ────────────────────────────────────────────────────────
 
@@ -72,6 +74,12 @@ export function topicText(topic: HelpTopic, values: HelpValues): string {
         break;
       case 'shortcuts':
         parts.push('단축키');
+        break;
+      case 'steps':
+        for (const step of block.items) parts.push(step.text, step.see);
+        break;
+      case 'download':
+        parts.push('연습용 가상 명렬표 받기');
         break;
     }
   }

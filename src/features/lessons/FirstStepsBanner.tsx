@@ -2,6 +2,7 @@
 //   띠 차례 = 👩‍🏫 교사 유형(TeachingBanner) → 이 띠 (한 번에 하나).
 //   시간표(적용한 날이 있는 것 - P37: 저장만 한 시간표는 수업 칸에 쓰이지 않는다)·학급이 다 있으면 저절로 사라진다(학년도는 보지 않는다 - 지난 학년 것은 3월 🌱 띠). '닫기'는 계정 common.firstStepsDone(다른 기기에서도).
 //   개인 공간 시간표·학급을 서버에서 받기 전에는 띄우지 않는다(받기 전의 '없음'은 모르는 것이다).
+//   '처음이면 따라 하기' = 설명서 👣 따라 하기(P70 chapters/tour)의 첫 항목 - 띠를 닫으면 함께 사라진다(설명서 첫 화면에도 있다).
 import { setCommonSetting, useCommonLoaded, useCommonSettings } from '../../app/prefs';
 import { setScope } from '../../app/nav';
 import { showToast } from '../../app/toast';
@@ -73,6 +74,15 @@ export default function FirstStepsBanner() {
         ))}
       </span>
       <span className="hidden sm:inline text-sky-700">하루 화면 수업 칸과 학급 도구가 채워집니다.</span>
+      <button
+        type="button"
+        data-first-steps-tour
+        onClick={() => openWindow('help', { topic: 'tour-start' })}
+        title="사용 설명서 - 가상의 3학년 2반 담임과 3월 첫 주를 하루씩 따라 하기"
+        className="px-2 py-1 rounded-lg font-bold text-sky-700 hover:bg-sky-100 hover:underline cursor-pointer"
+      >
+        처음이면 따라 하기 ›
+      </button>
       <button type="button" data-first-steps-close onClick={dismiss} className="ml-auto px-2 py-1 rounded-lg hover:bg-sky-100 font-bold text-sky-700 cursor-pointer">
         닫기
       </button>

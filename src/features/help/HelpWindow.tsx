@@ -4,8 +4,13 @@
 // 왼쪽에는 분류 › 기능 목차(트리)가 늘 서 있어 어디서든 다른 기능으로 곧장 간다(V4 2026-10-02 사용자 요청).
 // 지금 보는 분류는 펼쳐 두고 지금 기능은 짚는다. 칸이 좁으면(휴대폰) 머리말의 📚 목차 단추로 위에 펼친다.
 // 내용은 topics.ts(장은 chapters/*.ts)에 있고 여기서는 그리기만 한다.
+// 👣 따라 하기(P70 chapters/tour)의 단계마다 '열어 보기' = 그 단축키 기능을 돌린다(키가 없어도). 팝업창 안의 설명서는 큰 창에서 돌리고,
+//   설명서가 화면을 덮는 칸(휴대폰 배너·가운데 창)이면 화면을 옮기는 단계에서 설명서를 닫는다 - 다시 열면(주제 없이) 보던 날이 열린다.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useShortcutOverrides } from '../../app/keys';
+import { runFromButton, useShortcutOverrides } from '../../app/keys';
+import { useLayoutPrefs, windowMode } from '../../app/layoutPrefs';
+import { sendRunToOpener } from '../../app/popupWindows';
+import { showToast } from '../../app/toast';
 import { useCommonSettings } from '../../app/prefs';
 import type { WindowProps } from '../../app/windows';
 import {
@@ -37,6 +42,12 @@ import {
 import { glyphText } from '../../ui/glyphText';
 import { Glyph } from '../../ui/Icon';
 import { APP_FULL_NAME, LITE } from '../../data/lite';
+import { academicYearOf, todayStr } from '../../domain/dateUtils';
+import { PRACTICE_FILE, PRACTICE_SIZE, practiceRosterRows } from '../../domain/practiceRoster';
+import { BTN_MAIN, BTN_SUB } from '../../ui/buttons';
+import { downloadCsv } from '../../ui/download';
+import { POPOUT } from '../../ui/popout';
+import { useDocked } from '../../ui/sideColumn';
 
 /** SPL5(라이트)에서 서버 기능 항목 위에 (P66-4 - 항목은 그대로 두어 다른 항목의 연결이 끊기지 않게) */
 const LITE_SERVER_NOTE: HelpBlock = {
@@ -58,6 +69,21 @@ const categoryIdOf = (view: HelpView): string | null =>
 
 const viewOf = (params: HelpParams | undefined): HelpView =>
   params?.topic && findHelpTopic(params.topic) ? { kind: 'topic', id: params.topic } : { kind: 'home' };
+
+/**
+ * 화면을 덮는 칸에서 '열어 보기'로 화면을 옮기며 닫은 따라 하기 항목 (P70) - 설명서를 주제 없이 다시 열면 그 항목으로 연다(한 번만).
+ * 이 탭에만 (모듈 값 - 새로 고치면 처음 화면).
+ */
+let resumeTopic: string | null = null;
+
+/** 화면을 옮기는 기능 - 설명서가 화면을 덮고 있으면 닫아야 옮긴 화면이 보인다 */
+const SCREEN_MOVES = new Set<ShortcutId>(['scopeDay', 'scopeWeek', 'scopeMonth', 'scopeYear', 'scopeBoard', 'scopeMemo', 'scopeClass', 'roster']);
+
+/** 연습용 가상 명렬표 받기 (P70 둘째 날 - 오늘의 학년도로) */
+function downloadPracticeRoster() {
+  downloadCsv(practiceRosterRows(academicYearOf(todayStr())), PRACTICE_FILE);
+  showToast('연습용 가상 명렬표를 받았습니다. 명렬표의 ↑ CSV로 올립니다.');
+}
 
 /**
  * 왼쪽 목차를 세울 만큼 넓은가 (설명서 칸의 폭 - 창이 아니라 칸이다).
@@ -115,7 +141,11 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   );
 
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<HelpView>(() => viewOf(params));
+  const [view, setView] = useState<HelpView>(() => viewOf(params?.topic || !resumeTopic ? params : { topic: resumeTopic }));
+  // 이어 열기는 한 번만 (그린 뒤에 걷는다 - 처음 그리기를 두 번 하는 개발 모드에서도 같은 항목)
+  useEffect(() => {
+    resumeTopic = null;
+  }, []);
   const topRef = useRef<HTMLElement>(null);
 
   // ── 왼쪽 목차 ──
@@ -144,7 +174,7 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   const [treeDropped, setTreeDropped] = useState(false);
   /** 목차에서 펼친 분류 (항목을 열고 열었으면 그 분류) */
   const [expanded, setExpanded] = useState<Set<string>>(() => {
-    const cid = categoryIdOf(viewOf(params));
+    const cid = categoryIdOf(view);
     return new Set(cid ? [cid] : []);
   });
   const showTree = wide ? !treeHidden : treeDropped;
@@ -204,6 +234,23 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   const openTopic = (id: string) => go({ kind: 'topic', id });
   const openCategory = (id: string) => go({ kind: 'category', id });
   const goHome = () => go({ kind: 'home' });
+
+  // ── 따라 하기의 '열어 보기' (P70) ──
+  // 설명서가 화면을 덮는가: 오른쪽 칸이 배너로 덮는 좁은 화면(휴대폰)·가운데 창. 옆에 붙은 칸·팝업창은 덮지 않는다
+  const docked = useDocked();
+  const popupStyle = useLayoutPrefs((s) => s.popupStyle);
+  const covers = !docked || windowMode(popupStyle) === 'center';
+  const runOpen = (id: ShortcutId) => {
+    // 팝업창 안의 설명서 - 그 창·화면은 큰 창에 연다
+    if (POPOUT) return sendRunToOpener(id);
+    if (covers && SCREEN_MOVES.has(id) && view.kind === 'topic') {
+      resumeTopic = view.id;
+      close();
+      showToast('설명서를 다시 열면 보던 따라 하기가 열립니다.');
+    }
+    runFromButton(id);
+  };
+  const actionLabel = (id: ShortcutId) => SHORTCUT_ACTIONS.find((a) => a.id === id)?.label ?? id;
 
   // 찾기. 띄어 쓴 낱말이 모두 들어 있는 항목만 남긴다.
   const searchIndex = useMemo(() => ALL_HELP_TOPICS.map((topic) => ({ topic, text: topicText(topic, values).toLowerCase() })), [values]);
@@ -427,6 +474,52 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
         );
       case 'shortcuts':
         return <div key={i}>{renderShortcutTable()}</div>;
+      case 'steps':
+        return (
+          <ol key={i} data-help-steps className="space-y-2.5 text-slate-600">
+            {block.items.map((step, j) => (
+              <li key={j} data-help-step={j + 1} className="flex gap-2">
+                <span className="w-5 h-5 shrink-0 rounded-full bg-primary/10 text-primary font-black flex items-center justify-center text-2xs mt-px">{j + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p>{renderInline(step.text)}</p>
+                  <p data-help-step-see className="mt-0.5 text-slate-500">
+                    <Glyph e="👀" /> {renderInline(step.see)}
+                  </p>
+                </div>
+                {step.open && (
+                  <button
+                    type="button"
+                    data-help-open={step.open}
+                    onClick={() => runOpen(step.open!)}
+                    title={`${actionLabel(step.open)} 열기`}
+                    className={`tap-area shrink-0 self-start px-2 py-1 rounded-lg text-2xs font-bold whitespace-nowrap cursor-pointer ${BTN_SUB}`}
+                  >
+                    열어 보기
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        );
+      case 'download':
+        return (
+          <div key={i} data-help-download-box={block.file} className="p-3 bg-sky-50/70 border border-sky-100 rounded-xl flex items-center gap-3 flex-wrap">
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-slate-800">
+                <Glyph e="🧑‍🤝‍🧑" /> 연습용 가상 명렬표 (CSV)
+              </p>
+              <p className="text-slate-500">○○초등학교 3학년 2반 · 가짜 학생 {PRACTICE_SIZE}명 · 올해 학년도</p>
+            </div>
+            <button
+              type="button"
+              data-help-download={block.file}
+              onClick={downloadPracticeRoster}
+              className={`tap-area shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${BTN_MAIN}`}
+            >
+              ↓ 연습용 가상 명렬표 받기
+            </button>
+          </div>
+        );
     }
   };
 
@@ -717,6 +810,20 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
         )
       ) : (
         <>
+          {/* 처음 쓰는 사람 - 따라 하기 (P70) */}
+          <button
+            type="button"
+            data-help-tour-open
+            onClick={() => openCategory('tour')}
+            className="w-full text-left px-3 py-2.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
+          >
+            <span className="text-base shrink-0">👣</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-slate-800 group-hover:text-primary">처음이면 - 따라 하기</span>
+              <span className="block text-slate-500">가상의 3학년 2반 담임과 3월 첫 주를 하루씩 따라 하며 자료를 넣고 기능을 익힙니다</span>
+            </span>
+            <span className="text-slate-300 group-hover:text-primary shrink-0">›</span>
+          </button>
           <button
             type="button"
             data-help-shortcuts-open

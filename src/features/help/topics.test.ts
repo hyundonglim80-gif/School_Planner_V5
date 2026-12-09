@@ -23,7 +23,10 @@ const textsOf = (blocks: HelpBlock[]): string[] =>
       case 'table':
         return [...b.head, ...b.rows.flat()];
       case 'shortcuts':
+      case 'download':
         return [];
+      case 'steps':
+        return b.items.flatMap((step) => [step.text, step.see]);
     }
   });
 
@@ -107,6 +110,29 @@ describe('설명서 내용', () => {
 
   it('이월 기간을 숫자로 적어 두지 않는다', () => {
     expect(helpSource).not.toMatch(/최근 \d+일|지난 \d+일/);
+  });
+
+  it('따라 하기(P70)는 시작하기 바로 뒤 - 준비 + 일곱 날, 날마다 단계와 열어 보기가 있다', () => {
+    expect(HELP_CATEGORIES.map((c) => c.id).slice(0, 2)).toEqual(['start', 'tour']);
+    const tour = HELP_CATEGORIES.find((c) => c.id === 'tour')!;
+    expect(tour.topics.map((t) => t.id)).toEqual(['tour-start', ...[1, 2, 3, 4, 5, 6, 7].map((d) => `tour-day${d}`)]);
+    for (const t of tour.topics.slice(1)) {
+      const steps = t.blocks.flatMap((b) => (b.t === 'steps' ? b.items : []));
+      expect(steps.length, t.id).toBeGreaterThanOrEqual(4);
+      expect(steps.every((s) => s.text && s.see), t.id).toBe(true);
+      expect(steps.some((s) => s.open), t.id).toBe(true);
+    }
+    // 연습용 명렬표 받기는 둘째 날에
+    const day2 = tour.topics.find((t) => t.id === 'tour-day2')!;
+    expect(day2.blocks.some((b) => b.t === 'download' && b.file === 'practice-roster')).toBe(true);
+  });
+
+  it('열어 보기는 있는 단축키 기능만 부른다 (SPL5에 없는 서버 기능·고정 키 기능은 쓰지 않는다)', () => {
+    const actions = new Map(SHORTCUT_ACTIONS.map((a) => [a.id, a]));
+    const bad = ALL_HELP_TOPICS.flatMap((t) => t.blocks.flatMap((b) => (b.t === 'steps' ? b.items : [])).flatMap((s) => (s.open ? [[t.id, s.open] as const] : [])))
+      .filter(([, id]) => !actions.has(id) || actions.get(id)!.server || actions.get(id)!.fixed)
+      .map(([t, id]) => `${t} → ${id}`);
+    expect(bad).toEqual([]);
   });
 
   it('자리표가 실제 값으로 풀린다', () => {
