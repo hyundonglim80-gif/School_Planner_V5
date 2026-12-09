@@ -16,10 +16,10 @@ export function resetFontPercent(page: string): number {
 }
 
 /** 한눈에 경계선의 초기화 값 (%, null = 앱 기본) */
-export function resetBoardRatio(key: 'main' | 'day' | 'memo'): number | null {
+export function resetBoardRatio(key: 'main' | 'day' | 'memo' | 'dayPage'): number | null {
   const local = values()?.local;
   if (!local) return null;
-  return key === 'main' ? local.boardMain : key === 'day' ? local.boardDay : local.boardMemo;
+  return key === 'main' ? local.boardMain : key === 'day' ? local.boardDay : key === 'dayPage' ? local.dayPage : local.boardMemo;
 }
 
 /** 창 칸 폭의 초기화 값 (px, null = 앱 기본). 왼쪽 클립보드 칸 폭은 P47-1에 없앴다 - 경계선이 어느 쪽이든 창 칸 폭 */
