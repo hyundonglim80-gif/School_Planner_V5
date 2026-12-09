@@ -9,10 +9,12 @@
 //       · 브라우저가 팝업을 막았을 때 - 한 번 알린다
 //   - 이미 연 팝업창의 같은 창을 다시 열면 새로 띄우지 않고 그 팝업창을 앞으로(그 안에서 다시 연다).
 //   - 팝업창 안에서 화면을 옮기는 일(검색 결과 누르기·그날로 가기)은 연 창(큰 창)으로 보낸다(sendNavToOpener).
+//   - 팝업창의 설명서 '열어 보기'(P70 따라 하기)는 그 기능(단축키 id)을 연 창(큰 창)에서 돌린다(sendRunToOpener).
 //   - 팝업창의 자리·크기는 창마다 이 기기에 남겨 다음에 그 자리에 연다(rememberPopupRect).
 // 창 목록을 import하지 않는다(창 목록이 이것을 부른다) - 팝업창 안에서 다시 열기는 부르는 쪽이 넘긴다.
 import { useEffect } from 'react';
 import type { PressTarget } from '../domain/pressTarget';
+import type { ShortcutId } from '../domain/shortcuts';
 import { CLIPBOARD_POPOUT_ID, POPOUT, popoutUrl } from '../ui/popout';
 import { useNav, type NavState } from './nav';
 import { SCOPES } from './route';
@@ -26,6 +28,8 @@ type BridgeMessage =
   | { kind: typeof MSG; type: 'nav'; nav: Pick<NavState, 'scope' | 'date' | 'classId'> }
   /** 단축키 설정 띠는 큰 창에만 있다 - 팝업창의 환경설정에서 시작하면 큰 창으로(id = 그것의 키만 받기, P28-1) */
   | { kind: typeof MSG; type: 'record'; id?: string }
+  /** 설명서 '열어 보기'(P70) - 그 기능을 큰 창에서 (팝업창 안 설명서는 큰 창의 화면·창을 연다) */
+  | { kind: typeof MSG; type: 'run'; id: string }
   /** 단추 대신 누르기(P28-3) - 큰 창의 키가 팝업창 안의 단추를 누르게 한다(nonce = 같은 부탁을 두 번 누르지 않게) · 팝업창의 답 */
   | { kind: typeof MSG; type: 'press'; target: PressTarget; nonce: string }
   | { kind: typeof MSG; type: 'pressed'; nonce: string; ok: boolean };
@@ -209,6 +213,11 @@ export function sendRecordToOpener(id?: string) {
   if (POPOUT) post(window.opener as Window | null, { kind: MSG, type: 'record', id });
 }
 
+/** 팝업창 안에서 - 그 기능(단축키 id)을 연 창에서 돌리게 한다 (설명서 '열어 보기' - P70). 연 창이 팝업창이면 그 창이 다시 제 연 창으로 보낸다 */
+export function sendRunToOpener(id: ShortcutId) {
+  if (POPOUT) post(window.opener as Window | null, { kind: MSG, type: 'run', id });
+}
+
 const isBridge = (d: unknown): d is BridgeMessage => !!d && typeof d === 'object' && (d as { kind?: unknown }).kind === MSG;
 
 /** 그 창을 그린 팝업창이 열려 있나 (여럿이면 맨 나중에 연 것) */
@@ -259,11 +268,13 @@ const seenPress = new Set<string>();
  * 팝업창과 주고받기 (큰 창의 껍데기·팝업창 껍데기에서 한 번). openHere = 팝업창 안에서 '그 창을 다시 열기'(창 목록의 openWindow를 이 창 안에).
  * onRecord = 큰 창에서 - 팝업창이 단축키 설정을 시작해 달라고 했다(팝업창 안의 팝업창이면 제 연 창으로 이어 보낸다).
  * onPress = 팝업창 안에서 - 큰 창의 단축키가 이 창 안의 단추를 눌러 달라고 했다(P28-3, 눌렀으면 true). 답은 보낸 창에.
+ * onRun = 큰 창에서 - 팝업창의 설명서가 그 기능을 돌려 달라고 했다(P70 - 팝업창 안의 팝업창이면 제 연 창으로 이어 보낸다).
  */
 export function usePopupBridge(
   openHere?: (id: string, params: unknown) => void,
   onRecord?: (id?: string) => void,
   onPress?: (target: PressTarget) => Promise<boolean>,
+  onRun?: (id: string) => void,
 ) {
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -283,6 +294,10 @@ export function usePopupBridge(
         const id = typeof m.id === 'string' ? m.id : undefined;
         if (POPOUT) sendRecordToOpener(id);
         else onRecord?.(id);
+      } else if (m.type === 'run') {
+        if (typeof m.id !== 'string') return;
+        if (POPOUT) post(window.opener as Window | null, { kind: MSG, type: 'run', id: m.id });
+        else onRun?.(m.id);
       } else if (m.type === 'press') {
         if (!onPress || typeof m.nonce !== 'string' || !m.target || seenPress.has(m.nonce)) return;
         seenPress.add(m.nonce);
@@ -295,7 +310,7 @@ export function usePopupBridge(
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [openHere, onRecord, onPress]);
+  }, [openHere, onRecord, onPress, onRun]);
 }
 
 /** 시험에서만 */

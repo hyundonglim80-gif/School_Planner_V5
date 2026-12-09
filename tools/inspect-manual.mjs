@@ -4,11 +4,13 @@
 //   ■3 항목마다: 설명서가 말하는 자리(단추·칸·창)가 실제 앱에 있고 열리는지 data-*로 본다 + 그 항목이 설명서 창에 열린다.
 //      기능의 자세한 동작은 기능 점검(inspect-events·notes·…)이 맡는다 - 여기서는 '설명서대로 찾아갈 수 있나'.
 //      장 파일(src/features/help/chapters/*.ts)의 모든 주제를 한 번씩 거쳤는지도 센다(새 주제를 더하면 여기도 더한다).
+//   ■4 👣 따라 하기(P70 - 맨 끝에): 날마다 '열어 보기'가 그 창·화면을 연다 + 둘째 날을 그대로 - 설명서에서 연습용 가상 명렬표 받기 → 명렬표 ↑ CSV → 💾 저장 = 3학년 2반 25명
+//      (맨 끝인 까닭: 3학년 2반이 생겨 앞 주제의 학급 셈이 바뀌지 않게 - 학급은 끝에 되돌린다).
 //
 //   npm run emu · npm run seed · npm run dev:emu (켜 둔다) → node tools/inspect-manual.mjs   (MATCH=<정규식>으로 묶음 고르기)
 // 에뮬레이터 teacher(담임)·teacher3(교과)의 개인 공간에 점검 자료(insp_man…)를 심고 끝에 지운다. ⚠️ 에뮬레이터만 건드린다.
 import { readdirSync, readFileSync } from 'node:fs';
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, waitFor } from './lib/probe.mjs';
 
 const r = report();
@@ -146,7 +148,7 @@ try {
     r.section('설명서 창 - 여는 길·목차·찾기·연결·단축키 표');
     await q(sel('header-help')).click();
     r.check(await has(sel('help-window'), 8000), '머리줄 ?로 설명서 창이 열린다');
-    r.check((await count(sel('help-category'))) === 11, '첫 화면에 기능별 분류 11장');
+    r.check((await count(sel('help-category'))) === 12, '첫 화면에 기능별 분류 12장 (P70 👣 따라 하기 더함)');
     r.check((await count(sel('help-tree'))) === 1, '왼쪽 목차가 선다 (넓은 칸)');
     await closeAll();
     await q(sel('more-menu')).click();
@@ -942,6 +944,126 @@ try {
     await q(sel('journal-add')).click();
     r.check(await has(sel('draft-offer'), 5000), "다시 열면 '📝 저장하지 않은 글이 있습니다 - 되살리기 / 버리기'");
     if (await has(sel('draft-discard'), 1000)) await q(sel('draft-discard')).click();
+  });
+
+  // ════════ 2장 👣 따라 하기 (P70 - 맨 끝에: 둘째 날이 3학년 2반을 만든다) ════════
+  /** 설명서를 그 날로 (창 칸 탭이 다른 창 뒤로 숨었으면 앞으로) */
+  const tourHelp = async (id) => {
+    await win('help', { topic: id });
+    return has(`${sel('help-detail', id)} ${sel('help-steps')}`, 6000);
+  };
+  /** 그 단계의 열어 보기를 누른다 (설명서는 옆 칸에 남는다 - 1400 PC) */
+  const tourOpen = async (day, id) => {
+    await tourHelp(day);
+    await q(sel('help-open', id)).click();
+  };
+
+  await topic('tour-start', async () => {
+    await win('help');
+    r.check(await has(sel('help-tour-open')), "설명서 첫 화면 맨 위 '처음이면 - 따라 하기'");
+    await q(sel('help-tour-open')).click();
+    r.check(await has(sel('help-category-view', 'tour')), '누르면 따라 하기 날들');
+    r.check((await count(sel('help-topic'))) === 8, '준비 + 일곱 날 = 여덟 항목');
+    await win('help', { topic: 'tour-start' });
+    r.check((await has(sel('help-link', 'lite'))) && (await has(sel('help-link', 'tour-day7'))), '연습장(SPL5)·연습 자료 지우기 연결');
+  });
+
+  await topic('tour-day1', async () => {
+    r.check(await tourHelp('tour-day1'), '단계 줄');
+    r.check((await count(sel('help-step'))) >= 4 && (await count(sel('help-step-see'))) === (await count(sel('help-step'))), '단계마다 할 일 + 보이는 것');
+    await tourOpen('tour-day1', 'teachingMode');
+    r.check(await waitFor(async () => (await count(sel('teacher-preset'))) === 3, 6000), "열어 보기 → 시간표 창 '교사 유형' 탭");
+    await tourOpen('tour-day1', 'timetable');
+    r.check(await has(sel('timetable-window')), '열어 보기 → ⏰ 시간표 창');
+  });
+
+  await topic('tour-day2', async () => {
+    r.check(await tourHelp('tour-day2'), '단계 줄');
+    const [dl] = await Promise.all([page.waitForEvent('download'), q(sel('help-download', 'practice-roster')).click()]);
+    const csv = readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '');
+    const lines = csv.trim().split(/\r?\n/);
+    r.check(
+      lines[0] === '학년도,학년,반,번호,이름,성별,상태,특이사항' && lines.length === 26 && lines[1] === `${YEAR},3,2,1,가상하늘,여,재학,` && ['연습용_가상_명렬표_3학년_2반.csv', 'download'].includes(dl.suggestedFilename()),
+      `받기 = 명렬표 CSV 모양, 3학년 2반 25명 (${dl.suggestedFilename()})`,
+    );
+    await tourOpen('tour-day2', 'roster');
+    r.check(await has(sel('roster')), '열어 보기 → 🧑‍🤝‍🧑 명렬표');
+    // 앞 묶음(roster-search 등)이 고른 탭이 남아 있을 수 있다 - 단계 글대로 관리 탭에서 ↑ CSV
+    await q(sel('roster-tab', 'manage')).click();
+    r.check(await waitFor(async () => (await count(sel('roster-csv-input'))) > 0), '관리 탭에 ↑ CSV (숨은 파일 칸)');
+    dialogs.seen.length = 0;
+    dialogs.answer = true;
+    await q(sel('roster-csv-input')).setInputFiles({ name: 'practice.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${csv}`, 'utf8') });
+    r.check(
+      await waitFor(async () => (await count(sel('roster-row'))) === 25 && (await q(sel('roster-pick', 'num')).inputValue()) === '2', 8000),
+      '↑ CSV로 올리면 3학년 2반으로 옮겨 25명',
+    );
+    r.check(dialogs.seen.some((m) => m.includes('3학년 2반 (25명) - 새 학급')), "묻는 창에 '3학년 2반 (25명) - 새 학급'");
+    dialogs.answer = false;
+    await q(sel('roster-save')).click();
+    const saved = await waitFor(async () => (await getDoc(A.ref('classes', `${YEAR}-3-2`))).data()?.students?.length === 25, 8000);
+    r.check(saved, `💾 저장 = classes/${YEAR}-3-2 문서에 25명 (끝에 되돌린다)`);
+  });
+
+  await topic('tour-day3', async () => {
+    await tourOpen('tour-day3', 'labels');
+    r.check(await has(sel('labels-window')), '열어 보기 → 🏷️ 라벨 관리');
+    await tourOpen('tour-day3', 'newEvent');
+    r.check(await has(sel('event-panel', 'new')), '열어 보기 → 새 일정 칸');
+    await closeAll();
+    await tourOpen('tour-day3', 'recurring');
+    r.check(await has(sel('event-panel', 'new')), '열어 보기(반복) → 새 일정 칸');
+    await closeAll();
+    await tourOpen('tour-day3', 'scopeMonth');
+    r.check(await has(sel('screen', 'month'), 8000), '열어 보기 → 월간 화면 (설명서는 옆에 남는다)');
+    r.check(await has(sel('help-detail', 'tour-day3')), '설명서는 그대로 열려 있다 (넓은 화면)');
+  });
+
+  await topic('tour-day4', async () => {
+    await go(`#/day/${DAY}`, 'day');
+    await tourOpen('tour-day4', 'newNote');
+    r.check((await has(sel('note-panel', 'new'))) && (await count(sel('checklist-toggle'))) > 0, '열어 보기 → 그날 새 메모 칸 (☑ 체크리스트)');
+    await closeAll();
+    await tourOpen('tour-day4', 'scopeMemo');
+    r.check(await has(sel('screen', 'memo'), 8000), '열어 보기 → 메모 화면');
+  });
+
+  await topic('tour-day5', async () => {
+    await tourOpen('tour-day5', 'progress');
+    r.check((await has(sel('progress-window'))) && (await count(sel('progress-sample'))) === 1 && (await count(sel('progress-csv-open'))) === 1, '열어 보기 → 📘 진도 관리 (⬇️ 예시 CSV·📂 CSV 불러오기)');
+    await closeAll();
+    await tourOpen('tour-day5', 'scopeDay');
+    r.check(await has(sel('screen', 'day'), 8000), '열어 보기 → 하루 화면');
+  });
+
+  await topic('tour-day6', async () => {
+    await go(`#/day/${DAY}`, 'day');
+    await tourOpen('tour-day6', 'attendance');
+    r.check(await has(sel('attendance-panel')), '열어 보기 → 📋 출석부');
+    await closeAll();
+    await tourOpen('tour-day6', 'seating');
+    r.check(await has(sel('seating-window')), '열어 보기 → 🪑 자리표');
+    await closeAll();
+    await tourOpen('tour-day6', 'drawStudent');
+    r.check(await has(sel('seating-window')), '열어 보기 → 🎯 뽑기 (자리표)');
+    await closeAll();
+    await tourOpen('tour-day6', 'studentRecord');
+    r.check(await has(sel('student-record')), '열어 보기 → 🧑‍🎓 학생 기록');
+  });
+
+  await topic('tour-day7', async () => {
+    await tourOpen('tour-day7', 'backup');
+    r.check(await has(sel('backup-window')), '열어 보기 → 💾 백업');
+    await closeAll();
+    await go(`#/day/${DAY}`, 'day');
+    await tourOpen('tour-day7', 'multiSelect');
+    r.check(await has(sel('multi-bar')), '열어 보기 → 여러 개 고르기 막대');
+    await q(sel('multi-end')).click();
+    await tourOpen('tour-day7', 'trash');
+    r.check(await has(sel('trash-window')), '열어 보기 → 🗑️ 휴지통');
+    await closeAll();
+    await tourOpen('tour-day7', 'roster');
+    r.check(await has(sel('roster')), '열어 보기 → 명렬표 (학급 삭제)');
   });
 
   // ── 모든 주제를 거쳤나 ──

@@ -66,3 +66,15 @@ describe('팝업창에 누르기 소식', () => {
     expect(source.postMessage).toHaveBeenCalledWith({ kind: 'sp5-popup', type: 'pressed', nonce: 'n1', ok: true }, origin);
   });
 });
+
+describe("팝업창 설명서의 '열어 보기' (P70)", () => {
+  it("큰 창은 'run' 소식의 기능 id를 onRun으로 넘긴다 - 다른 주소에서 온 소식·id가 글이 아닌 소식은 버린다", () => {
+    const onRun = vi.fn();
+    renderHook(() => usePopupBridge(undefined, undefined, undefined, onRun));
+    const send = (data: unknown, from = origin) => window.dispatchEvent(new MessageEvent('message', { origin: from, data }));
+    send({ kind: 'sp5-popup', type: 'run', id: 'timetable' });
+    send({ kind: 'sp5-popup', type: 'run', id: 'scopeMonth' }, 'https://evil.example');
+    send({ kind: 'sp5-popup', type: 'run', id: 3 });
+    expect(onRun.mock.calls).toEqual([['timetable']]);
+  });
+});
