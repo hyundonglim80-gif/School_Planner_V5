@@ -5,6 +5,7 @@
 //   3) 가져온 일정 → V4가 보낸 것을 이어 맡는다(두 벌이 되지 않는다)
 //   4) 이월 중인 일정 → 오늘로
 //   5) 토큰이 없을 때 저장 → '구글 로그인이 필요합니다' · 닫으면 '📅 못 보낸 일정 1' → 누르면 보낸다
+//      드라이브 권한만 담은 토큰(P71-1 - 로그인은 드라이브만)도 같다: 캘린더를 부르지 않고 묻는다
 //   6) 라벨의 '구글 캘린더'를 끄면 그 라벨로 보낸 것을 지운다
 //   0) 받을 때만 받기(P55-1 첫 화면 JS): 보낼 것이 없으면 보내기·겹쳐 보기·오류 보고 모듈을 받지 않는다 · 라벨 없이 일정 칸에서 따로 켠 일정도 보낸다
 //
@@ -34,7 +35,10 @@ const LABEL = 'inspGcalLabel';
 
 // ── 구글 캘린더 흉내 ──
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
-const google = { tokenOk: true, events: new Map(), seq: 0, calls: 0, cals: new Map([['SP(work)', 'CAL_WORK']]) };
+// 토큰이 담은 권한 (P71-1 - 앱이 tokeninfo의 scope로 캘린더 권한이 있나 본다)
+const SCOPE_DRIVE = 'openid https://www.googleapis.com/auth/drive.file';
+const SCOPE_ALL = `${SCOPE_DRIVE} https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets`;
+const google = { tokenOk: true, scope: SCOPE_ALL, events: new Map(), seq: 0, calls: 0, cals: new Map([['SP(work)', 'CAL_WORK']]) };
 /** 자동 보내기가 보는 SP(work)의 일정 */
 const all = () => [...google.events.values()].filter((e) => e._cal === 'CAL_WORK');
 const inCal = (name) => [...google.events.values()].filter((e) => e._cal === google.cals.get(name));
@@ -42,7 +46,7 @@ const ofItem = (id) => all().filter((e) => e.extendedProperties?.private?.sp_ite
 const bare = (s) => String(s ?? '').replace(/^[‌‍]+/, '');
 async function mockGoogle(ctx) {
   await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) =>
-    route.fulfill({ status: google.tokenOk ? 200 : 400, headers: CORS, json: google.tokenOk ? { expires_in: 3000 } : { error: 'invalid_token' } }),
+    route.fulfill({ status: google.tokenOk ? 200 : 400, headers: CORS, json: google.tokenOk ? { expires_in: 3000, scope: google.scope } : { error: 'invalid_token' } }),
   );
   await ctx.route(/www\.googleapis\.com\/calendar\/v3\//, async (route) => {
     const req = route.request();
@@ -112,7 +116,7 @@ const ov = {
 };
 async function mockOverlay(ctx) {
   await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) =>
-    route.fulfill({ status: ov.tokenOk ? 200 : 400, headers: CORS, json: ov.tokenOk ? { expires_in: 3000 } : { error: 'invalid_token' } }),
+    route.fulfill({ status: ov.tokenOk ? 200 : 400, headers: CORS, json: ov.tokenOk ? { expires_in: 3000, scope: SCOPE_ALL } : { error: 'invalid_token' } }),
   );
   await ctx.route(/www\.googleapis\.com\/calendar\/v3\//, async (route) => {
     const req = route.request();
@@ -569,6 +573,30 @@ try {
   await page.evaluate(() => sessionStorage.setItem('sp5-google-token', 'tok2'));
   await pending.click();
   r.check(await waitFor(() => ofItem(loginId).length === 1, 10000), '누르면 보낸다');
+  r.check(await waitFor(async () => (await pending.count()) === 0, 8000), '보내면 단추가 사라진다');
+
+  r.section('드라이브 권한만 담은 토큰 (P71-1 - 로그인은 드라이브만)');
+  google.scope = SCOPE_DRIVE;
+  const callsBefore = google.calls;
+  // 앞 묶음의 일정 칸(저장 뒤 수정 칸)을 닫고 - 닫기의 늦은 뒤로가기가 새 칸을 닫지 않게 표지판까지 기다린다(PROBES 'ESC로 닫은 바로 뒤')
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await page.locator(sel('event-text-input')).count()) === 0 && !(await page.evaluate(() => history.state?.sp5Sign)), 8000);
+  await page.evaluate(([s, d]) => window.sp5.openWindow('event', { sid: s, date: d }), [sid, DAY]);
+  await page.locator(sel('event-text-input')).fill('구글점검 권한');
+  await pickLabel(page);
+  await noUserActivation(page);
+  await page.locator(sel('event-save')).click();
+  r.check(await waitFor(prompt, 10000), "저장하면 '구글 로그인이 필요합니다' (캘린더 권한이 없다)");
+  await noUserActivation(page, false);
+  r.check(((await page.locator(sel('google-login-reason')).textContent()) ?? '').includes('구글 캘린더'), '까닭 = 구글 캘린더');
+  await page.locator(sel('google-login-close')).click();
+  r.check(await waitFor(pending, 10000), "닫으면 머리줄 '📅 못 보낸 일정'");
+  r.check(google.calls === callsBefore, `드라이브 토큰으로는 구글 캘린더를 부르지 않는다 (${google.calls - callsBefore}번)`);
+  const scopeId = (await madeItems()).find((d) => d.text === '구글점검 권한')?.id;
+  google.scope = SCOPE_ALL;
+  await page.evaluate(() => sessionStorage.setItem('sp5-google-token', 'tok3'));
+  await pending.click();
+  r.check(await waitFor(() => ofItem(scopeId).length === 1, 10000), '캘린더 권한을 받은 뒤 누르면 보낸다');
   r.check(await waitFor(async () => (await pending.count()) === 0, 8000), '보내면 단추가 사라진다');
 
   r.section('손으로 보내기 (병합·교체)');

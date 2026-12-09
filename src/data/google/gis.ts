@@ -10,16 +10,12 @@
 //   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고만 이 기기에 둔다(hint).
 //   - 로그인 도구(accounts.google.com/gsi/client)는 처음 구글 일을 할 때 받는다 - 라이트는 열 때 밖으로 나가지 않는다.
 
+import { hasScope, NEED_SCOPES, type GoogleNeed } from './scopes';
+
 export const LITE_GOOGLE_CLIENT_ID = '906471951519-dbfvjplt9ule9gaau27mnqmkhqag3j4n.apps.googleusercontent.com';
 
-/** 무엇에 쓰는 토큰인가 */
-export type GoogleNeed = 'drive' | 'calendar' | 'sheets';
-
-export const NEED_SCOPES: Readonly<Record<GoogleNeed, string>> = {
-  drive: 'https://www.googleapis.com/auth/drive.file',
-  calendar: 'https://www.googleapis.com/auth/calendar',
-  sheets: 'https://www.googleapis.com/auth/spreadsheets',
-};
+// 권한 이름·확인은 SP5와 함께 쓴다 (P71-1 - ./scopes)
+export { hasScope, NEED_SCOPES, type GoogleNeed };
 
 /** 처음 창에서 늘 묻는 것 (민감하지 않은 권한만) */
 const BASE_SCOPES = [NEED_SCOPES.drive, 'email'];
@@ -36,9 +32,6 @@ export class GisError extends Error {
     this.fail = fail;
   }
 }
-
-/** 토큰이 그 일에 쓸 권한을 담았나 (권한 글은 빈칸으로 나뉜다) */
-export const hasScope = (scope: string | undefined, need: GoogleNeed) => (scope ?? '').split(/\s+/).includes(NEED_SCOPES[need]);
 
 // ── GIS 꾸러미 (구글이 주는 것 중 쓰는 만큼) ──
 interface TokenResponse {

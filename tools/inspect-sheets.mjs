@@ -28,7 +28,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const sheets = new Map(); // id → { title, tabs: Map(title → values) }
 let seq = 0;
 async function mockSheets(ctx) {
-  await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) => route.fulfill({ status: 200, headers: CORS, json: { expires_in: 3000 } }));
+  await ctx.route(/oauth2\.googleapis\.com\/tokeninfo/, (route) => route.fulfill({ status: 200, headers: CORS, json: { expires_in: 3000, scope: 'openid https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets' } }));
   await ctx.route(/sheets\.googleapis\.com\/v4\/spreadsheets/, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });

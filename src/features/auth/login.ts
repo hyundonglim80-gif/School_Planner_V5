@@ -14,11 +14,12 @@ import { stopPrefsSync } from '../../app/prefs';
 import { wipeClipboard } from '../../data/clipboard';
 import { wipeDrafts } from '../../data/drafts';
 import { wipeGcalCache } from '../../data/gcalOverlayStore';
+import { GRANTED_SCOPES_PARAM } from '../../data/google/scopes';
 import { keepGoogleToken } from '../../data/google/token';
 import { wipeMirror } from '../../data/mirror/sync';
 import { forgetPushOnLogout } from '../../data/push';
 
-/** 구글 액세스 토큰을 챙겨 둔다(드라이브·캘린더·시트 - data/google/token이 쓴다) */
+/** 구글 액세스 토큰을 챙겨 둔다(드라이브 - 전에 허락했으면 캘린더·시트도 · data/google/token이 쓴다) */
 function keepAccessToken(result: UserCredential | null) {
   const token = result ? GoogleAuthProvider.credentialFromResult(result)?.accessToken : undefined;
   if (token) keepGoogleToken(token);
@@ -54,7 +55,8 @@ export function useGoogleLogin() {
     setSigningIn(true);
     try {
       // try 안에 둔다 - 밖에서 실패하면 finally를 못 타 단추가 영영 잠긴다(V4).
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
+      // 전에 허락한 캘린더·시트 권한도 토큰에 (로그인은 드라이브만 묻는다 - P71-1, data/google/scopes)
+      googleProvider.setCustomParameters({ prompt: 'select_account', ...GRANTED_SCOPES_PARAM });
       keepAccessToken(await signInWithPopup(auth, googleProvider));
     } catch (error) {
       const code = errorCode(error);
