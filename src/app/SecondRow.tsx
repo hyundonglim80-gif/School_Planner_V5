@@ -28,9 +28,18 @@ const SEMESTERS: Array<{ id: SemesterFilter; label: string }> = [
  * 하루 화면 날짜 글 - 폭 400px 아래 휴대폰에서는 '2026년 '을 숨긴다(P57-2 - 360에서 글이 142px라 둘째 줄이 25px 모자랐다).
  * 숨기기만 해 글(textContent)은 그대로다 - 머리줄 접기 손잡이·점검이 견준다.
  */
-function DateLabelText({ label, day }: { label: string; day: boolean }) {
+function DateLabelText({ label, day, short }: { label: string; day: boolean; short: boolean }) {
   const m = day ? /^(\d{4}년 )(.+)$/.exec(label) : null;
   if (!m) return <>{label}</>;
+  // 옆에 D-Day 칩이 서면 휴대폰은 '12/11 (금)'(P76 - 360에서 날짜 묶음이 아랫줄로 꺾였다). 짧은 글은 CSS content로 그려 글(textContent)은 그대로.
+  const s = short ? /^(\d+)월 (\d+)일 (.+)$/.exec(m[2]) : null;
+  if (s)
+    return (
+      <>
+        <span className="max-sm:hidden">{m[1]}{m[2]}</span>
+        <span data-date-short className="sm:hidden before:content-[attr(data-short)]" data-short={`${s[1]}/${s[2]} ${s[3]}`} />
+      </>
+    );
   return (
     <>
       <span className="max-[400px]:hidden">{m[1]}</span>
@@ -140,7 +149,7 @@ export default function SecondRow() {
             className="text-sm sm:text-base font-extrabold text-slate-800 hover:text-primary transition-colors cursor-pointer select-none text-center whitespace-nowrap px-1"
             title={withShortcut('오늘 날짜로 돌아가기', 'dateToday')}
           >
-            <DateLabelText label={dateLabel(nav.scope, nav.date)} day={nav.scope === 'day'} />
+            <DateLabelText label={dateLabel(nav.scope, nav.date)} day={nav.scope === 'day'} short={!!dayDDay} />
           </button>
           <MiniCalendarPicker date={nav.date} onSelectDate={setDate} />
         </div>
