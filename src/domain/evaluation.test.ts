@@ -13,6 +13,7 @@ import {
   evalStudentsOf,
   evalValuesChanges,
   filterEvals,
+  pastEvalsOf,
   groupCourseEvals,
   groupsByNumber,
   hasScoreCuts,
@@ -334,5 +335,22 @@ describe('점수 기준 조사표를 읽는 곳 (P46-2)', () => {
     expect(rows[1]).toEqual(['', '', '단원평가', '점수', '사유']);
     expect(rows[2]).toEqual(['1', '가람', '보통', '7', '발표']);
     expect(rows[3]).toEqual(['2', '나래', '', '결석', '']);
+  });
+});
+
+describe('지난 조사표 (P79 - 수업 카드 📊 지난 n)', () => {
+  const evs = [
+    { id: 'a', classId: 'c1', subject: '과학', date: '2026-04-01' },
+    { id: 'b', classId: 'c1', subject: '과학', date: '2026-05-01' },
+    { id: 'c', classId: 'c1', subject: '국어', date: '2026-04-01' },
+    { id: 'd', classId: 'c2', subject: '과학', date: '2026-04-01' },
+    { id: 'e', classId: 'c1', date: '2026-04-01' },
+  ];
+  it('그 학급·그 과목으로 그날보다 앞선 것만', () => {
+    expect(pastEvalsOf(evs, { classId: 'c1', subject: '과학', date: '2026-05-01' }).map((e) => e.id)).toEqual(['a']);
+    expect(pastEvalsOf(evs, { classId: 'c1', subject: ' 과학 ', date: '2026-06-01' }).map((e) => e.id)).toEqual(['a', 'b']);
+  });
+  it('과목이 비면 없다', () => {
+    expect(pastEvalsOf(evs, { classId: 'c1', subject: '', date: '2026-06-01' })).toEqual([]);
   });
 });

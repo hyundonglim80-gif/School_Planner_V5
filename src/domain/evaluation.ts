@@ -286,6 +286,16 @@ export interface EvalFilter {
   type?: EvalType | '';
 }
 
+/**
+ * 그 수업보다 앞서 그 학급·그 과목으로 쓴 조사표 (P79 - 수업 카드 '📊 지난 n' 칩).
+ * 학급은 학년도마다 따로라 학년도를 따로 보지 않는다. 과목이 비면 없다(무엇의 지난 조사표인지 모른다).
+ */
+export function pastEvalsOf<T extends Pick<EvalDoc, 'classId' | 'subject' | 'date'>>(evals: readonly T[], at: { classId: string; subject: string; date: string }): T[] {
+  const subject = at.subject.trim();
+  if (!subject) return [];
+  return evals.filter((ev) => ev.classId === at.classId && (ev.subject ?? '').trim() === subject && ev.date < at.date);
+}
+
 export function filterEvals<T extends Pick<EvalDoc, 'subject' | 'date' | 'type'>>(evals: readonly T[], filter: EvalFilter, schoolYear: number, terms?: SchoolTerms | null): T[] {
   return evals.filter((ev) => {
     if (filter.subject) {

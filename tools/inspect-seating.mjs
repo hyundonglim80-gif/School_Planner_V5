@@ -354,6 +354,7 @@ try {
     (await float3.locator(sel('class-tools', C3)).count()) === 1 && (await float3.locator(sel('subject-attendance', 3)).count()) === 1,
     '🪑·🎯·🙋(적힌 것 없음)은 떠 있는 묶음 안',
   );
+  r.check((await float3.locator(sel('lesson-photos', 3)).count()) === 1, '📷 학생 사진도 떠 있는 묶음 안 (P79)');
   r.check(await waitFor(async () => (await opacity(float3)) === '0', 3000), '마우스를 올리기 전에는 🪑·🎯·🙋 숨김');
   r.check((await float3.evaluate((el) => getComputedStyle(el).position)) === 'absolute', '묶음은 카드 위에 떠 있다 (position absolute)');
   // 숨은 동안 첫 줄 글 칸이 카드 폭을 거의 다 쓴다 - 예전에는 숨은 단추 여섯(🙋 출결·🪑·🎯·📊·🔗·✏️)이 170px쯤 차지했다
@@ -370,9 +371,19 @@ try {
   r.check(await waitFor(ed), "교시를 누르면 오른쪽 'N교시 수정' 칸");
   r.check(
     (await ed.locator(sel('lesson-panel-evals')).count()) === 1 &&
-      (await ed.locator(sel('lesson-panel-tool')).evaluateAll((els) => els.map((e) => e.getAttribute('data-lesson-panel-tool')).join())) === 'attendance,seating,drawStudent',
-    '수정 칸에 📊 조사표·🙋 출결·🪑 자리표·🎯 뽑기',
+      (await ed.locator(sel('lesson-panel-tool')).evaluateAll((els) => els.map((e) => e.getAttribute('data-lesson-panel-tool')).join())) === 'attendance,seating,drawStudent,photos',
+    '수정 칸에 📊 조사표·🙋 출결·🪑 자리표·🎯 뽑기·📷 사진',
   );
+  // 📷 학생 사진 (P79) - 그 반 학생을 사진 칸으로, 찾기 칸(이름·초성·번호)
+  await ed.locator(sel('lesson-panel-tool', 'photos')).click();
+  const photosWin = p3.page.locator(sel('class-photos-window', C3));
+  r.check(await waitFor(photosWin, 8000), '수정 칸 📷 = 그 반 학생 사진 창');
+  const tileCount = await photosWin.locator(sel('class-photo-tile')).count();
+  r.check(tileCount > 0, `학생 사진 칸 ${tileCount}개 (재학생)`);
+  await photosWin.locator(sel('class-photos-search')).fill('1');
+  r.check(await waitFor(async () => (await photosWin.locator(sel('class-photo-tile')).count()) === 1, 3000), "찾기 '1' = 1번 한 명");
+  await p3.page.locator(`[data-popup-frame]:has(${sel('class-photos-window', C3)}) [data-close]`).click();
+  r.check(await waitFor(ed), '사진 창을 닫으면 수정 칸이 다시 보인다');
   await ed.locator(sel('lesson-panel-tool', 'seating')).click();
   r.check(await waitFor(p3.page.locator(sel('seating-window', C3)), 8000), '수정 칸 🪑 = 그 반 자리표');
   // 자리표도 오른쪽 칸의 탭 - 수정 칸은 숨은 탭으로 남고, 자리표를 닫으면 다시 보인다

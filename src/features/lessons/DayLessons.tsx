@@ -45,14 +45,16 @@ import { useFocusReveal } from '../search/focus';
 import { useClasses } from '../class/classes';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { openSeating } from '../seating/open';
+import { openClassPhotos } from '../photos/open';
+import { useLessonClassOf } from './lessonClass';
 import { reorderDragProps } from '../../ui/reorderDrag';
 import { swapLessons } from './actions';
 import { openLessonPanel } from './open';
 import { useClassColorOf, useTeaching } from './teaching';
 import { cachedSubjects, useLessonSource, useLessonsLoading } from './useLessons';
-import { evalCountsByPlace } from '../../domain/evaluation';
-import { useEvalsOn } from '../evaluations/evalData';
-import { openEvaluation } from '../evaluations/open';
+import { evalCountsByPlace, pastEvalsOf } from '../../domain/evaluation';
+import { useEvaluations, useEvalsOn } from '../evaluations/evalData';
+import { openEvalOverview, openEvaluation } from '../evaluations/open';
 import { shortcutTarget } from '../../ui/shortcutTarget';
 import { isShortcutId } from '../../domain/shortcuts';
 import { pressKeys } from '../../ui/pressKeys';
@@ -148,6 +150,10 @@ export default function DayLessons({ date }: { date: string }) {
   const inPersonal = !!sid && sid === personalSid;
   // 교시마다 조사표 수 (📊n - P7-4)
   const evalCounts = evalCountsByPlace(useEvalsOn(date, sid));
+  // 수업의 학급 (P79 - 📷 학생 사진·📊 지난 조사표): 교과 모드 칸의 반, 반이 없으면 담임반
+  const lessonClassOf = useLessonClassOf(date, sid);
+  // 학급 도구는 개인 공간에서만이라 내 조사표만 센다
+  const myEvals = useEvaluations(personalSid);
   // 교과 출결 (P7-2): 칸의 반 → 그 학년도 명렬표의 학급
   const { classes } = useClasses();
   const subjectAtt = useDocs('subjectAttendance', personalSid ?? '');
@@ -323,11 +329,16 @@ export default function DayLessons({ date }: { date: string }) {
             const id = lessonLinkId(date, n);
             // 교과 모드에서 칸 글자에 반이 있으면('5-2 과학') 반을 크게, 막대는 반 색. 반이 없는 칸('창체')은 그대로
             const slot = isClassUnit && c.subject ? parseSlot(c.subject) : null;
-            const slotClass = slot?.cls && inPersonal ? classes.find((k) => k.year === schoolYear && classLabelOf(k) === slot.cls) : undefined;
+            // 수업의 학급 (P79): 칸에 적힌 반이면 반 도구·교과 출결도 그 반 (lessonClass - 같은 셈)
+            const lessonClass = lessonClassOf(c.subject);
+            const slotClass = lessonClass?.fromSlot ? lessonClass.cls : undefined;
             const attSummary = slotClass ? periodSummary(readSubjectPeriods(subjectAtt[subjectAttendanceDocId(slotClass.id, date)]?.periods)[String(n)]) : '';
             const evalCount = evalCounts[String(n)] ?? 0;
             const openAtt = () => slotClass && openSubjectAttendanceCell({ classId: slotClass.id, date, n, subject: slot?.subject });
             const openEval = () => sid && openEvaluation({ sid, date, place: String(n), slot: c.subject });
+            const classLabel = lessonClass ? `${lessonClass.cls.grade}-${lessonClass.cls.num}` : '';
+            // 그 반·그 과목으로 이 날 전에 쓴 조사표 (P79 사용자 요청 '수업에서 그 학급의 이전 작성 조사표를 볼 수 있는 칩')
+            const pastEvalCount = lessonClass ? pastEvalsOf(myEvals, { classId: lessonClass.cls.id, subject: lessonClass.subject, date }).length : 0;
 
             // 빈 비고(준비물)는 그리지 않는다(비면 한 줄 카드 - 휴대폰에서도 아래 일정 칸이 금방 나온다)
             const isNow = nowState?.kind === 'during' && nowState.period === n;
@@ -499,9 +510,40 @@ export default function DayLessons({ date }: { date: string }) {
                             <Glyph e="📊" />{evalCount}
                           </button>
                         )}
+                        {lessonClass && pastEvalCount > 0 && (
+                          <button
+                            type="button"
+                            data-lesson-past-evals={n}
+                            data-past-eval-count={pastEvalCount}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEvalOverview({ classId: lessonClass.cls.id, subject: lessonClass.subject });
+                            }}
+                            className="shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                            title={`${classLabel} ${lessonClass.subject} 지난 조사표 ${pastEvalCount}건 - 모아 보기`}
+                          >
+                            <Glyph e="📊" /> 지난 {pastEvalCount}
+                          </button>
+                        )}
                       </div>
                       {/* 떠 있는 단추 묶음 (P41-2 - PC만, 마우스를 올리거나 키보드 초점일 때 - 자리를 차지하지 않는다 · P58-1 첫 줄 가운데에 불투명 바탕으로 겹쳐 그 줄을 덮는다) */}
                       <div data-lesson-tools={n} className={FLOAT_TOOLS_ROW}>
+                        {/* 📷 그 반 학생 사진 (P79 - 교과 모드 반·담임반) */}
+                        {lessonClass && (
+                          <button
+                            type="button"
+                            data-lesson-photos={n}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openClassPhotos({ classId: lessonClass.cls.id });
+                            }}
+                            title={`${classLabel} 학생 사진`}
+                            aria-label={`${classLabel} 학생 사진`}
+                            className={TOOL_BTN}
+                          >
+                            <Glyph e="📷" />
+                          </button>
+                        )}
                         {slotClass && !attSummary && (
                           <button
                             type="button"

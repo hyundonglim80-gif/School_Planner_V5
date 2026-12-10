@@ -56,8 +56,16 @@ export default function EvalOverviewWindow({ params, close, raise }: WindowProps
   const year = academicYearOf(today);
   const withStudents = classes.filter((c) => c.students.length > 0);
   const cls = classes.find((c) => c.id === chosen) ?? classes.find((c) => c.id === hubClass) ?? withStudents.find((c) => c.year === year) ?? withStudents[0] ?? classes[0] ?? null;
-  const [filter, setFilter] = useState<EvalFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useState<EvalFilter>(() => (params?.subject ? { ...EMPTY_FILTER, subject: params.subject } : EMPTY_FILTER));
   const [view, setView] = useState<'class' | 'course'>('class');
+  // 다시 열면(수업 카드 '📊 지난 n' - 다른 반·과목) 학급·교과를 따라간다
+  const [seenAt, setSeenAt] = useState(params?.at);
+  if (params?.at !== seenAt) {
+    setSeenAt(params?.at);
+    if (params?.classId) setChosen(params.classId);
+    setFilter(params?.subject ? { ...EMPTY_FILTER, subject: params.subject } : EMPTY_FILTER);
+    setView('class');
+  }
   const showCourse = isClassUnit && view === 'course';
 
   const chooseClass = (id: string) => {
