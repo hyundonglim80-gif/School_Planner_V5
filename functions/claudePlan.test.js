@@ -242,3 +242,14 @@ test('답 알림에 실을 값 - 메모 id와 상태뿐, 글은 없다 (P23-3)',
   for (const k of Object.keys(data)) assert.equal(isReservedDataKey(k), false, k);
   for (const v of Object.values(data)) assert.equal(typeof v, 'string');
 });
+
+test('기능을 끄면 (12-10) - 살아 있는 잠긴 Claude요청 메모 라벨만 모두 걷는다', async () => {
+  const { claudeLabelsToRetire, CLAUDE_REQUEST_OFF } = await import('./claudePlan.js');
+  assert.equal(CLAUDE_REQUEST_OFF, true);
+  const l = (id, more = {}) => ({ id, kind: 'note', name: 'Claude요청', system: 'claudeRequest', deletedAt: null, ...more });
+  assert.deepEqual(
+    claudeLabelsToRetire([l('a'), l('b'), l('gone', { deletedAt: 1 }), l('plain', { system: undefined }), l('ev', { kind: 'event' })]),
+    ['a', 'b'],
+  );
+  assert.deepEqual(claudeLabelsToRetire(null), []);
+});

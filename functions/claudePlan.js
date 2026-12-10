@@ -265,3 +265,13 @@ export function planClaudeLabel(labels) {
   if (gone) return { action: 'restore', id: gone.id };
   return { action: 'create', order: orderAfterLast(live.map((l) => l.order)) };
 }
+
+// ───────────── 메모로 Claude 요청 끄기 (12-10 사용자 - '라벨과 메모 요청 기능 모두 끄기') ─────────────
+
+/** 꺼 두었나 - 켜면 🤖 요청을 다시 받고 정한 계정에 라벨을 다시 둔다(그때는 휴지통의 라벨이 되살아난다) */
+export const CLAUDE_REQUEST_OFF = true;
+
+/** 끌 때 휴지통으로 보낼 라벨 - 그 계정의 살아 있는 잠긴 'Claude요청' 메모 라벨 id (겹친 것도 모두) */
+export function claudeLabelsToRetire(labels) {
+  return (labels ?? []).filter((l) => l && l.kind === 'note' && !l.deletedAt && l.system === CLAUDE_LABEL_SYSTEM).map((l) => l.id);
+}
