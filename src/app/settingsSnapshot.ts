@@ -56,6 +56,7 @@ export function currentLocalPrefs(): LocalPrefs {
     dayPage: board.dayPage,
     memoNavWidth: panes.memoNav,
     helpTocWidth: panes.helpToc,
+    dayTopHeight: panes.dayTop,
     rightPanelWidth: layout.rightPanelWidth,
     theme: readThemeMode(),
     contrast: readContrast(),
@@ -84,6 +85,7 @@ function applyLocalPrefs(p: LocalPrefs) {
   if (p.dayPage !== now.dayPage) setBoardSplit('dayPage', p.dayPage);
   if (p.memoNavWidth !== now.memoNavWidth) setPaneWidth('memoNav', p.memoNavWidth);
   if (p.helpTocWidth !== now.helpTocWidth) setPaneWidth('helpToc', p.helpTocWidth);
+  if (p.dayTopHeight !== now.dayTopHeight) setPaneWidth('dayTop', p.dayTopHeight);
   if (p.rightPanelWidth !== now.rightPanelWidth) setRightPanelWidth(p.rightPanelWidth);
   if (p.theme !== now.theme) setThemeMode(p.theme);
   if (p.contrast !== now.contrast) setContrast(p.contrast);

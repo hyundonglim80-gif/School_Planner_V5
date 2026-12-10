@@ -2,7 +2,8 @@
 //   끌어서 폭 · 두 번 누르면 기본(onCommit(null)) · 초점을 두고 화살표 ±8px · PageUp/PageDown ±40px · Home/End 끝까지 (role="separator").
 //   SplitPane은 두 칸의 비율(%)이고, 이것은 왼쪽 칸 하나의 폭(px)이다 - 오른쪽 본문은 남은 폭을 다 쓴다.
 //   끄는 동안은 왼쪽 칸(target)의 CSS 변수(cssVar)만 바꾸고 놓을 때 한 번 알린다 - 칸 안 목록이 끌 때마다 다시 그려지지 않게.
-//   본문은 keepPx 이상 남긴다. data-split-handle을 달아 경계선에서 시작한 밀기가 화면을 넘기지 않는다(app/useGlobalGestures).
+//   axis 'y' = 위 칸 하나의 높이(px) - 하루 화면 위 칸(수업·일정) | 메모 칸(P73-3). 가로 경계선, 위아래로 끈다.
+//   본문은 keepPx 이상 남긴다(폭만 - 높이는 화면이 스크롤하므로 max까지). data-split-handle을 달아 경계선에서 시작한 밀기가 화면을 넘기지 않는다(app/useGlobalGestures).
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { SPLIT_HANDLE_PX } from './splitRatio';
 
@@ -25,19 +26,26 @@ interface Props {
   /** 가운데 가는 줄의 자리 (긴 칸에서는 sticky로 화면 안에 둔다) */
   barClassName?: string;
   style?: CSSProperties;
+  /** 'x' = 왼쪽 칸 폭(기본) · 'y' = 위 칸 높이 */
+  axis?: 'x' | 'y';
 }
 
 const STEP: Record<string, number> = { ArrowLeft: -8, ArrowUp: -8, ArrowRight: 8, ArrowDown: 8, PageUp: -40, PageDown: 40, Home: -10000, End: 10000 };
 
-export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 320, onCommit, label, className = '', barClassName = '', style }: Props) {
+export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 320, onCommit, label, className = '', barClassName = '', style, axis = 'x' }: Props) {
+  const y = axis === 'y';
   const handleRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; w: number } | null>(null);
+  const at = (e: { clientX: number; clientY: number }) => (y ? e.clientY : e.clientX);
   const drag = useRef<number | null>(null);
 
-  const widthNow = () => target.current?.getBoundingClientRect().width ?? min;
+  const widthNow = () => {
+    const r = target.current?.getBoundingClientRect();
+    return r ? (y ? r.height : r.width) : min;
+  };
   const clamp = (px: number) => {
     const box = target.current?.parentElement;
-    const room = box ? box.clientWidth - keepPx : max;
+    const room = box && !y ? box.clientWidth - keepPx : max;
     return Math.round(Math.max(min, Math.min(max, room, px)));
   };
   const show = (px: number) => {
@@ -69,17 +77,17 @@ export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 3
       ref={handleRef}
       role="separator"
       tabIndex={0}
-      aria-orientation="vertical"
+      aria-orientation={y ? 'horizontal' : 'vertical'}
       aria-label={label}
       aria-valuemin={min}
       aria-valuemax={max}
       title="끌어서 크기 조절 · 두 번 눌러 기본 크기"
       data-split-handle={name}
-      className={`group shrink-0 touch-none flex justify-center rounded-full outline-none cursor-col-resize focus-visible:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary/50 ${className}`}
-      style={{ width: SPLIT_HANDLE_PX, ...style }}
+      className={`group shrink-0 touch-none flex justify-center rounded-full outline-none ${y ? 'cursor-row-resize items-center' : 'cursor-col-resize'} focus-visible:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary/50 ${className}`}
+      style={{ [y ? 'height' : 'width']: SPLIT_HANDLE_PX, ...style }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
-        start.current = { x: e.clientX, w: widthNow() };
+        start.current = { x: at(e), w: widthNow() };
         drag.current = null;
         e.currentTarget.setPointerCapture?.(e.pointerId);
         document.body.style.userSelect = 'none';
@@ -88,7 +96,7 @@ export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 3
       onPointerMove={(e) => {
         const s = start.current;
         if (!s) return;
-        const px = clamp(s.w + e.clientX - s.x);
+        const px = clamp(s.w + at(e) - s.x);
         drag.current = px;
         show(px);
       }}
@@ -101,7 +109,7 @@ export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 3
         onCommit(null);
       }}
     >
-      <div className={`w-0.5 h-10 rounded-full bg-slate-200 group-hover:bg-primary/60 group-focus-visible:bg-primary transition-colors ${barClassName}`} />
+      <div className={`${y ? 'h-0.5 w-10' : 'w-0.5 h-10'} rounded-full bg-slate-200 group-hover:bg-primary/60 group-focus-visible:bg-primary transition-colors ${barClassName}`} />
     </div>
   );
 }

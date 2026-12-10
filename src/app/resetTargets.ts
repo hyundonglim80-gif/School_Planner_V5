@@ -31,8 +31,8 @@ export function resetPanelWidth(_side: 'left' | 'right'): number | null {
 }
 
 /** 화면 안 왼쪽 칸 폭(메모 화면 라벨 칸·설명서 차례 - P73-2)의 초기화 값 (px, null = 앱 기본) */
-export function resetPaneWidthOf(key: 'memoNav' | 'helpToc'): number | null {
+export function resetPaneWidthOf(key: 'memoNav' | 'helpToc' | 'dayTop'): number | null {
   const local = values()?.local;
   if (!local) return null;
-  return (key === 'memoNav' ? local.memoNavWidth : local.helpTocWidth) ?? null;
+  return (key === 'memoNav' ? local.memoNavWidth : key === 'helpToc' ? local.helpTocWidth : local.dayTopHeight) ?? null;
 }
