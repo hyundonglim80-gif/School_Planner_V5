@@ -10,7 +10,7 @@
 //   한 구역에 처음 PAGE장, '더 보기'로 더 (가져온 V4 기록이 많다). 카드는 하루 메모 칸과 같은 EntryCard(완료·★·▲▼·체크 줄·접기·✏️·🗑️).
 // - 완료 구역 '🗑️ 전체 비우기' = 지운 표시 여럿 한 묶음 + 안내의 되돌리기(V4는 묻고 휴지통으로).
 // - 라벨이 없는 메모가 있으면 위에 안내 - '메모' 라벨 붙이기(라벨로 보기에서도 찾게, V4).
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { addEscapeAction } from '../../app/keys';
 import { setDate, setScope } from '../../app/nav';
 import { openWindow } from '../../app/windows';
@@ -27,6 +27,9 @@ import { deleteNote, deleteNotes, labelNotes, moveMemoOnScreen, setNoteDone, set
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import EntryCard from '../notes/EntryCard';
 import MemoListRow from './MemoListRow';
+import { PANE_WIDTH_LIMITS, setPaneWidth, usePaneWidth } from '../../app/paneWidths';
+import { resetPaneWidthOf } from '../../app/resetTargets';
+import WidthHandle from '../../ui/WidthHandle';
 import { useMemoView } from './memoView';
 import type { MemoSortKey } from './memoSort';
 import { openLinker, openLinkViewer } from '../links/open';
@@ -110,6 +113,9 @@ export default function MemoScreen() {
   // 카드 / 목록 (머리줄 그림 단추 - 이 기기 기억)
   const view = useMemoView((s) => s.view);
   const listRef = useRef<HTMLElement>(null);
+  // 왼쪽 라벨 칸 폭 (P73-2 - PC, 경계선을 끌어 바꾼 폭 · 이 기기에)
+  const navRef = useRef<HTMLDivElement>(null);
+  const navWidth = usePaneWidth('memoNav');
   const counted = useColumnCount(listRef, MIN_COLUMNS);
   const columns = cardColumns(cappedColumns(cardCols, counted.fit, counted.count), counted.count);
   const [activeOpen, setActiveOpen] = useState(true);
@@ -319,10 +325,13 @@ export default function MemoScreen() {
         {/* 왼쪽 칸: 목록이 길어도 머리줄 바로 아래 멈춰 서고, 라벨이 많으면 그 안에서만 스크롤 (V4).
             휴대폰에서 '위 칩 줄'(P59-1 환경설정 화면 배치)이면 카드 위에 칩을 한 흐름으로 - 카드가 화면 폭을 다 쓴다 */}
         <div
+          ref={navRef}
+          data-memo-nav
+          style={navWidth && !navTop ? ({ '--memo-nav-w': `${navWidth}px` } as CSSProperties) : undefined}
           className={
             navTop
               ? 'flex items-start gap-2'
-              : 'w-29 sm:w-44 shrink-0 flex flex-col gap-2 sm:gap-3 sticky top-[calc(var(--app-header-h,64px)+12px)] max-h-[calc(100dvh-var(--app-header-h,64px)-96px)] sm:max-h-[calc(100dvh-var(--app-header-h,64px)-32px)]'
+              : 'w-29 sm:w-[var(--memo-nav-w,11rem)] shrink-0 flex flex-col gap-2 sm:gap-3 sticky top-[calc(var(--app-header-h,64px)+12px)] max-h-[calc(100dvh-var(--app-header-h,64px)-96px)] sm:max-h-[calc(100dvh-var(--app-header-h,64px)-32px)]'
           }
         >
           <button
@@ -370,6 +379,20 @@ export default function MemoScreen() {
             </p>
           </nav>
         </div>
+        {!navTop && (
+          // 라벨 칸 | 카드 경계선 - PC만(휴대폰은 좁아 라벨 칸 폭 그대로). 두 칸 사이 간격(gap)을 당겨 경계선이 그 간격 가운데에 선다
+          <WidthHandle
+            name="memo-nav"
+            target={navRef}
+            cssVar="--memo-nav-w"
+            min={PANE_WIDTH_LIMITS.memoNav.min}
+            max={PANE_WIDTH_LIMITS.memoNav.max}
+            onCommit={(px) => setPaneWidth('memoNav', px ?? resetPaneWidthOf('memoNav'))}
+            label="라벨 칸 · 메모 칸 크기"
+            className="hidden sm:flex self-stretch -mx-3"
+            barClassName="sticky top-[calc(var(--app-header-h,64px)+48px)]"
+          />
+        )}
 
         <section ref={listRef} {...reorderAttr} className="flex-1 min-w-0 bg-white rounded-xl border border-slate-200/80 shadow-xs p-2 sm:p-5">
           {!loaded && memos.length === 0 ? (

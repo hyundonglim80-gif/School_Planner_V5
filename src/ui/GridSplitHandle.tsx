@@ -107,7 +107,7 @@ export default function GridSplitHandle({ name, axis, ratio, onCommit, template,
       aria-valuenow={Math.round(ratio)}
       title="끌어서 크기 조절 · 두 번 눌러 기본 크기"
       data-split-handle={name}
-      className={`group z-10 print:hidden touch-none flex items-center justify-center rounded-full outline-none focus-visible:bg-primary/15 ${
+      className={`group z-10 print:hidden touch-none flex items-center justify-center rounded-full outline-none focus-visible:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary/50 ${
         col ? 'cursor-col-resize' : 'cursor-row-resize'
       }`}
       style={style}

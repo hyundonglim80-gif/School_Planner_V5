@@ -58,6 +58,9 @@ export interface LocalPrefs {
   boardWeek: number | null;
   /** 하루 화면 수업 | 일정 경계선 (app/boardPrefs dayPage - %, null = 기본, P73) */
   dayPage: number | null;
+  /** 메모 화면 라벨 칸·설명서 차례 폭 (app/paneWidths - px, null = 기본, P73-2) */
+  memoNavWidth: number | null;
+  helpTocWidth: number | null;
   /** 창 칸 폭(왼쪽 클립보드 칸은 P47-1에 없앴다) (app/layoutPrefs - px, null = 기본) */
   rightPanelWidth: number | null;
   /** 화면 밝기 (app/theme - 정하지 않았으면 어둡게) */
@@ -94,6 +97,8 @@ export const LOCAL_PREFS: SettingsSpec<LocalPrefs> = {
   boardMonth: ratioField,
   boardWeek: ratioField,
   dayPage: ratioField,
+  memoNavWidth: widthField,
+  helpTocWidth: widthField,
   rightPanelWidth: widthField,
   theme: oneOfField<LocalPrefs['theme']>('dark', ['light', 'dark', 'system']),
   contrast: boolField(false),
