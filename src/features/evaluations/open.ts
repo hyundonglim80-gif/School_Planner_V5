@@ -30,7 +30,7 @@ export const EVAL_OVERVIEW = 'evalOverview';
 
 export interface EvalOverviewParams {
   classId?: string;
-  /** 처음 고를 교과 (P79 - 수업 카드 '📊 지난 n'이 그 수업 과목으로 연다) */
+  /** 처음 고를 교과 (P79 - 수업 카드 '📊 학급 n'이 그 수업 과목으로 연다 - P80 그 과목 조사표가 있을 때만) */
   subject?: string;
   /** 연 때 - 열려 있는 창을 다시 열면 학급·교과를 다시 맞춘다 */
   at?: number;

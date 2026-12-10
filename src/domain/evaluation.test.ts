@@ -13,7 +13,8 @@ import {
   evalStudentsOf,
   evalValuesChanges,
   filterEvals,
-  pastEvalsOf,
+  classEvalsOf,
+  evalSubjectFilterOf,
   groupCourseEvals,
   groupsByNumber,
   hasScoreCuts,
@@ -338,19 +339,22 @@ describe('점수 기준 조사표를 읽는 곳 (P46-2)', () => {
   });
 });
 
-describe('지난 조사표 (P79 - 수업 카드 📊 지난 n)', () => {
+describe('학급 조사표 (P79·P80 - 수업 카드 📊 학급 n)', () => {
   const evs = [
-    { id: 'a', classId: 'c1', subject: '과학', date: '2026-04-01' },
-    { id: 'b', classId: 'c1', subject: '과학', date: '2026-05-01' },
-    { id: 'c', classId: 'c1', subject: '국어', date: '2026-04-01' },
-    { id: 'd', classId: 'c2', subject: '과학', date: '2026-04-01' },
-    { id: 'e', classId: 'c1', date: '2026-04-01' },
+    { id: 'a', classId: 'c1', subject: '과학', date: '2026-04-01', period: 1 },
+    { id: 'b', classId: 'c1', subject: '과학', date: '2026-05-01', period: 2 },
+    { id: 'c', classId: 'c1', subject: '국어', date: '2026-06-01', period: 3 },
+    { id: 'd', classId: 'c2', subject: '과학', date: '2026-04-01', period: 1 },
+    { id: 'e', classId: 'c1', date: '2026-05-01', period: null },
   ];
-  it('그 학급·그 과목으로 그날보다 앞선 것만', () => {
-    expect(pastEvalsOf(evs, { classId: 'c1', subject: '과학', date: '2026-05-01' }).map((e) => e.id)).toEqual(['a']);
-    expect(pastEvalsOf(evs, { classId: 'c1', subject: ' 과학 ', date: '2026-06-01' }).map((e) => e.id)).toEqual(['a', 'b']);
+  it('과목·날짜를 가리지 않고 그 학급 것 - 그 수업(같은 날·교시) 것만 뺀다', () => {
+    expect(classEvalsOf(evs, { classId: 'c1', date: '2026-05-01', period: 2 }).map((e) => e.id)).toEqual(['a', 'c', 'e']);
+    expect(classEvalsOf(evs, { classId: 'c1', date: '2026-05-01', period: 4 }).map((e) => e.id)).toEqual(['a', 'b', 'c', 'e']);
+    expect(classEvalsOf(evs, { classId: '', date: '2026-05-01', period: 1 })).toEqual([]);
   });
-  it('과목이 비면 없다', () => {
-    expect(pastEvalsOf(evs, { classId: 'c1', subject: '', date: '2026-06-01' })).toEqual([]);
+  it('모아 보기 과목은 그 과목 조사표가 있을 때만', () => {
+    expect(evalSubjectFilterOf(evs, ' 과학 ')).toBe('과학');
+    expect(evalSubjectFilterOf(evs, '음악')).toBeUndefined();
+    expect(evalSubjectFilterOf(evs, '')).toBeUndefined();
   });
 });

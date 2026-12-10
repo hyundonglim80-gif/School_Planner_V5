@@ -11,7 +11,7 @@ import { useClasses } from '../class/classes';
 import { openSeating } from '../seating/open';
 import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
-import { pastEvalsOf } from '../../domain/evaluation';
+import { classEvalsOf, evalSubjectFilterOf } from '../../domain/evaluation';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { lessonsOn } from '../../domain/lessons';
 import { periodLabel } from '../../domain/periodTimes';
@@ -74,10 +74,11 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
   const slot = isClassUnit && form.subject ? parseSlot(form.subject) : null;
   const schoolYear = academicYearOf(date);
   const slotClass = slot?.cls && inPersonal ? classes.find((k) => k.year === schoolYear && classLabelOf(k) === slot.cls) : undefined;
-  // 수업의 학급 (P79 - 📷 사진·📊 지난 조사표): 교과 모드 칸의 반, 반이 없으면 담임반
+  // 수업의 학급 (P79 - 📷 사진·📊 학급 조사표): 교과 모드 칸의 반, 반이 없으면 담임반
   const lessonClass = useLessonClassOf(date, sid)(subjectToSave(form.subject));
   const classLabel = lessonClass ? `${lessonClass.cls.grade}-${lessonClass.cls.num}` : '';
-  const pastEvalCount = pastEvalsOf(useEvaluations(sid), lessonClass ? { classId: lessonClass.cls.id, subject: lessonClass.subject, date } : { classId: '', subject: '', date }).length;
+  const classEvals = classEvalsOf(useEvaluations(sid), { classId: lessonClass?.cls.id ?? '', date, period: n });
+  const pastEvalCount = classEvals.length;
 
   const unsaved = useRef<(() => boolean) | null>(null);
   useEffect(() => {
@@ -192,7 +193,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
               </>
             )}
             {lessonClass && (
-              <button type="button" data-lesson-panel-tool="photos" onClick={() => openClassPhotos({ classId: lessonClass.cls.id })} className={toolClass} title={`${classLabel} 학생 사진`}>
+              <button type="button" data-lesson-panel-tool="photos" onClick={() => openClassPhotos({ classId: lessonClass.cls.id, ask: true })} className={toolClass} title={`${classLabel} 학생 사진`}>
                 <Glyph e="📷" /> 사진
               </button>
             )}
@@ -201,11 +202,11 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 type="button"
                 data-lesson-panel-tool="pastEvals"
                 data-past-eval-count={pastEvalCount}
-                onClick={() => openEvalOverview({ classId: lessonClass.cls.id, subject: lessonClass.subject })}
+                onClick={() => openEvalOverview({ classId: lessonClass.cls.id, subject: evalSubjectFilterOf(classEvals, lessonClass.subject) })}
                 className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                title={`${classLabel} ${lessonClass.subject} 지난 조사표 모아 보기`}
+                title={`${classLabel} 조사표 모아 보기`}
               >
-                <Glyph e="📊" /> 지난 조사표 ({pastEvalCount})
+                <Glyph e="📊" /> 학급 조사표 ({pastEvalCount})
               </button>
             )}
             {!mark && inPersonal && <ProgressCreateButton subject={subjectToSave(form.subject)} />}
