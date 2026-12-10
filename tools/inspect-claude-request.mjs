@@ -113,6 +113,9 @@ try {
     updatedAt: serverTimestamp(),
     authorId: uid,
   });
+  await page.evaluate(() => window.sp5.openWindow('labels', { tab: 'note' }));
+  // 라벨이 먼저 와서 지워진 뒤에 메모가 와도(CI에서 따로 도착했다) 그 메모를 옮겨 붙인다
+  c('라벨만 와도 저절로 지운 표시', await waitFor(async () => !!(await admin.get(`spaces/${sid}/labels/${dupId}`))?.deletedBy, 8000));
   await setDoc(doc(db, 'spaces', sid, 'items', dupMemo), {
     kind: 'note',
     date: null,
@@ -125,7 +128,6 @@ try {
     updatedAt: serverTimestamp(),
     authorId: uid,
   });
-  await page.evaluate(() => window.sp5.openWindow('labels', { tab: 'note' }));
   c(
     '라벨 관리를 열면 저절로 - 나중 라벨은 지운 표시 · 메모는 먼저 라벨로',
     await waitFor(async () => {

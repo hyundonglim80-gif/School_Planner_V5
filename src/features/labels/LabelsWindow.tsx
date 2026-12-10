@@ -265,11 +265,14 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   };
 
   // ── 겹친 잠긴 라벨 합치기 ──
-  // 창을 열면 저절로 한 번 (12-10 사용자가 고름 '합치기는 자동으로') - 실패하면 이 창에서는 다시 하지 않는다(안내는 저장 도우미가)
-  const mergeTried = useRef(false);
+  // 창을 열면 저절로 (12-10 사용자가 고름 '합치기는 자동으로') - 같은 쓰기는 한 번만(실패해도 되풀이하지 않는다, 안내는 저장 도우미가).
+  // 라벨과 메모가 따로 도착하면 할 일이 바뀌므로(라벨만 먼저 → 지운 뒤 메모가 옴) 바뀐 할 일은 다시 한다
+  const mergeTried = useRef('');
   useEffect(() => {
-    if (!sid || !merge || mergeTried.current) return;
-    mergeTried.current = true;
+    if (!sid || !merge) return;
+    const key = merge.ops.map((o) => `${o.type}:${o.at.id}`).join(',');
+    if (mergeTried.current === key) return;
+    mergeTried.current = key;
     mergeSystemLabels(merge.ops, sid).catch(() => {});
   }, [sid, merge]);
 
