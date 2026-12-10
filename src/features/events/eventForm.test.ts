@@ -135,3 +135,16 @@ describe('기간 (끝 날)', () => {
     expect(editChanges(span, { ...formOf(span), endDate: '2026-10-16' }, tree)).toEqual({ endDate: '2026-10-16', doneDates: ['2026-10-14'] });
   });
 });
+
+describe('회의 알림 (12-10)', () => {
+  it('이름에 회의가 든 라벨 · 시각의 N분 앞 (0:00 아래로는 내려가지 않는다)', async () => {
+    const { isMeetingLabel, minutesBefore } = await import('./eventForm');
+    expect(isMeetingLabel('회의')).toBe(true);
+    expect(isMeetingLabel('학년 회의')).toBe(true);
+    expect(isMeetingLabel('업무')).toBe(false);
+    expect(isMeetingLabel(undefined)).toBe(false);
+    expect(minutesBefore('14:00', 10)).toBe('13:50');
+    expect(minutesBefore('09:05', 10)).toBe('08:55');
+    expect(minutesBefore('00:05', 10)).toBe('00:00');
+  });
+});

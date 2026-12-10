@@ -42,7 +42,7 @@ import { useCarried } from './forward';
 import DueBadge from './DueBadge';
 import EventAlarmWindow from './EventAlarmWindow';
 import EventDeleteChooser from './EventDeleteChooser';
-import { editChanges, effectiveAttrs, eventTextClash, formOf, newForm, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
+import { editChanges, effectiveAttrs, eventTextClash, formOf, isMeetingLabel, MEETING_LEAD_MIN, minutesBefore, newForm, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
 import { isGrouped, orderAfter } from './eventOps';
 import type { EventPanelParams } from './open';
 import { deliverLinkPick } from '../links/actions';
@@ -93,6 +93,10 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [alarmOpen, setAlarmOpen] = useState(false);
+  /** 알림을 직접 고르거나 껐다 - 회의 알림을 저절로 맞추지 않는다 */
+  const alarmTouched = useRef(false);
+  /** 회의 알림으로 저절로 맞춘 시각 (라벨·글이 바뀌어 회의 시각이 없어지면 이것만 걷는다) */
+  const [autoAlarm, setAutoAlarm] = useState<string | null>(null);
   // 기한 줄은 기한이 있거나 '⏳ 기한 추가'를 눌렀을 때만 (P61 - 빈 날짜 칸이 늘 보여 날짜·끝 날·기한 세 날짜가 한꺼번에 보였다)
   const [dueOpen, setDueOpen] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
@@ -124,6 +128,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const restoreDraft = () => {
     const kept = draft.take();
     if (!kept) return;
+    alarmTouched.current = true;
     setForm(kept);
     if (!isEditing && kept.date !== form.date) setParams({ ...params, date: kept.date });
   };
@@ -193,6 +198,26 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   // ─── 빠른 입력 (새 일정만) ───
   const quick = !isEditing && form.text.trim() ? parseQuickInput(form.text, form.date, tree.list.map((l) => l.name)) : null;
   const labelIdOf = (name: string) => tree.list.find((l) => l.name === name)?.id;
+  // 회의 라벨 새 일정 = 글의 시각 10분 앞 알림 (12-10 사용자 요청 - 직접 고른 알림·고치는 일정은 그대로)
+  const meeting = !isEditing && isMeetingLabel(tree.list.find((l) => l.id === form.labelIds[0])?.name);
+  const quickAlarm = quick?.time ? (meeting ? minutesBefore(quick.time.hhmm, MEETING_LEAD_MIN) : quick.time.hhmm) : null;
+  const meetingAlarm = meeting ? quickAlarm : null;
+  useEffect(() => {
+    if (alarmTouched.current) return;
+    if (meetingAlarm) {
+      if (form.time !== meetingAlarm && (!form.time || form.time === autoAlarm)) {
+        // 라벨·글이 바뀐 결과를 알림 칸에 옮긴다 (칸 상태끼리 - 바뀐 곳이 글 칸·라벨 칩·빠른 입력 셋이라 한 곳에서)
+        // oxlint-disable-next-line react/set-state-in-effect
+        setAutoAlarm(meetingAlarm);
+        setForm((f) => ({ ...f, time: meetingAlarm }));
+      }
+    } else if (autoAlarm && form.time === autoAlarm) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setAutoAlarm(null);
+      setForm((f) => ({ ...f, time: '' }));
+    }
+  }, [meetingAlarm, form.time, autoAlarm]);
+  const autoMeetingAlarm = meeting && !!form.time && form.time === autoAlarm;
 
   /** 고른 칩을 칸에 넣는다. 날짜·기한·라벨은 그 말을 글에서 빼고, 시각은 알림으로 넣고 글에는 둔다 (V4 그대로) */
   const applyQuick = (keys: string[]) => {
@@ -207,7 +232,6 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       next = { ...next, due: quick.due.date };
       strips.push(quick.due.match);
     }
-    if (keys.includes('time') && quick.time) next = { ...next, time: quick.time.hhmm };
     if (keys.includes('recur') && quick.recur) {
       // '매주 화' → 끝 날 줄을 펴고 그 요일을 고른다 (끝 날은 줄에서 정한다)
       setRecur((r) => ({ ...r, kind: quick.recur!.biweekly ? 'biweekly' : 'weekly', weekdays: quick.recur!.days }));
@@ -220,6 +244,12 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       const ids = add.map((l) => labelIdOf(l.name)).filter((id): id is string => !!id);
       // 일정 라벨은 하나만(#92) - 그 라벨로 바꾸고 그 라벨 속성을 따른다 (라벨 고르기와 같다)
       if (ids.length > 0) next = withLabels(next, [ids[0]]);
+    }
+    // 시각은 라벨을 넣은 뒤에 - '#회의'를 함께 넣으면 회의 알림(10분 앞)으로
+    if (keys.includes('time') && quick.time) {
+      alarmTouched.current = true;
+      const meetingNext = isMeetingLabel(tree.list.find((l) => l.id === next.labelIds[0])?.name);
+      next = { ...next, time: meetingNext ? minutesBefore(quick.time.hhmm, MEETING_LEAD_MIN) : quick.time.hhmm };
     }
     let text = next.text;
     for (const m of [...strips].sort((a, b) => b.start - a.start)) text = stripMatch(text, m);
@@ -249,12 +279,12 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       title: `기한을 ${quick.due.date}로 정하고 글에서 '${quick.due.match.text}'를 뺍니다`,
     });
   }
-  if (quick?.time && form.time !== quick.time.hhmm) {
+  if (quick?.time && quickAlarm && form.time !== quickAlarm) {
     quickChips.push({
       key: 'time',
       icon: '⏰',
-      label: quickLabels.time(quick.time.hhmm),
-      title: `그날 ${quick.time.hhmm}에 알림을 맞춥니다 (글은 그대로)`,
+      label: quickLabels.time(quickAlarm),
+      title: meeting ? `회의 ${quick.time.hhmm}의 ${MEETING_LEAD_MIN}분 앞 ${quickAlarm}에 알림을 맞춥니다 (글은 그대로)` : `그날 ${quickAlarm}에 알림을 맞춥니다 (글은 그대로)`,
     });
   }
   for (const l of quick?.labels ?? []) {
@@ -674,6 +704,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
               <button
                 type="button"
                 data-event-alarm-open
+                data-event-alarm-auto={autoMeetingAlarm ? 'meeting' : undefined}
+                title={autoMeetingAlarm ? `회의 라벨이라 글의 시각 ${MEETING_LEAD_MIN}분 앞으로 맞췄습니다` : undefined}
                 onClick={() => setAlarmOpen(true)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   form.time
@@ -683,7 +715,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                     : 'text-slate-600 bg-slate-100 hover:bg-slate-200'
                 }`}
               >
-                <Glyph e="⏰" /> {form.time ? `${shortDateLabel(form.date)} ${form.time}` : '알림 추가'}
+                <Glyph e="⏰" /> {form.time ? `${shortDateLabel(form.date)} ${form.time}${autoMeetingAlarm ? ` (회의 ${MEETING_LEAD_MIN}분 전)` : ''}` : '알림 추가'}
               </button>
               {/* 기한 - 고르면 위 날짜 줄 아래에 기한 줄이 서고, 끝내지 않은 동안 ⏳ D-3 (P61 - 늘 보이던 빈 날짜 칸을 단추로) */}
               {!form.due && !dueOpen && (
@@ -809,8 +841,14 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
           initialTime={form.time}
           // 여기서는 칸에만 담는다 - 알림은 일정을 저장할 때 걸린다
           savedMessage="⏰ 알림 시각을 정했습니다. 일정을 저장하면 알림이 걸립니다."
-          onSave={(time) => setForm((f) => ({ ...f, time }))}
-          onTurnOff={() => setForm((f) => ({ ...f, time: '' }))}
+          onSave={(time) => {
+            alarmTouched.current = true;
+            setForm((f) => ({ ...f, time }));
+          }}
+          onTurnOff={() => {
+            alarmTouched.current = true;
+            setForm((f) => ({ ...f, time: '' }));
+          }}
         />
       )}
     </SidePanelFrame>

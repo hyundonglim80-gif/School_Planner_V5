@@ -165,6 +165,63 @@ describe('새 일정', () => {
     expect(created()).toMatchObject({ date: '2026-10-09', time: '15:00', labelIds: ['fwd'], text: '15:00 협의회' });
   });
 
+  describe('회의 라벨 = 글의 시각 10분 앞 알림 (12-10 사용자 요청)', () => {
+    /** 라벨 '학년 회의'를 더해 둔다 (이름에 '회의'가 들면 회의 라벨) */
+    const seedMeeting = (items?: Map<string, Record<string, unknown>>) => {
+      seed(items);
+      applyBase(SID, 'labels', new Map([...labels, ['meet', { ...base, kind: 'event', name: '학년 회의', color: 'blue', parentId: null, order: 'a2', props: { calendar: true } }]]));
+    };
+
+    it('회의 라벨을 고르고 시각을 적으면 알림이 저절로 10분 앞, 라벨을 바꾸면 걷힌다', async () => {
+      seedMeeting();
+      render(<Host initial={{ sid: SID, date: DAY }} />);
+      type('14:00 협의');
+      expect(q('[data-event-alarm-open]').textContent).toContain('알림 추가'); // 회의 라벨이 아니면 그대로
+      fireEvent.click(q('[data-label-pick="meet"]'));
+      expect(q('[data-event-alarm-open]').textContent).toContain('13:50');
+      expect(q('[data-event-alarm-open]').dataset.eventAlarmAuto).toBe('meeting');
+      expect(document.querySelector('[data-quick-chip="time"]')).toBeNull(); // 이미 맞췄다
+      type('오후 3시 협의');
+      expect(q('[data-event-alarm-open]').textContent).toContain('14:50');
+      fireEvent.click(q('[data-label-pick="cal"]'));
+      expect(q('[data-event-alarm-open]').textContent).toContain('알림 추가');
+      fireEvent.click(q('[data-label-pick="meet"]'));
+      await save();
+      expect(created()).toMatchObject({ time: '14:50', labelIds: ['meet'] });
+    });
+
+    it('#라벨과 시각 칩을 함께 넣어도 10분 앞 (칩으로 넣은 뒤로는 그대로)', () => {
+      seedMeeting();
+      render(<Host initial={{ sid: SID, date: DAY }} />);
+      type('09:05 협의 #학년 회의#');
+      fireEvent.click(q('[data-quick-chip="all"]'));
+      expect(q('[data-label-pick="meet"]')).toHaveAttribute('aria-pressed', 'true');
+      expect(q('[data-event-alarm-open]').textContent).toContain('08:55');
+      type('10:00 협의'); // 칩으로 넣은 알림은 직접 고른 것 - 글을 바꿔도 따라가지 않는다
+      expect(q('[data-event-alarm-open]').textContent).toContain('08:55');
+    });
+
+    it('알림을 직접 끄면 다시 맞추지 않는다', async () => {
+      seedMeeting();
+      render(<Host initial={{ sid: SID, date: DAY }} />);
+      fireEvent.click(q('[data-label-pick="meet"]'));
+      type('14:00 협의');
+      expect(q('[data-event-alarm-open]').textContent).toContain('13:50');
+      fireEvent.click(q('[data-event-alarm-open]'));
+      fireEvent.click(await waitFor(() => q('[data-alarm-off]')));
+      type('15:00 협의');
+      expect(q('[data-event-alarm-open]').textContent).toContain('알림 추가');
+      await save();
+      expect(created().time).toBeUndefined();
+    });
+
+    it('고치는 일정은 저절로 바꾸지 않는다', () => {
+      seedMeeting(new Map([['e1', { ...ev1, labelIds: ['meet'], time: undefined, text: '14:00 협의' }]]));
+      render(<Host initial={{ sid: SID, date: DAY, id: 'e1' }} />);
+      expect(q('[data-event-alarm-open]').textContent).toContain('알림 추가');
+    });
+  });
+
   it('비었으면 저장하지 않고, 적은 글이 있으면 저장 안 한 것으로 본다', () => {
     seed();
     render(<Host initial={{ sid: SID, date: DAY }} />);
