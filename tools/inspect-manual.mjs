@@ -263,6 +263,8 @@ try {
     r.check((await count(sel('lessons-tool', 'attendance'))) + (await count(sel('lessons-tool', 'notices'))) === 2, '담임: 📋 출석부·📢 알림장');
     r.check((await count(sel('lessons-tool', 'drawStudent'))) === 1, '담임: 🎯 뽑기');
     r.check((await count(sel('journal-add'))) === 1 && (await count(sel('journal-add-memo'))) === 0, "📝 메모 칸 + 추가 ('+ 메모'는 없다 - P10-3)");
+    // 칸 크기 (P73) - 넓은 본문(1400): 수업 | 일정 경계선 + 위 칸 / 메모 칸 가로 경계선
+    r.check((await count(sel('split-handle', 'day-page'))) === 1 && (await count(sel('split-handle', 'day-memo'))) === 1, '경계선: 수업 | 일정 · 위 칸 / 메모 칸');
     // 카드 / 목록 (#204) - 수업·일정 칸 머리 ☰ = 한 줄 목록, ▦ = 카드로 (뒤 주제가 카드를 보게 되돌린다)
     // 목록 줄 맨 앞 ▶/▼ 펴기 (#206 - 줄마다 하나, 펼 것이 없는 교시는 자리만)
     for (const [what, toggle, view, pane, card, expand] of [
