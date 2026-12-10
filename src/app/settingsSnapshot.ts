@@ -51,6 +51,7 @@ export function currentLocalPrefs(): LocalPrefs {
     boardMemo: board.memo,
     boardMonth: board.month,
     boardWeek: board.week,
+    dayPage: board.dayPage,
     rightPanelWidth: layout.rightPanelWidth,
     theme: readThemeMode(),
     contrast: readContrast(),
@@ -76,6 +77,7 @@ function applyLocalPrefs(p: LocalPrefs) {
   if (p.boardMemo !== now.boardMemo) setBoardSplit('memo', p.boardMemo);
   if (p.boardMonth !== now.boardMonth) setBoardSplit('month', p.boardMonth);
   if (p.boardWeek !== now.boardWeek) setBoardSplit('week', p.boardWeek);
+  if (p.dayPage !== now.dayPage) setBoardSplit('dayPage', p.dayPage);
   if (p.rightPanelWidth !== now.rightPanelWidth) setRightPanelWidth(p.rightPanelWidth);
   if (p.theme !== now.theme) setThemeMode(p.theme);
   if (p.contrast !== now.contrast) setContrast(p.contrast);

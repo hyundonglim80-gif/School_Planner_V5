@@ -16,10 +16,10 @@ export function resetFontPercent(page: string): number {
 }
 
 /** 한눈에 경계선의 초기화 값 (%, null = 앱 기본) */
-export function resetBoardRatio(key: 'main' | 'day' | 'memo' | 'month' | 'week'): number | null {
+export function resetBoardRatio(key: 'main' | 'day' | 'memo' | 'month' | 'week' | 'dayPage'): number | null {
   const local = values()?.local;
   if (!local) return null;
-  const v = { main: local.boardMain, day: local.boardDay, memo: local.boardMemo, month: local.boardMonth, week: local.boardWeek }[key];
+  const v = { main: local.boardMain, day: local.boardDay, memo: local.boardMemo, month: local.boardMonth, week: local.boardWeek, dayPage: local.dayPage }[key];
   return v ?? null;
 }
 
