@@ -163,6 +163,53 @@ export function labelSaveOps(
   return ops;
 }
 
+// ─────────────── 겹친 'Claude요청' 라벨 합치기 (12-10 - 관리자 계정에 잠긴 라벨이 둘) ───────────────
+
+/**
+ * 서버가 만든 잠긴 라벨(system)이 둘 이상이면 하나로 합치는 쓰기 묶음. 겹침이 없으면 null.
+ * 남길 것 = 살아 있는 잠긴 라벨 중 가장 먼저 만든 것. 다른 잠긴 라벨(살아 있든 지웠든)이 붙은 항목은 남길 라벨로 옮겨 붙이고,
+ * 살아 있는 나머지는 지운 표시. 잠긴 라벨은 이름을 바꾸거나 지울 수 없어 같은 이름 둘이면 라벨 관리 저장이 늘 막혔다.
+ * 생긴 길: 휴지통·'삭제된 라벨 복구'가 옛 잠긴 라벨을 되살릴 때 서버가 이미 새 라벨에 표시를 달아 둔 경우(아래 systemPeerOf가 막는다).
+ */
+export function systemLabelMergeOps(
+  sid: string,
+  labels: readonly LabelDoc[],
+  items: readonly Stored<'items'>[],
+): { keepId: string; removed: number; moved: number; ops: WriteOp[] } | null {
+  const sys = labels.filter((l) => l.kind === 'note' && l.system);
+  const live = sys.filter((l) => !l.deletedAt);
+  if (live.length === 0) return null;
+  const keep = [...live].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || (a.id < b.id ? -1 : 1))[0];
+  const others = new Set(sys.filter((l) => l.id !== keep.id).map((l) => l.id));
+  const ops: WriteOp[] = [];
+  let moved = 0;
+  for (const it of items) {
+    if (it.deletedAt) continue;
+    const ids = it.labelIds ?? [];
+    if (!ids.some((id) => others.has(id))) continue;
+    const next = [...new Set(ids.map((id) => (others.has(id) ? keep.id : id)))];
+    ops.push(writeOp.patch({ sid, coll: 'items', id: it.id }, { labelIds: next }, it));
+    moved += 1;
+  }
+  const extra = live.filter((l) => l.id !== keep.id);
+  for (const l of extra) ops.push(writeOp.remove({ sid, coll: 'labels', id: l.id }));
+  if (extra.length === 0 && moved === 0) return null;
+  return { keepId: keep.id, removed: extra.length, moved, ops };
+}
+
+/** 지운 잠긴 라벨을 되살리려는데 같은 종류의 잠긴 라벨이 이미 살아 있으면 그 라벨 (되살리면 겹친다) */
+export function systemPeerOf(label: LabelDoc | undefined, labels: readonly LabelDoc[]): LabelDoc | null {
+  if (!label?.system) return null;
+  return labels.find((l) => l.id !== label.id && !l.deletedAt && l.kind === label.kind && l.system === label.system) ?? null;
+}
+
+/** 겹친 잠긴 라벨 합치기 (라벨 관리를 열면 저절로). 실패는 안내하고 던진다 */
+export async function mergeSystemLabels(ops: WriteOp[], sid: string): Promise<void> {
+  if (ops.length === 0) return;
+  const undo = await batch(ops);
+  recordUndo(sid, "🏷️ 겹친 'Claude요청' 라벨을 하나로 합쳤습니다.", undo, { what: '라벨 합치기' });
+}
+
 // ─────────────── 적기 (안내·되돌리기) ───────────────
 
 /** 새 라벨을 만들고 안내(되돌리기 = 지운 표시). 새 id를 돌려준다. 실패는 안내하고 던진다 */

@@ -1,7 +1,7 @@
 // 라벨 쓰기 묶음 (순수) - 바뀐 칸만·옮긴 것만·지운 표시, 이름 검사, 기본 라벨. 그리고 고르기의 라벨 트리·라벨로 보기·붙은 수
 import { describe, expect, it, vi } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
-import { createLabelOp, defaultLabelOps, ensureLabelOps, labelNameProblem, labelSaveOps, type LabelDraft } from './labels';
+import { createLabelOp, defaultLabelOps, ensureLabelOps, labelNameProblem, labelSaveOps, systemLabelMergeOps, systemPeerOf, type LabelDraft } from './labels';
 import { itemsMatching, labelTreeOf, labelUsageOf, type Docs } from './select';
 import { DEFAULT_LABELS, labelProps } from '../domain/labels';
 import type { Stored } from './types';
@@ -201,5 +201,44 @@ describe('이름으로 라벨 찾기·만들기 (쓰는 칸의 새 라벨·#라�
     ]);
     const orders = ops.map((o) => (o.type === 'create' ? (o.data.order as string) : ''));
     expect('a2' < orders[0] && orders[0] < orders[1]).toBe(true);
+  });
+});
+
+describe("겹친 'Claude요청' 잠긴 라벨 합치기 (12-10)", () => {
+  const old = label('old', { name: 'Claude요청', system: 'claudeRequest', createdAt: 100 });
+  const dup = label('dup', { name: 'Claude요청', system: 'claudeRequest', createdAt: 200 });
+  const gone = label('gone', { name: 'Claude요청', system: 'claudeRequest', createdAt: 50, deletedAt: t(9) });
+
+  it('가장 먼저 만든 살아 있는 것을 남기고, 나머지에 붙은 메모는 옮겨 붙이고 나머지는 지운다', () => {
+    const items = [
+      item('m1', { labelIds: ['dup', 'w'] }),
+      item('m2', { labelIds: ['old', 'dup'] }),
+      item('m3', { labelIds: ['gone'] }),
+      item('m4', { labelIds: ['w'] }),
+      item('m5', { labelIds: ['dup'], deletedAt: t(3) }),
+    ];
+    const r = systemLabelMergeOps('u_me', [dup, old, gone, work], items)!;
+    expect(r.keepId).toBe('old');
+    expect(r.removed).toBe(1);
+    expect(r.moved).toBe(3);
+    const byId = Object.fromEntries(r.ops.map((o) => [o.at.id, o]));
+    const ids = (id: string) => (byId[id]?.type === 'patch' ? byId[id].changes.labelIds : null);
+    expect(ids('m1')).toEqual(['old', 'w']);
+    expect(ids('m2')).toEqual(['old']);
+    expect(ids('m3')).toEqual(['old']);
+    expect(byId.dup.type).toBe('remove');
+    expect(byId.m4).toBeUndefined();
+    expect(byId.m5).toBeUndefined();
+  });
+
+  it('잠긴 라벨이 하나뿐이면 null', () => {
+    expect(systemLabelMergeOps('u_me', [old, work], [item('m', { labelIds: ['old'] })])).toBeNull();
+    expect(systemLabelMergeOps('u_me', [work], [])).toBeNull();
+  });
+
+  it('되살리려는 잠긴 라벨에 살아 있는 짝이 있으면 그 짝 - 보통 라벨은 null', () => {
+    expect(systemPeerOf(gone, [gone, old])?.id).toBe('old');
+    expect(systemPeerOf(gone, [gone])).toBeNull();
+    expect(systemPeerOf(label('x', { deletedAt: t(2) }), [old])).toBeNull();
   });
 });

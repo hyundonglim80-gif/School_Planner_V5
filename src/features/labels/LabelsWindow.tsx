@@ -16,8 +16,11 @@ import {
   addLabel,
   labelNameProblem,
   labelSaveOps,
+  mergeSystemLabels,
   restoreLabels,
   saveLabels,
+  systemLabelMergeOps,
+  systemPeerOf,
   type LabelDraft,
 } from '../../data/labels';
 import {
@@ -110,6 +113,11 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   const itemStatus = useMirrorStatus('items', sid);
   const items = useDocs('items', sid);
   const labelDocs = useDocs('labels', sid);
+  // 겹친 잠긴 라벨(12-10 - 'Claude요청'이 둘이면 이름을 바꾸지도 지우지도 못해 저장이 늘 막혔다) - 둘 다 다 받은 뒤에만 센다
+  const merge = useMemo(
+    () => (sid && itemStatus === 'live' && labelStatus === 'live' ? systemLabelMergeOps(sid, Object.values(labelDocs), Object.values(items)) : null),
+    [sid, itemStatus, labelStatus, labelDocs, items],
+  );
 
   const [ov, setOv] = useState<Overlay>(NO_CHANGES);
   const [saving, setSaving] = useState(false);
@@ -155,7 +163,9 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
       const problem = labelNameProblem(p[kind]);
       if (problem) {
         setTab(kind);
-        showErrorToast(`${KIND_NOUN[kind]} 라벨: ${problem}`);
+        showErrorToast(
+          kind === 'note' && merge?.removed ? `메모 라벨: 겹친 'Claude요청' 라벨을 합치는 중입니다. 잠시 뒤 다시 저장해 주세요.` : `${KIND_NOUN[kind]} 라벨: ${problem}`,
+        );
         return;
       }
     }
@@ -232,7 +242,9 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   const canScan = counted && labelStatus === 'live';
   const recover = async () => {
     if (!sid) return;
-    const missing = missingLabelsOf(labelDocs, items);
+    // 잠긴 라벨(Claude요청)은 살아 있는 것이 있으면 되살리지 않는다 - 그 메모는 창을 열 때의 합치기가 옮겨 붙인다(12-10)
+    const all = Object.values(labelDocs);
+    const missing = missingLabelsOf(labelDocs, items).filter((l) => !systemPeerOf(l, all));
     if (missing.length === 0) {
       showToast('✅ 검사 완료: 지웠지만 항목에 붙어 있는 라벨이 없습니다.');
       return;
@@ -251,6 +263,18 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
       // 안내했다
     }
   };
+
+  // ── 겹친 잠긴 라벨 합치기 ──
+  // 창을 열면 저절로 (12-10 사용자가 고름 '합치기는 자동으로') - 같은 쓰기는 한 번만(실패해도 되풀이하지 않는다, 안내는 저장 도우미가).
+  // 라벨과 메모가 따로 도착하면 할 일이 바뀌므로(라벨만 먼저 → 지운 뒤 메모가 옴) 바뀐 할 일은 다시 한다
+  const mergeTried = useRef('');
+  useEffect(() => {
+    if (!sid || !merge) return;
+    const key = merge.ops.map((o) => `${o.type}:${o.at.id}`).join(',');
+    if (mergeTried.current === key) return;
+    mergeTried.current = key;
+    mergeSystemLabels(merge.ops, sid).catch(() => {});
+  }, [sid, merge]);
 
   const status = labelStatus === 'idle' || labelStatus === 'loading' ? '라벨을 받는 중…' : null;
   const tree = tab === 'event' ? eventTree : noteTree;
