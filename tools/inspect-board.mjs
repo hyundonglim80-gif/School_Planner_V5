@@ -349,7 +349,8 @@ try {
   r.check(await waitFor(page.locator(`${sel('screen', 'board')}[data-board-stacked]`), 5000), '본문 780 밑 - 쌓기');
   const [leftS, dayS] = await Promise.all([box(page, '[data-board-left]'), box(page, sel('board-day-group'))]);
   r.check(leftS && dayS && dayS[1] >= leftS[1] + leftS[3], `오른쪽 무리가 왼쪽 무리 아래 (${leftS} / ${dayS})`);
-  r.check((await page.locator(sel('split-handle')).count()) === 0, '쌓으면 경계선이 없다');
+  // 한눈에 경계선 셋(board-…)만 센다 - 쌓은 오른쪽 무리는 하루 화면 몸통(DayBody)이라, 수업·일정이 나란히 서면 하루 화면 경계선(day-page - P72-1)이 있다
+  r.check((await page.locator('[data-split-handle^="board-"]').count()) === 0, '쌓으면 경계선이 없다');
   r.check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '가로로 넘치지 않는다');
 
   r.check(errors.length === 0, `화면 오류 없음 ${errors.join(' | ')}`);
