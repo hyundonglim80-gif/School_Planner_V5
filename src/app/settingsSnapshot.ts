@@ -29,6 +29,7 @@ import {
 import { RESET_SPECS, useResetSnapshots } from './settingsReset';
 import { useResetTargets } from './resetTargets';
 import { setBoardSplit, useBoardPrefs } from './boardPrefs';
+import { setPaneWidth, usePaneWidths } from './paneWidths';
 import { setRightPanelWidth, useLayoutPrefs } from './layoutPrefs';
 import { readThemeMode, setThemeMode } from './theme';
 import { readContrast, readDim, setContrast, setDim } from './viewAids';
@@ -42,6 +43,7 @@ import { useShowLastYear } from '../features/week/prefs';
 /** 지금 이 기기에만 둔 값 */
 export function currentLocalPrefs(): LocalPrefs {
   const board = useBoardPrefs.getState();
+  const panes = usePaneWidths.getState();
   const layout = useLayoutPrefs.getState();
   const sort = useMemoSort.getState();
   const cols = useCardCols.getState();
@@ -52,6 +54,8 @@ export function currentLocalPrefs(): LocalPrefs {
     boardMonth: board.month,
     boardWeek: board.week,
     dayPage: board.dayPage,
+    memoNavWidth: panes.memoNav,
+    helpTocWidth: panes.helpToc,
     rightPanelWidth: layout.rightPanelWidth,
     theme: readThemeMode(),
     contrast: readContrast(),
@@ -78,6 +82,8 @@ function applyLocalPrefs(p: LocalPrefs) {
   if (p.boardMonth !== now.boardMonth) setBoardSplit('month', p.boardMonth);
   if (p.boardWeek !== now.boardWeek) setBoardSplit('week', p.boardWeek);
   if (p.dayPage !== now.dayPage) setBoardSplit('dayPage', p.dayPage);
+  if (p.memoNavWidth !== now.memoNavWidth) setPaneWidth('memoNav', p.memoNavWidth);
+  if (p.helpTocWidth !== now.helpTocWidth) setPaneWidth('helpToc', p.helpTocWidth);
   if (p.rightPanelWidth !== now.rightPanelWidth) setRightPanelWidth(p.rightPanelWidth);
   if (p.theme !== now.theme) setThemeMode(p.theme);
   if (p.contrast !== now.contrast) setContrast(p.contrast);

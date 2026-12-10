@@ -6,7 +6,10 @@
 // 내용은 topics.ts(장은 chapters/*.ts)에 있고 여기서는 그리기만 한다.
 // 👣 따라 하기(P70 chapters/tour)의 단계마다 '열어 보기' = 그 단축키 기능을 돌린다(키가 없어도). 팝업창 안의 설명서는 큰 창에서 돌리고,
 //   설명서가 화면을 덮는 칸(휴대폰 배너·가운데 창)이면 화면을 옮기는 단계에서 설명서를 닫는다 - 다시 열면(주제 없이) 보던 날이 열린다.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { PANE_WIDTH_LIMITS, setPaneWidth, usePaneWidth } from '../../app/paneWidths';
+import { resetPaneWidthOf } from '../../app/resetTargets';
+import WidthHandle from '../../ui/WidthHandle';
 import { runFromButton, useShortcutOverrides } from '../../app/keys';
 import { useLayoutPrefs, windowMode } from '../../app/layoutPrefs';
 import { sendRunToOpener } from '../../app/popupWindows';
@@ -152,6 +155,8 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   // 칸의 폭과 본문(스크롤 칸)의 높이를 잰다. 폭으로 목차를 옆에 세울지 정하고, 높이만큼 목차가 따로 스크롤된다.
   const boxRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLElement>(null);
+  // 넓은 창 왼쪽 차례 폭 (P73-2 - 경계선을 끌어 바꾼 폭 · 이 기기에)
+  const tocWidth = usePaneWidth('helpToc');
   const [box, setBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -910,11 +915,26 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
             ref={treeRef}
             aria-label="설명서 목차"
             data-help-tree
-            className="sticky top-0 self-start shrink-0 w-44 @min-[640px]:w-56 overflow-y-auto overscroll-contain border-r border-slate-100 bg-slate-50/70 px-1 py-3"
-            style={{ maxHeight: box.h || undefined }}
+            className="sticky top-0 self-start shrink-0 w-[var(--help-toc-w,11rem)] @min-[640px]:w-[var(--help-toc-w,14rem)] overflow-y-auto overscroll-contain border-r border-slate-100 bg-slate-50/70 px-1 py-3"
+            style={{ maxHeight: box.h || undefined, ...(tocWidth ? ({ '--help-toc-w': `${tocWidth}px` } as CSSProperties) : {}) }}
           >
             {renderTree()}
           </nav>
+        )}
+        {wide && showTree && (
+          // 차례 | 내용 경계선 - 차례가 옆에 설 때(넓은 창)만. 차례 오른쪽 테두리에 겹쳐 선다
+          <WidthHandle
+            name="help-toc"
+            target={treeRef}
+            cssVar="--help-toc-w"
+            min={PANE_WIDTH_LIMITS.helpToc.min}
+            max={PANE_WIDTH_LIMITS.helpToc.max}
+            keepPx={280}
+            onCommit={(px) => setPaneWidth('helpToc', px ?? resetPaneWidthOf('helpToc'))}
+            label="차례 · 내용 칸 크기"
+            className="sticky top-0 self-start -mx-1 z-10 items-center"
+            style={{ height: box.h || undefined }}
+          />
         )}
         <section aria-label="설명서 내용" data-help-content ref={topRef} className="flex-1 min-w-0 px-5 py-4 scroll-mt-4">
           {!wide && showTree && (
