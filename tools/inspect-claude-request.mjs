@@ -95,7 +95,7 @@ try {
     (await waitFor(async () => (await page.locator(sel('labels-window')).count()) === 0, 8000)) && dialogs.seen.length === seenEsc,
     dialogs.seen.slice(seenEsc).join(' | '),
   );
-  // 잠긴 라벨이 둘이면(12-10 관리자 계정 - 휴지통 등으로 옛 것이 되살아남) '하나로 합치기' - 메모는 먼저 만든 라벨로 옮겨 붙고 나중 것은 지운 표시
+  // 잠긴 라벨이 둘이면(12-10 관리자 계정 - 휴지통 등으로 옛 것이 되살아남) 라벨 관리를 열 때 저절로 합친다(사용자가 고름) - 메모는 먼저 만든 라벨로 옮겨 붙고 나중 것은 지운 표시
   const dupId = 'inspectClaudeLabel02';
   const dupMemo = 'inspectClaudeReq0002';
   undo.add(() => admin.remove(`spaces/${sid}/labels/${dupId}`));
@@ -126,11 +126,8 @@ try {
     authorId: uid,
   });
   await page.evaluate(() => window.sp5.openWindow('labels', { tab: 'note' }));
-  const mergeRun = page.locator(sel('label-merge-run'));
-  c('잠긴 라벨이 둘이면 하나로 합치기 단추', await waitFor(mergeRun, 10000));
-  await mergeRun.click();
   c(
-    '합치면 나중 라벨은 지운 표시 · 메모는 먼저 라벨로',
+    '라벨 관리를 열면 저절로 - 나중 라벨은 지운 표시 · 메모는 먼저 라벨로',
     await waitFor(async () => {
       const l = await admin.get(`spaces/${sid}/labels/${dupId}`);
       const m = await admin.get(`spaces/${sid}/items/${dupMemo}`);
@@ -138,7 +135,6 @@ try {
       return !!l?.deletedBy && JSON.stringify(m?.labelIds) === JSON.stringify([labelId]);
     }, 8000),
   );
-  c('합친 뒤 단추가 사라진다', await waitFor(async () => (await page.locator(sel('label-merge')).count()) === 0, 8000));
   await page.keyboard.press('Escape');
   await waitFor(async () => (await page.locator(sel('labels-window')).count()) === 0, 8000);
 

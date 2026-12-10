@@ -164,7 +164,7 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
       if (problem) {
         setTab(kind);
         showErrorToast(
-          kind === 'note' && merge?.removed ? `메모 라벨: 'Claude요청' 라벨이 둘 있습니다. 위 '하나로 합치기'를 먼저 눌러 주세요.` : `${KIND_NOUN[kind]} 라벨: ${problem}`,
+          kind === 'note' && merge?.removed ? `메모 라벨: 겹친 'Claude요청' 라벨을 합치는 중입니다. 잠시 뒤 다시 저장해 주세요.` : `${KIND_NOUN[kind]} 라벨: ${problem}`,
         );
         return;
       }
@@ -242,7 +242,7 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   const canScan = counted && labelStatus === 'live';
   const recover = async () => {
     if (!sid) return;
-    // 잠긴 라벨(Claude요청)은 살아 있는 것이 있으면 되살리지 않는다 - 그 메모는 '하나로 합치기'가 옮겨 붙인다(12-10)
+    // 잠긴 라벨(Claude요청)은 살아 있는 것이 있으면 되살리지 않는다 - 그 메모는 창을 열 때의 합치기가 옮겨 붙인다(12-10)
     const all = Object.values(labelDocs);
     const missing = missingLabelsOf(labelDocs, items).filter((l) => !systemPeerOf(l, all));
     if (missing.length === 0) {
@@ -265,14 +265,13 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   };
 
   // ── 겹친 잠긴 라벨 합치기 ──
-  const runMerge = async () => {
-    if (!sid || !merge) return;
-    try {
-      await mergeSystemLabels(merge.ops, sid);
-    } catch {
-      // 안내했다
-    }
-  };
+  // 창을 열면 저절로 한 번 (12-10 사용자가 고름 '합치기는 자동으로') - 실패하면 이 창에서는 다시 하지 않는다(안내는 저장 도우미가)
+  const mergeTried = useRef(false);
+  useEffect(() => {
+    if (!sid || !merge || mergeTried.current) return;
+    mergeTried.current = true;
+    mergeSystemLabels(merge.ops, sid).catch(() => {});
+  }, [sid, merge]);
 
   const status = labelStatus === 'idle' || labelStatus === 'loading' ? '라벨을 받는 중…' : null;
   const tree = tab === 'event' ? eventTree : noteTree;
@@ -432,16 +431,6 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
             </>
           ) : (
             <>
-              {merge && (
-                <div data-label-merge className="flex items-center gap-2 flex-wrap p-2.5 border border-amber-200 bg-amber-50 rounded-xl text-xs">
-                  <span className="font-bold text-amber-800">
-                    'Claude요청' 라벨이 {merge.removed ? '둘 있습니다' : '지운 것에도 메모가 붙어 있습니다'}. 합치면 메모는 남는 라벨로 옮겨 붙습니다.
-                  </span>
-                  <button type="button" data-label-merge-run onClick={() => void runMerge()} className={`px-3 py-1.5 ${BTN_MAIN} rounded-lg font-bold cursor-pointer`}>
-                    하나로 합치기
-                  </button>
-                </div>
-              )}
               <div className="space-y-2">
                 {noteRows.map((row) => {
                   const d = noteDraft.find((x) => x.id === row.id)!;

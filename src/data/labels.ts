@@ -203,7 +203,7 @@ export function systemPeerOf(label: LabelDoc | undefined, labels: readonly Label
   return labels.find((l) => l.id !== label.id && !l.deletedAt && l.kind === label.kind && l.system === label.system) ?? null;
 }
 
-/** 겹친 잠긴 라벨 합치기 (라벨 관리 '하나로 합치기'). 실패는 안내하고 던진다 */
+/** 겹친 잠긴 라벨 합치기 (라벨 관리를 열면 저절로). 실패는 안내하고 던진다 */
 export async function mergeSystemLabels(ops: WriteOp[], sid: string): Promise<void> {
   if (ops.length === 0) return;
   const undo = await batch(ops);
