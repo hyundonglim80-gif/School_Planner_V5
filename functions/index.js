@@ -43,6 +43,8 @@ import {
   planAsk,
   planClaudeLabel,
   statusFromGithub,
+  CLAUDE_REQUEST_OFF,
+  claudeLabelsToRetire,
 } from './claudePlan.js';
 import { chunks, isDeadPushToken } from './pushPlan.js';
 import { chatPushData, chatRecipients, chatTitle, isLastMsg } from './chatPlan.js';
@@ -304,6 +306,11 @@ export const v5ClaudeRequest = onDocumentWritten({ document: 'spaces/{sid}/items
   const after = event.data?.after?.exists ? event.data.after.data() : null;
   // 거의 모든 저장은 여기서 끝난다 - '🤖 요청'을 누른 개인 공간 메모만 (읽기 없음 - 10-16: 저장으로는 보내지 않는다)
   if (!askedNow(sid, before, after)) return;
+  // 12-10 사용자가 기능을 껐다 - 받지 않는다
+  if (CLAUDE_REQUEST_OFF) {
+    logger.info('Claude 요청 건너뜀 - 기능을 껐다', { itemId });
+    return;
+  }
   if (!(await hasClaudeLabel(sid, after.labelIds))) return;
   // 이 앱을 쓰는 다른 선생님은 보낼 수 없다 - 정한 계정만 (사용자 결정 10-16)
   const user = await getAuth()
@@ -441,8 +448,38 @@ async function checkClaudeRequests() {
       logger.warn('Claude 요청 읽기 실패', { itemId: doc.id, error: String(err?.message || err) });
     }
   }
+  if (CLAUDE_REQUEST_OFF) {
+    // 12-10 사용자가 기능을 껐다 - 라벨을 휴지통으로 보내고(되살려도 다시 보낸다) 줄의 다음 것은 보내지 않는다
+    await retireClaudeLabels(now).catch((err) => logger.warn('Claude요청 라벨 걷기 실패', { error: String(err?.message || err) }));
+    return;
+  }
   await ensureClaudeLabels(now).catch((err) => logger.warn('Claude요청 라벨 챙기기 실패', { error: String(err?.message || err) }));
   if (open.docs.some((d) => d.data().state === 'queued')) await dispatchNext();
+}
+
+/**
+ * 기능을 끈 동안 (12-10 사용자): 정한 계정의 잠긴 'Claude요청' 라벨을 지운 표시로 (메모는 그대로 - 라벨만 휴지통).
+ * 한 시간에 한 번 - 그 사이에는 표시 문서 하나만 읽는다.
+ */
+async function retireClaudeLabels(now) {
+  const emails = OWNER_EMAILS.value();
+  const metaRef = db.collection(CLAUDE_META).doc('labelsRetired');
+  const meta = (await metaRef.get()).data();
+  if (meta && meta.emails === emails && now - (meta.checkedAt || 0) < 60 * 60 * 1000) return;
+  const list = emails.split(',').map((e) => e.trim()).filter(Boolean);
+  for (const email of list) {
+    const user = await getAuth()
+      .getUserByEmail(email)
+      .catch(() => null);
+    if (!user) continue;
+    const col = db.collection('spaces').doc(`u_${user.uid}`).collection('labels');
+    const labels = (await col.where('kind', '==', 'note').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+    for (const id of claudeLabelsToRetire(labels)) {
+      await col.doc(id).update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: user.uid, updatedAt: FieldValue.serverTimestamp() });
+      logger.info('Claude요청 라벨 걷음', { uid: user.uid, id });
+    }
+  }
+  await metaRef.set({ emails, checkedAt: now });
 }
 
 /**
