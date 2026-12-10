@@ -42,7 +42,7 @@ import { useCarried } from './forward';
 import DueBadge from './DueBadge';
 import EventAlarmWindow from './EventAlarmWindow';
 import EventDeleteChooser from './EventDeleteChooser';
-import { editChanges, effectiveAttrs, eventTextClash, formOf, newForm, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
+import { editChanges, effectiveAttrs, eventTextClash, formOf, minutesBefore, newForm, QUICK_ALARM_LEAD_MIN, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
 import { isGrouped, orderAfter } from './eventOps';
 import type { EventPanelParams } from './open';
 import { deliverLinkPick } from '../links/actions';
@@ -193,6 +193,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   // ─── 빠른 입력 (새 일정만) ───
   const quick = !isEditing && form.text.trim() ? parseQuickInput(form.text, form.date, tree.list.map((l) => l.name)) : null;
   const labelIdOf = (name: string) => tree.list.find((l) => l.name === name)?.id;
+  // ⏰ 칩 = 글에 적은 시각의 10분 앞 (12-10 P74 사용자 요청 - 그 시각에 맞추던 것을 바꿈)
+  const quickAlarm = quick?.time ? minutesBefore(quick.time.hhmm, QUICK_ALARM_LEAD_MIN) : null;
 
   /** 고른 칩을 칸에 넣는다. 날짜·기한·라벨은 그 말을 글에서 빼고, 시각은 알림으로 넣고 글에는 둔다 (V4 그대로) */
   const applyQuick = (keys: string[]) => {
@@ -207,7 +209,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       next = { ...next, due: quick.due.date };
       strips.push(quick.due.match);
     }
-    if (keys.includes('time') && quick.time) next = { ...next, time: quick.time.hhmm };
+    if (keys.includes('time') && quickAlarm) next = { ...next, time: quickAlarm };
     if (keys.includes('recur') && quick.recur) {
       // '매주 화' → 끝 날 줄을 펴고 그 요일을 고른다 (끝 날은 줄에서 정한다)
       setRecur((r) => ({ ...r, kind: quick.recur!.biweekly ? 'biweekly' : 'weekly', weekdays: quick.recur!.days }));
@@ -249,12 +251,12 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       title: `기한을 ${quick.due.date}로 정하고 글에서 '${quick.due.match.text}'를 뺍니다`,
     });
   }
-  if (quick?.time && form.time !== quick.time.hhmm) {
+  if (quick?.time && quickAlarm && form.time !== quickAlarm) {
     quickChips.push({
       key: 'time',
       icon: '⏰',
-      label: quickLabels.time(quick.time.hhmm),
-      title: `그날 ${quick.time.hhmm}에 알림을 맞춥니다 (글은 그대로)`,
+      label: quickLabels.time(quickAlarm),
+      title: `${quick.time.hhmm}의 ${QUICK_ALARM_LEAD_MIN}분 전 ${quickAlarm}에 알림을 맞춥니다 (글은 그대로)`,
     });
   }
   for (const l of quick?.labels ?? []) {

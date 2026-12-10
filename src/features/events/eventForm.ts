@@ -70,6 +70,18 @@ export function withLabels(form: EventForm, labelIds: string[]): EventForm {
   return { ...form, labelIds, props: {} };
 }
 
+// ─── 빠른 입력 알림 (12-10 P74 사용자 요청 '글에 적은 시각의 10분 전 알람으로') ───
+
+/** 빠른 입력 ⏰ 칩은 글에 적은 시각의 이만큼(분) 앞에 알림을 맞춘다 */
+export const QUICK_ALARM_LEAD_MIN = 10;
+
+/** 'HH:mm'의 min분 앞 (그날 0:00 아래로는 내려가지 않는다 - 알림은 일정 날 안의 시각) */
+export function minutesBefore(hhmm: string, min: number): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = Math.max(0, h * 60 + m - min);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** 새 일정 칸 = 라벨 관리의 맨 위 라벨을 미리 골라 둔다 (안 고른 채 저장되면 어느 갈래에도 걸리지 않는다 - V4) */
 export function newForm(date: YMD, tree: LabelTree, draftText = ''): EventForm {
   return { text: draftText, labelIds: tree.defaultId ? [tree.defaultId] : [], props: {}, time: '', due: '', date, endDate: '', workdays: true, skipDates: [] };

@@ -4,7 +4,7 @@
 //   3) ▲ 순서 = 옮긴 일정의 order 하나.
 //   4) + 추가 → 새 일정 칸(맨 위 라벨) → Ctrl+S = 새 문서 하나, 칸은 그 일정의 수정 칸이 되고 카드를 짚는다.
 //   5) 고치기 = 그 문서의 바뀐 칸만. 날짜를 바꿔 '옮기고 저장' = date만, 안내의 되돌리기 = 원래 날짜.
-//   6) 빠른 입력 칩(내일·15:00) 모두 넣기 → 그날·알림. 카드 ⏰ → 시각 바꾸기 = time만.
+//   6) 빠른 입력 칩(내일·15:00) 모두 넣기 → 그날·알림(10분 전 14:50). 카드 ⏰ → 시각 바꾸기 = time만.
 //   7) 🗑️ = 지운 표시(문서는 남는다) → 안내의 되돌리기. 칸의 삭제 → 칸이 닫힌다 → Ctrl+Z로 되돌리기. 완료도 Ctrl+Z.
 //   8) 앱 안 알림: 1분 전 알림 → 가운데 ⏰ 창·소리, 서버에 alarmDone(그 문서 하나), 🔇·확인. ＋ 새로 → 새 일정 = 보는 날의 새 일정 칸.
 //   9) P22-3: 개인 공간을 보고 있어도 내가 쓴 그룹 일정이 울린다(그 문서에 alarmDone), 남이 쓴 그룹 일정은 울리지 않는다.
@@ -163,7 +163,7 @@ try {
   r.check(await waitFor(async () => (await panel.getAttribute('data-event-panel')) === 'edit'), '저장');
   const quickId = await panel.getAttribute('data-event-id');
   const quickDoc = await serverUntil(() => read(quickId), (d) => !!d);
-  r.check(quickDoc?.date === '2026-10-09' && quickDoc.time === '15:00' && quickDoc.text === '점검 15:00 회의', `서버: 내일·15:00·'내일'은 글에서 뺐다 (${quickDoc?.text})`);
+  r.check(quickDoc?.date === '2026-10-09' && quickDoc.time === '14:50' && quickDoc.text === '점검 15:00 회의', `서버: 내일·알림 14:50(10분 전 - P74)·'내일'은 글에서 뺐다 (${quickDoc?.text})`);
   await page.locator(sel('close')).first().click();
   before = await stamps();
   await card('insp_ev1').locator(sel('event-alarm')).click();

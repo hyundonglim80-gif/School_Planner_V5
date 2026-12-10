@@ -135,3 +135,12 @@ describe('기간 (끝 날)', () => {
     expect(editChanges(span, { ...formOf(span), endDate: '2026-10-16' }, tree)).toEqual({ endDate: '2026-10-16', doneDates: ['2026-10-14'] });
   });
 });
+
+describe('빠른 입력 알림 (12-10 P74)', () => {
+  it('시각의 N분 앞 (0:00 아래로는 내려가지 않는다)', async () => {
+    const { minutesBefore } = await import('./eventForm');
+    expect(minutesBefore('14:00', 10)).toBe('13:50');
+    expect(minutesBefore('09:05', 10)).toBe('08:55');
+    expect(minutesBefore('00:05', 10)).toBe('00:00');
+  });
+});
