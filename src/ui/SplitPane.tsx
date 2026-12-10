@@ -97,7 +97,7 @@ export default function SplitPane({ name, direction, ratio, onCommit, minFirst, 
         aria-valuenow={Math.round(ratio)}
         title="끌어서 크기 조절 · 두 번 눌러 기본 크기"
         data-split-handle={name}
-        className={`group shrink-0 touch-none flex items-center justify-center rounded-full outline-none focus-visible:bg-primary/15 ${
+        className={`group shrink-0 touch-none flex items-center justify-center rounded-full outline-none focus-visible:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary/50 ${
           row ? 'cursor-col-resize self-stretch' : 'cursor-row-resize'
         }`}
         style={row ? { width: SPLIT_HANDLE_PX } : { height: SPLIT_HANDLE_PX }}

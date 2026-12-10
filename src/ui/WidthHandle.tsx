@@ -75,7 +75,7 @@ export default function WidthHandle({ name, target, cssVar, min, max, keepPx = 3
       aria-valuemax={max}
       title="끌어서 크기 조절 · 두 번 눌러 기본 크기"
       data-split-handle={name}
-      className={`group shrink-0 touch-none flex justify-center rounded-full outline-none cursor-col-resize focus-visible:bg-primary/15 ${className}`}
+      className={`group shrink-0 touch-none flex justify-center rounded-full outline-none cursor-col-resize focus-visible:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary/50 ${className}`}
       style={{ width: SPLIT_HANDLE_PX, ...style }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
