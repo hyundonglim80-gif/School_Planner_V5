@@ -14,6 +14,7 @@ import { ATTENDANCE_PANEL, type AttendancePanelParams } from '../features/attend
 import { NOTICE_PANEL, sameNoticePanel, type NoticePanelParams } from '../features/notices/open';
 import { SUBJECT_ATT_CELL, SUBJECT_ATT_SUMMARY, sameSubjectCell, type SubjectAttendanceCellParams, type SubjectAttendanceSummaryParams } from '../features/subjectAttendance/open';
 import { SEATING_WINDOW, type SeatingParams } from '../features/seating/open';
+import { CLASS_PHOTOS, type ClassPhotosParams } from '../features/photos/open';
 import { STUDENT_RECORD, type StudentRecordParams } from '../features/studentRecord/open';
 import { EVAL_OVERVIEW, EVAL_WINDOW, sameEvalWindow, type EvalOverviewParams, type EvaluationParams } from '../features/evaluations/open';
 import { CHAT_WINDOW, type ChatParams } from '../features/chat/open';
@@ -111,6 +112,17 @@ registerWindow<SeatingParams | undefined>({
   classTool: true,
   help: 'seating',
   load: () => import('../features/seating/SeatingWindow'),
+});
+
+// 📷 학생 사진 (P79) - 수업 카드에 올리면 뜨는 📷·N교시 수정 칸 '📷 사진'이 그 수업의 학급으로(교과 모드 반·담임반 - features/lessons/lessonClass).
+//   창은 하나 - 다시 열면 그 탭을 보이고 학급을 맞춘다(features/photos/open)
+registerWindow<ClassPhotosParams | undefined>({
+  id: CLASS_PHOTOS,
+  title: '학생 사진',
+  icon: '📷',
+  kind: 'side',
+  help: 'class-cell',
+  load: () => import('../features/photos/ClassPhotosWindow'),
 });
 
 // 📊 조사표 (P7-4) - 하루 수업 칸 📊n(그 교시)·기록 칸 머리 📊(기록 칸)·주간·월간·년간 📊 n(그날 전체)·자리표 학생 칸·조사표 모아 보기·학생 기록·검색.

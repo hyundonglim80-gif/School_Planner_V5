@@ -16,8 +16,9 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 /** 정한 값(KB, gzip) - 11-21 운영 빌드 369.7KB + 여유 10KB. 이 셈으로 P49-3 전(inspect-perf 385KB)은 381.5KB라
- *  '줄여야 한다'고 정했던 그때를 잡는다(PLAN 5장 'P50-1 정한 것') */
-export const LIMIT_KB = 380;
+ *  '줄여야 한다'고 정했던 그때를 잡는다(PLAN 5장 'P50-1 정한 것')
+ *  12-10 P79 380 → 382: 수업 카드 📷·📊 지난 n(첫 화면에 늘 - PLAN 5장 'P79 한 것') */
+export const LIMIT_KB = 382;
 
 /** 첫 화면 = 입구 + 하루 화면(앱을 열면 처음 받는 화면 - inspect-perf도 `#/day/…`로 잰다) */
 export const ROOTS = ['index.html', 'src/features/day/DayScreen.tsx'];

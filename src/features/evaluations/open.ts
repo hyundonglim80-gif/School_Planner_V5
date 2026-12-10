@@ -30,9 +30,13 @@ export const EVAL_OVERVIEW = 'evalOverview';
 
 export interface EvalOverviewParams {
   classId?: string;
+  /** 처음 고를 교과 (P79 - 수업 카드 '📊 지난 n'이 그 수업 과목으로 연다) */
+  subject?: string;
+  /** 연 때 - 열려 있는 창을 다시 열면 학급·교과를 다시 맞춘다 */
+  at?: number;
 }
 
-export function openEvalOverview(params: EvalOverviewParams = {}) {
+export function openEvalOverview(params: Omit<EvalOverviewParams, 'at'> = {}) {
   if (!getWindowDef(EVAL_OVERVIEW)) return showToast('🚧 아직 V5로 옮기지 않은 기능입니다.');
-  openWindow(EVAL_OVERVIEW, params);
+  openWindow(EVAL_OVERVIEW, { ...params, at: Date.now() });
 }
