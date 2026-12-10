@@ -2,6 +2,7 @@ name: CI
 
 # 푸시·PR마다 검사 → 테스트 → 빌드(check) · 규칙·자료 시험(rules-data) · 크롬 점검(chrome - P36-1), 셋이 나란히.
 # main에서 모두 통과하면 firebase-hosting-merge.yml이 배포한다(P1-4).
+# 합친 뒤(main) 크롬 점검은 같은 내용(파일 트리)이 PR에서 이미 통과했으면 건너뛴다(P78 - tested 일) → 합친 뒤 3분쯤에 배포.
 on:
   push:
     # claude/** = 클라우드 세션(claude.ai/code)이 푸시하는 브랜치.
@@ -111,7 +112,43 @@ jobs:
 
   # 크롬 점검(P36-1 · P40-1 · P44-1 · P48-5 · P49-1 · P51-1 · P57-3) - 자주 바뀌는 화면·달력 화면·최근 바뀐 화면·메모 표·설명서(기능 명세)·단추 겹침 측정의 점검 스물넷을 하나씩(목록·까닭은 tools/ci-chrome.mjs · PLAN 5장 'P36-1'·'P40-1'·'P44 추천 셋'·'P49 추천 셋'·'P51 추천 하나'·'P57').
   # 틀리면 CI 실패 = 배포 멈춤. 메모 요청(claude-request.yml)은 PR의 이 일까지 기다렸다 합친다.
+  # 합친 뒤 크롬 점검 건너뛰기 (P78 - 12-10 사용자가 고름 'A: 이미 통과한 내용이면 건너뛰기').
+  # PR·브랜치에서 크롬 점검이 통과하면 그 파일 트리 번호로 표시(산출물 chrome-ok-<트리>)를 남긴다(아래 chrome 일 끝).
+  # main에 올라온 커밋의 트리와 같은 표시가 있으면 = 글자 하나까지 같은 코드가 이미 통과 → 크롬 점검을 건너뛴다.
+  # 그새 다른 것이 먼저 합쳐졌거나 main에 바로 올렸으면 트리가 달라 지금처럼 전부 돈다. check·rules-data는 늘 돈다(2분 안쪽).
+  # 이 저장소에서 돈 실행의 표시만 믿는다(포크 PR이 워크플로를 고쳐 남긴 표시는 head_repository_id가 달라 걸러진다).
+  tested:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.find.outputs.skip }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@v5
+
+      - name: Same tree passed before?
+        id: find
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "이 커밋의 파일 트리: $tree"
+          hit=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=chrome-ok-$tree&per_page=20" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == ${{ github.event.repository.id }})] | length' || echo 0)
+          if [ "${hit:-0}" -gt 0 ]; then
+            echo "같은 내용이 이미 크롬 점검을 통과 - 건너뛴다"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "통과 표시 없음 - 크롬 점검을 돈다"
+          fi
+
   chrome:
+    needs: tested
+    if: needs.tested.outputs.skip != 'true'
     runs-on: ubuntu-latest
     # 한 바퀴 15분 안쪽(점검 스물넷) - 손 실행 '몇 바퀴'(repeat)까지
     timeout-minutes: 60
@@ -202,6 +239,22 @@ jobs:
             tail -c 2000000 "$f" > "ci-out/$f"
           done
           echo "too many pending: $(grep -c 'too many pending' firestore-debug.log 2>/dev/null || echo 0)"
+
+      # 통과 표시 (P78 - 위 tested 일이 본다). 검사한 바로 그 트리(PR은 main과 합친 모습)의 번호를 이름에.
+      - name: Mark tree as passed
+        if: success()
+        run: |
+          mkdir -p chrome-ok
+          git rev-parse 'HEAD^{tree}' | tee chrome-ok/tree.txt
+          echo "tree=$(cat chrome-ok/tree.txt)" >> "$GITHUB_ENV"
+
+      - name: Upload pass mark
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-ok-${{ env.tree }}
+          path: chrome-ok/
+          retention-days: 7
 
       - name: Upload probe output
         if: failure()

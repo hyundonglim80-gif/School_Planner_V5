@@ -156,7 +156,7 @@
 - 클라우드 세션(claude.ai/code): `docs/PLAN.md` 1-7(세션 브랜치 푸시 → PR, 준비 순서, Chromium). 운영 규칙·함수 배포는 PC에서(묻고).
   **컨테이너 Node 22(npm 10)의 `npm ci`는 'Missing: uuid@9.0.1 from lock file'로 멈춘다**(11-13 P32-3 - P26-2 uuid 덮어쓰기를 npm 10이 다르게 읽는다) → CI와 같은 **`npx -y npm@11 ci`**(package-lock은 그대로). PC는 Node 24라 그대로.
   **PR을 만들기 전에 `git fetch origin main`으로 같은 세션이 이미 합쳐졌나 본다**(11-19 P47-1 - 두 대화가 같은 '이어서'로 같은 세션을 동시에 해 한쪽이 먼저 합쳤다(#163). 늦은 쪽은 제 판을 합치지 않고 세션 브랜치를 main으로 옮겨 견줘 찾은 빠진 것만 옮긴다 - 대화를 열 때 받은 main이 몇 시간 뒤에는 낡았을 수 있다).
-  **PR은 CI가 통과하면 Claude가 곧바로 합친다 → main CI 뒤 화면이 저절로 배포된다**(사용자 결정 10-08 "앞으로는 자동으로 합치고 배포해" - 묻지 않는다, CI가 실패하면 고친 뒤에).
+  **PR은 CI가 통과하면 Claude가 곧바로 합친다 → main CI 뒤 화면이 저절로 배포된다**(사용자 결정 10-08 "앞으로는 자동으로 합치고 배포해" - 묻지 않는다, CI가 실패하면 고친 뒤에). **합친 뒤 main CI는 PR에서 통과한 것과 같은 트리면 크롬 점검을 건너뛴다**(12-10 P78 사용자가 고름 - 배포 17분 → 3분쯤, PLAN 5장 'P78 정한 것').
   컨테이너 에뮬레이터는 켜 둔 채 `firestore.rules`를 고치면 죽고 Firestore java만 포트를 쥔다 → 그 java를 끄고 `npm run emu`를 다시(P2-1).
   **PC 에뮬레이터는 고친 `firestore.rules`를 다시 읽지 않을 때가 있다**(P16-1 - 새 칸을 허락했는데 check-rules가 '막혔다') → 의심되면 REST로 넣는다:
   `PUT http://127.0.0.1:8080/emulator/v1/projects/schoolplannerv3:securityRules` 본문 `{ rules: { files: [{ name: 'firestore.rules', content }] } }`(node fetch 한 줄).
