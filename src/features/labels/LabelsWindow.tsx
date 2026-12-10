@@ -16,8 +16,11 @@ import {
   addLabel,
   labelNameProblem,
   labelSaveOps,
+  mergeSystemLabels,
   restoreLabels,
   saveLabels,
+  systemLabelMergeOps,
+  systemPeerOf,
   type LabelDraft,
 } from '../../data/labels';
 import {
@@ -110,6 +113,11 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   const itemStatus = useMirrorStatus('items', sid);
   const items = useDocs('items', sid);
   const labelDocs = useDocs('labels', sid);
+  // 겹친 잠긴 라벨(12-10 - 'Claude요청'이 둘이면 이름을 바꾸지도 지우지도 못해 저장이 늘 막혔다) - 둘 다 다 받은 뒤에만 센다
+  const merge = useMemo(
+    () => (sid && itemStatus === 'live' && labelStatus === 'live' ? systemLabelMergeOps(sid, Object.values(labelDocs), Object.values(items)) : null),
+    [sid, itemStatus, labelStatus, labelDocs, items],
+  );
 
   const [ov, setOv] = useState<Overlay>(NO_CHANGES);
   const [saving, setSaving] = useState(false);
@@ -155,7 +163,9 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
       const problem = labelNameProblem(p[kind]);
       if (problem) {
         setTab(kind);
-        showErrorToast(`${KIND_NOUN[kind]} 라벨: ${problem}`);
+        showErrorToast(
+          kind === 'note' && merge?.removed ? `메모 라벨: 'Claude요청' 라벨이 둘 있습니다. 위 '하나로 합치기'를 먼저 눌러 주세요.` : `${KIND_NOUN[kind]} 라벨: ${problem}`,
+        );
         return;
       }
     }
@@ -232,7 +242,9 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
   const canScan = counted && labelStatus === 'live';
   const recover = async () => {
     if (!sid) return;
-    const missing = missingLabelsOf(labelDocs, items);
+    // 잠긴 라벨(Claude요청)은 살아 있는 것이 있으면 되살리지 않는다 - 그 메모는 '하나로 합치기'가 옮겨 붙인다(12-10)
+    const all = Object.values(labelDocs);
+    const missing = missingLabelsOf(labelDocs, items).filter((l) => !systemPeerOf(l, all));
     if (missing.length === 0) {
       showToast('✅ 검사 완료: 지웠지만 항목에 붙어 있는 라벨이 없습니다.');
       return;
@@ -247,6 +259,16 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
         sid,
         missing.map((l) => l.id),
       );
+    } catch {
+      // 안내했다
+    }
+  };
+
+  // ── 겹친 잠긴 라벨 합치기 ──
+  const runMerge = async () => {
+    if (!sid || !merge) return;
+    try {
+      await mergeSystemLabels(merge.ops, sid);
     } catch {
       // 안내했다
     }
@@ -410,6 +432,16 @@ export default function LabelsWindow({ params, close, raise }: WindowProps<Label
             </>
           ) : (
             <>
+              {merge && (
+                <div data-label-merge className="flex items-center gap-2 flex-wrap p-2.5 border border-amber-200 bg-amber-50 rounded-xl text-xs">
+                  <span className="font-bold text-amber-800">
+                    'Claude요청' 라벨이 {merge.removed ? '둘 있습니다' : '지운 것에도 메모가 붙어 있습니다'}. 합치면 메모는 남는 라벨로 옮겨 붙습니다.
+                  </span>
+                  <button type="button" data-label-merge-run onClick={() => void runMerge()} className={`px-3 py-1.5 ${BTN_MAIN} rounded-lg font-bold cursor-pointer`}>
+                    하나로 합치기
+                  </button>
+                </div>
+              )}
               <div className="space-y-2">
                 {noteRows.map((row) => {
                   const d = noteDraft.find((x) => x.id === row.id)!;

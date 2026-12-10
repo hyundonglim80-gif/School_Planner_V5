@@ -6,7 +6,8 @@ import { setCommonSetting, useCommonSettings } from '../../app/prefs';
 import { showToast } from '../../app/toast';
 import { getGoogleTokenQuietly, googleFetch, withGoogleToken } from '../../data/google/token';
 import { batch, writeOp, type WriteOp } from '../../data/repo';
-import type { Docs } from '../../data/select';
+import { docsNow, type Docs } from '../../data/select';
+import { systemPeerOf } from '../../data/labels';
 import { recordUndo } from '../../data/undo';
 import { deleteClipTrash, restoreClipFromTrash } from '../../data/clipboard';
 import { purgeDDay, restoreDDay } from '../../domain/dday';
@@ -34,7 +35,12 @@ export interface TrashDocs {
 /** 되살리기 (여럿) - 되살린 수 */
 export async function restoreEntries(sid: string, entries: readonly TrashEntry[]): Promise<number> {
   const ops: WriteOp[] = [];
+  // 잠긴 라벨(Claude요청)은 살아 있는 잠긴 라벨이 이미 있으면 되살리지 않는다 - 되살리면 같은 이름 둘이 되어 지울 수도 없다(12-10)
+  const labelDocs = Object.values(docsNow('labels', sid));
+  const skipped = entries.filter((e) => e.kind === 'label' && systemPeerOf(docsNow('labels', sid)[e.id], labelDocs));
+  if (skipped.length) showToast("'Claude요청' 라벨은 이미 있어 되살리지 않았습니다.");
   for (const e of entries) {
+    if (skipped.includes(e)) continue;
     if (e.kind === 'label') ops.push(writeOp.restore(labelAt(sid, e.id)));
     else if (e.kind === 'timetable') ops.push(writeOp.restore(timetableAt(sid, e.id)));
     else if (e.kind === 'progress') ops.push(writeOp.restore(progressAt(sid, e.id)));

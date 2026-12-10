@@ -95,6 +95,53 @@ try {
     (await waitFor(async () => (await page.locator(sel('labels-window')).count()) === 0, 8000)) && dialogs.seen.length === seenEsc,
     dialogs.seen.slice(seenEsc).join(' | '),
   );
+  // 잠긴 라벨이 둘이면(12-10 관리자 계정 - 휴지통 등으로 옛 것이 되살아남) '하나로 합치기' - 메모는 먼저 만든 라벨로 옮겨 붙고 나중 것은 지운 표시
+  const dupId = 'inspectClaudeLabel02';
+  const dupMemo = 'inspectClaudeReq0002';
+  undo.add(() => admin.remove(`spaces/${sid}/labels/${dupId}`));
+  undo.add(() => admin.remove(`spaces/${sid}/items/${dupMemo}`));
+  await setDoc(doc(db, 'spaces', sid, 'labels', dupId), {
+    kind: 'note',
+    name: 'Claude요청',
+    color: 'indigo',
+    parentId: null,
+    order: 'zzz',
+    system: 'claudeRequest',
+    deletedAt: null,
+    v: 1,
+    createdAt: Date.now() + 1000,
+    updatedAt: serverTimestamp(),
+    authorId: uid,
+  });
+  await setDoc(doc(db, 'spaces', sid, 'items', dupMemo), {
+    kind: 'note',
+    date: null,
+    text: '점검 - 겹친 라벨 메모',
+    labelIds: [dupId],
+    order: '!!',
+    deletedAt: null,
+    v: 1,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    authorId: uid,
+  });
+  await page.evaluate(() => window.sp5.openWindow('labels', { tab: 'note' }));
+  const mergeRun = page.locator(sel('label-merge-run'));
+  c('잠긴 라벨이 둘이면 하나로 합치기 단추', await waitFor(mergeRun, 10000));
+  await mergeRun.click();
+  c(
+    '합치면 나중 라벨은 지운 표시 · 메모는 먼저 라벨로',
+    await waitFor(async () => {
+      const l = await admin.get(`spaces/${sid}/labels/${dupId}`);
+      const m = await admin.get(`spaces/${sid}/items/${dupMemo}`);
+      // 관리자 읽기는 시각 칸을 null로 읽는다 - 지운 사람(deletedBy)으로 본다
+      return !!l?.deletedBy && JSON.stringify(m?.labelIds) === JSON.stringify([labelId]);
+    }, 8000),
+  );
+  c('합친 뒤 단추가 사라진다', await waitFor(async () => (await page.locator(sel('label-merge')).count()) === 0, 8000));
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await page.locator(sel('labels-window')).count()) === 0, 8000);
+
   const ask = page.locator(sel('note-claude-ask'));
   const openPanel = async () => {
     // 곧바로 수정 칸 (11-09 - 카드 누르기는 보기 칸, 글을 고치는 묶음이라 수정 칸으로 · 카드 ✏️는 #200에 뺐다 - 검색·연결 창 ✏️와 같은 길)
