@@ -520,7 +520,7 @@ export default function DayLessons({ date }: { date: string }) {
                               e.stopPropagation();
                               openEvalOverview({ classId: lessonClass.cls.id, subject: evalSubjectFilterOf(classEvals, lessonClass.subject) });
                             }}
-                            className="shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                            className="tap-area shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
                             title={`${classLabel} 조사표 ${pastEvalCount}건 - 모아 보기`}
                           >
                             <Glyph e="📊" /> 학급 {pastEvalCount}
@@ -537,7 +537,7 @@ export default function DayLessons({ date }: { date: string }) {
                             }}
                             title={`${classLabel} 학생 사진`}
                             aria-label={`${classLabel} 학생 사진`}
-                            className="shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100"
+                            className="tap-area shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100"
                           >
                             <Glyph e="📷" /> 사진
                           </button>
