@@ -354,8 +354,9 @@ try {
     (await float3.locator(sel('class-tools', C3)).count()) === 1 && (await float3.locator(sel('subject-attendance', 3)).count()) === 1,
     '🪑·🎯·🙋(적힌 것 없음)은 떠 있는 묶음 안',
   );
-  // 📷 사진은 칩 줄에 늘 (P80 사용자 '칩을 누르면 바로' - P79에는 떠 있는 묶음 안이었다)
-  r.check((await float3.locator(sel('lesson-photos', 3)).count()) === 0 && (await lessonCard3.locator(sel('lesson-photos', 3)).isVisible()), '📷 사진 칩은 마우스를 올리기 전에도 카드에 보인다 (P80)');
+  // 📷 사진도 떠 있는 묶음 안 (12-10 사용자 '새 조사표 만들기처럼 마우스를 올리면' - P80에는 칩 줄에 늘)
+  r.check((await float3.locator(sel('lesson-photos', 3)).count()) === 1, '📷 사진은 떠 있는 묶음 안 (12-10)');
+  r.check(!(await lessonCard3.locator(sel('lesson-menu-open', 3)).isVisible()), '휴대폰 ⋯ 도구 단추는 PC에서 숨김');
   r.check(await waitFor(async () => (await opacity(float3)) === '0', 3000), '마우스를 올리기 전에는 🪑·🎯·🙋 숨김');
   r.check((await float3.evaluate((el) => getComputedStyle(el).position)) === 'absolute', '묶음은 카드 위에 떠 있다 (position absolute)');
   // 숨은 동안 첫 줄 글 칸이 카드 폭을 거의 다 쓴다 - 예전에는 숨은 단추 여섯(🙋 출결·🪑·🎯·📊·🔗·✏️)이 170px쯤 차지했다
@@ -397,8 +398,9 @@ try {
   await p3.page.locator(`[data-popup-frame]:has(${sel('seating-window', C3)}) [data-close]`).click();
   r.check(await waitFor(ed), '자리표를 닫으면 수정 칸이 다시 보인다');
   await ed.locator(sel('lesson-panel-close')).click();
-  // 카드 📷 사진 칩 = 곧바로 그 반 사진 창 (P80 - 학급을 다시 고르지 않는다)
-  await lessonCard3.locator(sel('lesson-photos', 3)).click();
+  // 카드 📷 = 곧바로 그 반 사진 창 (P80 - 학급을 다시 고르지 않는다 · 12-10 마우스를 올려 떠 있는 묶음에서)
+  await lessonCard3.hover();
+  await float3.locator(sel('lesson-photos', 3)).click();
   // 구글 연결을 묻는 창이 사진 창 위 탭으로 선다 - 닫으면 사진 창
   r.check(await waitFor(loginAsk, 10000), '카드 📷 사진 칩도 구글 연결을 곧바로 묻는다');
   await p3.page.locator(sel('google-login-close')).click();
@@ -419,7 +421,23 @@ try {
     !(await phCard.locator(sel('lesson-tools', 3)).isVisible()) && !(await phCard.locator(sel('subject-attendance', 3)).isVisible()) && !(await phCard.locator(sel('class-tool-btn', 'seating')).isVisible()),
     '휴대폰 카드에는 🙋·🪑·🎯·📊·🔗·✏️가 보이지 않는다 (수정 칸에서)',
   );
-  r.check(await phCard.locator(sel('lesson-photos', 3)).isVisible(), '휴대폰 카드에도 📷 사진 칩 (P80)');
+  r.check(!(await phCard.locator(sel('lesson-photos', 3)).isVisible()), '휴대폰 카드에 📷는 늘 보이지 않는다 (12-10 - ⋯ 메뉴로)');
+  // 휴대폰 ⋯ = PC에서 마우스를 올리면 뜨는 단추를 모은 메뉴 (12-10 사용자 요청)
+  const menuBtn = phCard.locator(sel('lesson-menu-open', 3));
+  r.check(await menuBtn.isVisible(), '휴대폰 카드에 ⋯ 도구 단추');
+  await menuBtn.tap();
+  const menu = phCard.locator(sel('lesson-menu', 3));
+  r.check(await waitFor(menu, 3000), '⋯를 누르면 카드 안에 도구 메뉴');
+  const items = await menu.locator('[data-lesson-menu-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-lesson-menu-item')).join());
+  r.check(items.startsWith('attendance,seating,drawStudent,evaluation') && items.endsWith('photos,link'), `메뉴 = 출결·자리표·뽑기·새 조사표·…·학생 사진·링크 (${items})`);
+  if (process.env.SHOT) await phCard.screenshot({ path: process.env.SHOT });
+  r.check(!(await phone.page.locator(sel('lesson-panel')).count()), '⋯를 눌러도 수정 칸은 열리지 않는다');
+  await menu.locator('[data-lesson-menu-item="photos"]').tap();
+  const phLogin = phone.page.locator(sel('google-login-prompt'));
+  r.check(await waitFor(phLogin, 10000), '메뉴 📷 학생 사진 = 곧바로 구글 연결을 묻는다');
+  await phone.page.locator(sel('google-login-close')).click();
+  r.check(await waitFor(phone.page.locator(sel('class-photos-window', C3)), 8000), '메뉴 📷 학생 사진 = 그 반 학생 사진 창');
+  r.check(!(await menu.count()), '메뉴 단추를 누르면 메뉴는 닫힌다');
   r.check(phone.errors.length === 0, '휴대폰 화면 오류 없음', phone.errors.join(' | '));
   await phone.page.context().close();
   r.check(p3.errors.length === 0, '화면 오류 없음', p3.errors.join(' | '));
