@@ -303,7 +303,7 @@ try {
     r.check(await waitFor(async () => (await count(sel('sheet-month'))) >= 12 || (await count(sel('year-month'))) >= 12, 5000), '열두 달');
   });
 
-  // 한눈에 (P24-3) - 머리줄 탭(맨 앞 - 11-09)·왼쪽 달력·한 주·달력 일정 줄·오른쪽 하루 세 칸·경계선 셋·요일 칸 누르기 = 고르기·▶ 한 주·휴대폰 탭바에는 없다
+  // 한눈에 (P24-3) - 머리줄 탭(맨 앞 - 11-09)·왼쪽 달력·한 주·달력 일정 줄·오른쪽 하루 세 칸·경계선 다섯·요일 칸 누르기 = 고르기·▶ 한 주·휴대폰 탭바에는 없다
   await topic('board', async () => {
     const tabs = await page.locator(sel('scope-tab')).evaluateAll((els) => els.map((e) => e.getAttribute('data-scope-tab')));
     r.check(tabs[0] === 'board' && tabs[1] === 'day', `머리줄 '한눈에' 탭은 맨 앞, 하루가 그 다음 (${tabs.join(',')})`);
@@ -317,7 +317,7 @@ try {
     r.check(await has(sel('board-month-item', 'insp_man_e1')), "달력 아래 그 달 '달력' 일정 줄");
     r.check(((await row.textContent()) ?? '').includes('설명서점검 일정'), '일정 줄에 글자');
     for (const p of ['lessons', 'events', 'memo']) r.check((await count(sel('board-pane', p))) === 1, `오른쪽 ${p} 칸`);
-    r.check((await count(sel('split-handle'))) === 3, '경계선 셋');
+    r.check((await count(sel('split-handle'))) === 5, '경계선 다섯 (12-09 달 칸·요일 두 줄)');
     await q(sel('week-day', '2026-10-06')).click({ position: { x: 8, y: 8 } });
     r.check(await waitFor(async () => page.url().includes('#/board/2026-10-06'), 3000), '요일 칸 누르기 = 그날 고르기 (하루 화면으로 가지 않는다)');
     await q(sel('date-next')).click();

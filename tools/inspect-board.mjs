@@ -300,6 +300,46 @@ try {
   r.check(hashOf(page) === `#/board/${DAY}`, '키로 바꿔도 화면·날짜 그대로');
   await page.locator(sel('split-handle', 'board-main')).dblclick();
 
+  r.section('왼쪽 무리 경계선 둘 - 이번 달 칸 폭 · 요일 윗줄/아랫줄 (12-09 사용자 요청)');
+  {
+    const cardBox = (n) => page.locator(`${L} ${sel('week-day')}`).nth(n).evaluate((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; });
+    const cursorOf = (name) => page.locator(sel('split-handle', name)).evaluate((e) => getComputedStyle(e).cursor);
+    r.check((await cursorOf('board-month')) === 'col-resize' && (await cursorOf('board-week')) === 'row-resize', `올리면 크기 조절 화살표 (${await cursorOf('board-month')} · ${await cursorOf('board-week')})`);
+    const [m1, mon1, thu1] = [await box(page, TOP), await cardBox(0), await cardBox(3)];
+    r.check(near(m1[2], mon1[2], 3), `처음은 달 칸과 요일 칸이 같은 폭 (${m1[2]} · ${mon1[2]})`);
+    r.check(near(mon1[3], thu1[3], 3), `처음은 윗줄·아랫줄이 같은 높이 (${mon1[3]} · ${thu1[3]})`);
+    // 경계선은 칸 사이 틈에 - 달 칸 오른쪽 끝과 월 칸 왼쪽 끝 사이
+    const hm = await page.locator(sel('split-handle', 'board-month')).boundingBox();
+    r.check(hm.x + hm.width / 2 > m1[0] + m1[2] - 1 && hm.x + hm.width / 2 < mon1[0] + 1, `달 칸 경계선이 칸 사이 틈에 (${Math.round(hm.x)} - 달 끝 ${m1[0] + m1[2]} · 월 ${mon1[0]})`);
+    const hw = await page.locator(sel('split-handle', 'board-week')).boundingBox();
+    r.check(hw.y + hw.height / 2 > mon1[1] + mon1[3] - 1 && hw.y + hw.height / 2 < thu1[1] + 1 && hw.x >= mon1[0] - 4, `요일 줄 경계선이 두 줄 사이 틈에, 요일 칸 위에만 (${Math.round(hw.x)},${Math.round(hw.y)})`);
+    await drag(page, 'board-month', 80, 0);
+    const [m2, mon2] = [await box(page, TOP), await cardBox(0)];
+    r.check(near(m2[2], m1[2] + 80, 6) && mon2[2] < mon1[2], `달 칸이 80px 넓어지고 요일 칸이 좁아졌다 (${m1[2]} → ${m2[2]} · 월 ${mon1[2]} → ${mon2[2]})`);
+    await drag(page, 'board-week', 0, 60);
+    const [mon3, thu3] = [await cardBox(0), await cardBox(3)];
+    r.check(near(mon3[3], mon1[3] + 60, 6) && near(thu3[3], thu1[3] - 60, 6), `윗줄이 60px 높아지고 아랫줄이 낮아졌다 (${mon1[3]}:${thu1[3]} → ${mon3[3]}:${thu3[3]})`);
+    const hw2 = await page.locator(sel('split-handle', 'board-week')).boundingBox();
+    r.check(hw2.x >= mon3[0] - 6, `달 칸을 넓혀도 줄 경계선은 요일 칸 위에만 (${Math.round(hw2.x)} · 월 ${mon3[0]})`);
+    const sv = await stored(page);
+    r.check(typeof sv.month === 'number' && typeof sv.week === 'number', `몫 둘이 이 기기에 (${JSON.stringify(sv)})`);
+    await page.reload();
+    await page.locator(sel('board-pane', 'memo')).waitFor({ timeout: 15000 });
+    await page.waitForTimeout(500);
+    const [m4, mon4] = [await box(page, TOP), await cardBox(0)];
+    r.check(near(m4[2], m2[2], 3) && near(mon4[3], mon3[3], 3), `다시 열어도 그대로 (달 폭 ${m4[2]} · 윗줄 높이 ${mon4[3]})`);
+    await page.locator(sel('split-handle', 'board-month')).dblclick();
+    await page.locator(sel('split-handle', 'board-week')).dblclick();
+    const [m5, mon5, thu5] = [await box(page, TOP), await cardBox(0), await cardBox(3)];
+    const sv2 = await stored(page);
+    r.check(near(m5[2], m1[2], 3) && near(mon5[3], thu5[3], 3) && sv2.month === null && sv2.week === null, `두 번 누르면 기본으로 (달 ${m5[2]} · 줄 ${mon5[3]}:${thu5[3]})`);
+    await page.locator(sel('split-handle', 'board-week')).focus();
+    await page.keyboard.press('ArrowDown');
+    r.check(near((await stored(page)).week ?? 0, 52, 0.6), `경계선에서 ↓ = 2% 높게 (${(await stored(page)).week})`);
+    await page.locator(sel('split-handle', 'board-week')).dblclick();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/board-grid-split.png` });
+  }
+
   r.section('수정 칸을 열면 비율 그대로 접힌다 · ◀▶ 한 주');
   await page.locator(`${sel('board-pane', 'events')} ${sel('event-add')}`).click();
   const panel = page.locator('#side-column');
@@ -365,7 +405,7 @@ try {
     await open(p, `#/board/${DAY}`);
     const ev = p.locator(`${sel('board-pane', 'events')} ${sel('event-card', 'insp_bd_event')}`);
     r.check((await waitFor(ev, 10000)) && ((await ev.textContent()) ?? '').includes('점검한눈 일정'), '일정 칸에 심은 일정·글자');
-    r.check((await p.locator('[data-board-stacked]').count()) === 0 && (await p.locator(sel('split-handle')).count()) === 3, '쌓지 않는다 - 경계선 셋');
+    r.check((await p.locator('[data-board-stacked]').count()) === 0 && (await p.locator(sel('split-handle')).count()) === 5, '쌓지 않는다 - 경계선 다섯');
     const [l, b, ls, es, mm] = await Promise.all(['[data-board-left]', sel('split', 'board-main'), sel('board-pane', 'lessons'), sel('board-pane', 'events'), sel('board-pane', 'memo')].map((q) => box(p, q)));
     r.check(near(l[2] / b[2], 0.58, 0.03), `왼쪽 몫 58% (${Math.round((l[2] / b[2]) * 100)}% · 왼 ${l[2]}px)`);
     r.check(near(ls[1], es[1]) && es[0] > ls[0] && mm[1] > ls[1] + ls[3] - 2, `수업 | 일정 나란히, 메모는 아래 (${ls} | ${es} / ${mm})`);

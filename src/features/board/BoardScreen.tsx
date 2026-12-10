@@ -9,6 +9,7 @@
 // 왼쪽 요일 칸 = 주간 요일 카드 그대로(week/useWeekCards - 수업 줄·일정 칩·📝 n·끌어 옮기기·여러 개 고르기·겹쳐 보기). 카드 빈 곳 = 그날 고르기(★ outline).
 // 11-13 사용자 요청(P35): 달 칸은 하나 = 이번 달(고른 날의 달 - 작은 달력 + 그 달 '달력' 일정 목록, BoardMonth), 맨 앞 열 두 줄 높이. 11-09의 아래 칸 '다음 달'은 없앴다.
 //   토·일은 수업이 없으니 수업 줄 없이 한 칸을 위(토)·아래(일)로 나눈다. 주말을 감추면 그 칸이 빈다(요일 칸 자리·크기는 그대로).
+// 왼쪽 무리 안도 경계선 둘(12-09 사용자 요청 - ui/GridSplitHandle): 이번 달 칸 | 요일 칸(요일 셋은 남은 폭을 똑같이) · 요일 윗줄 / 아랫줄. 쌓은 모양에는 없다.
 // 기준(P24-1 ■0): 본문 780px 밑이면 두 무리를 위아래로 쌓고(경계선 없이 화면이 스크롤), 오른쪽 무리 480px 밑이면 수업/일정을 위아래로.
 // 수정 칸이 열리면 본문이 줄어도 비율 그대로 접힌다(5장 'P24 오른쪽 칸').
 import { useMemo, useRef, useState, type ReactNode } from 'react';
@@ -19,6 +20,7 @@ import { resetBoardRatio } from '../../app/resetTargets';
 import { useCurrentSpaceId } from '../../data/session';
 import { DAY_NAMES, weekDates, weekdayOf } from '../../domain/dateUtils';
 import { fontPercentOf } from '../../domain/fontScale';
+import GridSplitHandle from '../../ui/GridSplitHandle';
 import SplitPane from '../../ui/SplitPane';
 import { useElementWidth } from '../../ui/useElementWidth';
 import { MainWidthContext, unscaledWidth, useMainWidth } from '../../ui/useMainWidth';
@@ -37,6 +39,10 @@ import { useFitHeight } from './useFitHeight';
 const STACK_BELOW = 780;
 /** 오른쪽 무리가 이보다 좁으면 수업/일정을 위아래로 */
 const DAY_ROW_MIN = 480;
+
+/** 왼쪽 무리 격자 - 이번 달 칸 몫(%) + 요일 셋이 나머지를 똑같이 · 윗줄 몫(%) + 아랫줄 나머지 */
+const monthCols = (m: number) => `minmax(0,${m}fr) repeat(3,minmax(0,${(100 - m) / 3}fr))`;
+const weekRows = (t: number) => `minmax(0,${t}fr) minmax(0,${100 - t}fr)`;
 
 /**
  * 한눈에 화면 글자 크기(환경설정 '글자 크기' - 100%면 1). 위 px 경계와 칸 최소 폭에 곱한다(P57-3): 글자를 키우면 같은 글을 담을 칸도 커져야 한다 -
@@ -99,6 +105,40 @@ function BoardLeft({ fit, date }: { fit: boolean; date: string }) {
   const ym = peek?.base === date ? peek.ym : date.slice(0, 7);
   const step = (n: 1 | -1) => setPeek({ base: date, ym: shiftMonth(ym, n) });
   const [mon, tue, wed, thu, fri, sat, sun] = week;
+  const k = useBoardFontScale();
+  const monthRatio = useBoardSplit('month');
+  const weekRatio = useBoardSplit('week');
+  // 경계선 둘 (화면 높이에 맞춘 모양에서만) - 격자의 자식으로 떠서 칸 사이 틈에 놓인다
+  const handles = fit
+    ? [
+        <GridSplitHandle
+          key="split-month"
+          name="board-month"
+          axis="col"
+          ratio={monthRatio}
+          onCommit={(r) => setBoardSplit('month', r ?? resetBoardRatio('month'))}
+          template={monthCols}
+          gaps={3}
+          minFirst={120 * k}
+          minSecond={3 * 80 * k}
+          label="이번 달 칸 · 요일 칸 크기"
+        />,
+        <GridSplitHandle
+          key="split-week"
+          name="board-week"
+          axis="row"
+          ratio={weekRatio}
+          onCommit={(r) => setBoardSplit('week', r ?? resetBoardRatio('week'))}
+          template={weekRows}
+          gaps={1}
+          minFirst={80 * k}
+          minSecond={80 * k}
+          label="요일 칸 윗줄 · 아랫줄 크기"
+          // 이번 달 칸은 두 줄 높이라 요일 칸 위에만 (여백 + 달 칸 + 틈부터)
+          span={{ start: `calc(0.25rem + (100% - 0.5rem - 3 * 0.5rem) * ${monthRatio} / 100 + 0.5rem)`, end: '0.25rem' }}
+        />,
+      ]
+    : [];
   const common = {
     arrange: (card: (day: string, o?: { noLessons?: boolean; half?: boolean }) => ReactNode) => [
       // 달 칸은 두 줄 높이(row-span-2) - 아랫줄은 목·금·토/일부터
@@ -115,6 +155,7 @@ function BoardLeft({ fit, date }: { fit: boolean; date: string }) {
           {card(sun, { noLessons: true, half: true })}
         </div>
       ),
+      ...handles,
     ],
     selected: date,
     onOpenDay: setDate,
@@ -128,7 +169,12 @@ function BoardLeft({ fit, date }: { fit: boolean; date: string }) {
       className={fit ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain' : '@container'}
     >
       {fit
-        ? cards.grid(shown, { ...common, fill: true, className: 'grid grid-cols-4 grid-rows-2 gap-2 h-full min-h-80 p-1' })
+        ? cards.grid(shown, {
+            ...common,
+            fill: true,
+            className: 'relative grid gap-2 h-full min-h-80 p-1',
+            style: { gridTemplateColumns: monthCols(monthRatio), gridTemplateRows: weekRows(weekRatio) },
+          })
         : cards.grid(shown, { ...common, className: 'grid grid-cols-2 @min-[37.5rem]:grid-cols-4 gap-2 p-1' })}
       {cards.dialogs}
     </div>
