@@ -4,7 +4,7 @@
 //   [메모 (넓게)]
 // 수업·일정을 나란히 두는 기준은 **본문 폭** 720px - 오른쪽 칸이 열려 본문이 좁아지면 위아래로 쌓는다(V4 그대로).
 //   45rem(글자 100%에서 720px)으로 둔다 - 글자를 키우면 경계도 함께(P57-3 - px이면 글자 150%에서 수업 머리 단추가 옆 일정 칸 머리를 덮었다. CLAUDE.md 5장 '@container 경계는 rem').
-// ┃ = 경계선(ui/SplitPane - P72 사용자 요청 '한눈에처럼 다른 화면도 크기 조절'): 나란히 설 때만, 끌어서 크기·두 번 누르면 기본(7 : 5).
+// ┃ = 경계선(ui/SplitPane - P73 사용자 요청 '한눈에처럼 다른 화면도 크기 조절'): 나란히 설 때만, 끌어서 크기·두 번 누르면 기본(7 : 5).
 //   비율은 이 기기에(app/boardPrefs dayPage - 한눈에 수업|일정과 따로). 나란히 서는 기준은 JS로 잰다(칸 폭 × 글자 % - 한눈에 BoardScreen과 같은 셈).
 import { useRef } from 'react';
 import { setBoardSplit, useBoardSplit } from '../../app/boardPrefs';

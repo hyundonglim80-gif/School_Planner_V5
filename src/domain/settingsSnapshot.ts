@@ -3,7 +3,7 @@
 //   묶음 = { common, pc?: { prefs, local, at }, mobile?: … } - 칸마다 **기본값과 다른 것만**(설정 문서와 같은 규칙 - 없는 칸 = 앱 기본값).
 //     common = 계정 칸 가운데 보기·쓰는 법(이월 기간·휴지통·알림 소리·색 테마·색약 배려·꾸미기)
 //     prefs  = 기기 칸(설정 문서 pc|mobile) - 글자 크기·창 위치(창 칸 쪽 포함)·시작 화면·단축키 넷·주말/일정/학급 표시·스크롤 이동·화면 배치(P59)
-//     local  = 이 기기에만 두는 것 - 화면 비율(한눈에 경계선 셋·하루 화면 수업|일정 경계선(P72)·오른쪽/왼쪽 칸 폭)·밝기·고대비·부드럽게·머리줄 접기·메모 카드/목록·정렬·카드 열(#206)·년간 보기·작년 이맘때
+//     local  = 이 기기에만 두는 것 - 화면 비율(한눈에 경계선 셋·하루 화면 수업|일정 경계선(P73)·오른쪽/왼쪽 칸 폭)·밝기·고대비·부드럽게·머리줄 접기·메모 카드/목록·정렬·카드 열(#206)·년간 보기·작년 이맘때
 //   빼는 것 = 사람마다 다른 자료(학교·교사 유형·교시·방학·수업 종·D-Day·개인 공휴일·사진 폴더·관찰 문구·자동 백업·띠 닫음·새 학년도)와 학기 칩(때를 따른다).
 //   기기 종류마다 따로(⑤): PC에서 저장하면 PC 몫 + 계정 몫만 바뀌고 휴대폰 몫은 그대로.
 //
@@ -50,11 +50,13 @@ export const MEMO_SORT_KEYS = ['manual', 'modified', 'created', 'title', 'label'
 
 /** 이 기기에만 두는 것 (계정에 올리지 않는다 - 각 store의 localStorage) */
 export interface LocalPrefs {
-  /** 한눈에 경계선 셋 (app/boardPrefs - %, null = 기본) */
+  /** 한눈에 경계선 다섯 (app/boardPrefs - %, null = 기본) */
   boardMain: number | null;
   boardDay: number | null;
   boardMemo: number | null;
-  /** 하루 화면 수업 | 일정 경계선 (app/boardPrefs dayPage - %, null = 기본, P72) */
+  boardMonth: number | null;
+  boardWeek: number | null;
+  /** 하루 화면 수업 | 일정 경계선 (app/boardPrefs dayPage - %, null = 기본, P73) */
   dayPage: number | null;
   /** 창 칸 폭(왼쪽 클립보드 칸은 P47-1에 없앴다) (app/layoutPrefs - px, null = 기본) */
   rightPanelWidth: number | null;
@@ -89,6 +91,8 @@ export const LOCAL_PREFS: SettingsSpec<LocalPrefs> = {
   boardMain: ratioField,
   boardDay: ratioField,
   boardMemo: ratioField,
+  boardMonth: ratioField,
+  boardWeek: ratioField,
   dayPage: ratioField,
   rightPanelWidth: widthField,
   theme: oneOfField<LocalPrefs['theme']>('dark', ['light', 'dark', 'system']),
