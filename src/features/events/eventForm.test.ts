@@ -33,10 +33,10 @@ const item = (more: Partial<ItemDoc> = {}): ItemDoc =>
 
 describe('속성 = 라벨 먼저, 이 일정만 다른 것만 적는다', () => {
   it('라벨이 정한 값 - 하나라도 켰으면 켬, 라벨이 없으면 달력만, 지운 라벨은 빼고', () => {
-    expect(labelAttrs([], tree)).toEqual({ calendar: true, forward: false, skip: false, gcal: false });
-    expect(labelAttrs(['fwd'], tree)).toEqual({ calendar: false, forward: true, skip: false, gcal: false });
-    expect(labelAttrs(['fwd', 'skip'], tree)).toEqual({ calendar: true, forward: true, skip: true, gcal: false });
-    expect(labelAttrs(['gone'], tree)).toEqual({ calendar: true, forward: false, skip: false, gcal: false });
+    expect(labelAttrs([], tree)).toEqual({ calendar: true, forward: false, skip: false, gcal: false, alarm: false });
+    expect(labelAttrs(['fwd'], tree)).toEqual({ calendar: false, forward: true, skip: false, gcal: false, alarm: false });
+    expect(labelAttrs(['fwd', 'skip'], tree)).toEqual({ calendar: true, forward: true, skip: true, gcal: false, alarm: false });
+    expect(labelAttrs(['gone'], tree)).toEqual({ calendar: true, forward: false, skip: false, gcal: false, alarm: false });
   });
 
   it('따로 정한 것이 이긴다, 라벨과 같으면 적지 않는다', () => {

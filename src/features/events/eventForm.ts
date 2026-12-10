@@ -15,7 +15,7 @@ import type { Editable, ItemProps, YMD } from '../../data/types';
 import type { ItemDoc } from './eventOps';
 
 export type AttrKey = keyof Required<ItemProps>;
-export const ATTR_KEYS: readonly AttrKey[] = ['calendar', 'forward', 'skip', 'gcal'];
+export const ATTR_KEYS: readonly AttrKey[] = ['calendar', 'forward', 'skip', 'gcal', 'alarm'];
 export type Attrs = Record<AttrKey, boolean>;
 
 export interface EventForm {
@@ -40,7 +40,7 @@ export interface EventForm {
 export function labelAttrs(labelIds: readonly string[], tree: LabelTree): Attrs {
   const defs = labelIds.map((id) => tree.byId.get(id)).filter((l) => !!l);
   const any = (k: AttrKey) => defs.some((l) => labelProps(l.props)[k]);
-  return { calendar: defs.length === 0 ? true : any('calendar'), forward: any('forward'), skip: any('skip'), gcal: any('gcal') };
+  return { calendar: defs.length === 0 ? true : any('calendar'), forward: any('forward'), skip: any('skip'), gcal: any('gcal'), alarm: any('alarm') };
 }
 
 /** 칸에 보이는 속성 = 이 일정만 정한 것 → 없으면 라벨 */
@@ -70,9 +70,9 @@ export function withLabels(form: EventForm, labelIds: string[]): EventForm {
   return { ...form, labelIds, props: {} };
 }
 
-// ─── 빠른 입력 알림 (12-10 P74 사용자 요청 '글에 적은 시각의 10분 전 알람으로') ───
+// ─── 10분 전 알림 (12-10 P74 빠른 입력 칩 · P77 속성 '10분 전 알림') ───
 
-/** 빠른 입력 ⏰ 칩은 글에 적은 시각의 이만큼(분) 앞에 알림을 맞춘다 */
+/** 빠른 입력 ⏰ 칩·속성 '10분 전 알림'은 글에 적은 시각의 이만큼(분) 앞에 알림을 맞춘다 */
 export const QUICK_ALARM_LEAD_MIN = 10;
 
 /** 'HH:mm'의 min분 앞 (그날 0:00 아래로는 내려가지 않는다 - 알림은 일정 날 안의 시각) */
