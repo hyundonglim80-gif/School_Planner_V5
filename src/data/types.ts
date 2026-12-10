@@ -57,6 +57,8 @@ export interface ItemProps {
   calendar?: boolean;
   skip?: boolean;
   gcal?: boolean;
+  /** 10분 전 알림 (P77) - 글에 적은 시각의 10분 전으로 알림을 맞춘다 */
+  alarm?: boolean;
 }
 
 /* 붙인 표 - V4 lib/entryTable 모양 그대로 (읽기·고치기는 domain/entryTable) */
@@ -207,6 +209,8 @@ export interface LabelProps {
   forward?: boolean;
   skip?: boolean;
   gcal?: boolean;
+  /** 10분 전 알림 (P77) - 이 라벨 새 일정은 글에 적은 시각의 10분 전으로 알림을 맞춘다 */
+  alarm?: boolean;
   /** 새 일정 칸을 열 때 끝 날 줄을 펴 둔다 */
   period?: boolean;
   /** 새 일정 칸을 열 때 끝 날 줄(요일을 고르면 반복)을 펴 둔다 - P10-1 */

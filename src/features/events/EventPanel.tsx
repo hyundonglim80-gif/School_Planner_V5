@@ -72,6 +72,7 @@ const ATTR_ROW: ReadonlyArray<{ key: AttrKey; name: string; title: string; color
     title: '저장·완료·옮기기·지우기를 구글 캘린더에도 반영 - 라벨 관리에서 라벨마다 기본값을 정합니다',
     color: 'accent-sky-600',
   },
+  { key: 'alarm', name: '10분 전 알림', title: '글에 적은 시각(예: 14:00)의 10분 전으로 알림을 맞춘다 - 알림 시각은 ⏰ 단추에서 고친다', color: 'accent-rose-600' },
 ];
 
 export default function EventPanel({ params, close, raise, setParams }: WindowProps<EventPanelParams>) {
@@ -93,6 +94,10 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [alarmOpen, setAlarmOpen] = useState(false);
+  /** 알림을 직접 고르거나 껐다 - '10분 전 알림'이 더 따라 맞추지 않는다 (P77 사용자 '최종적으로 수정할 수 있게') */
+  const alarmTouched = useRef(false);
+  /** '10분 전 알림'으로 저절로 맞춘 시각 (속성을 끄거나 글의 시각을 지우면 이것만 걷는다) */
+  const [autoAlarm, setAutoAlarm] = useState<string | null>(null);
   // 기한 줄은 기한이 있거나 '⏳ 기한 추가'를 눌렀을 때만 (P61 - 빈 날짜 칸이 늘 보여 날짜·끝 날·기한 세 날짜가 한꺼번에 보였다)
   const [dueOpen, setDueOpen] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
@@ -124,6 +129,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const restoreDraft = () => {
     const kept = draft.take();
     if (!kept) return;
+    alarmTouched.current = true;
     setForm(kept);
     if (!isEditing && kept.date !== form.date) setParams({ ...params, date: kept.date });
   };
@@ -195,6 +201,27 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const labelIdOf = (name: string) => tree.list.find((l) => l.name === name)?.id;
   // ⏰ 칩 = 글에 적은 시각의 10분 앞 (12-10 P74 사용자 요청 - 그 시각에 맞추던 것을 바꿈)
   const quickAlarm = quick?.time ? minutesBefore(quick.time.hhmm, QUICK_ALARM_LEAD_MIN) : null;
+  // 속성 '10분 전 알림' (P77 사용자 요청): 켜져 있으면 글의 시각 10분 전으로 알림을 맞춘다 - 새 일정, 또는 고치는 일정에서 이 칸에서 켰을 때.
+  // ⏰ 단추로 직접 고치거나 끄면(alarmTouched) 그 값을 그대로 둔다(사용자 '10분 전 알림의 시간을 최종적으로 수정할 수 있게').
+  const leadOn = attrs.alarm && (!isEditing || !effectiveAttrs(base, tree).alarm);
+  const textTime = leadOn && form.text.trim() ? parseQuickInput(form.text, form.date).time?.hhmm : undefined;
+  const leadAlarm = textTime ? minutesBefore(textTime, QUICK_ALARM_LEAD_MIN) : null;
+  useEffect(() => {
+    if (alarmTouched.current) return;
+    if (leadAlarm) {
+      if (form.time !== leadAlarm && (!form.time || form.time === autoAlarm)) {
+        // 속성·글이 바뀐 결과를 알림 칸에 옮긴다 (바뀌는 곳이 글 칸·라벨·속성 칸 셋이라 한 곳에서)
+        // oxlint-disable-next-line react/set-state-in-effect
+        setAutoAlarm(leadAlarm);
+        setForm((f) => ({ ...f, time: leadAlarm }));
+      }
+    } else if (autoAlarm && form.time === autoAlarm) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setAutoAlarm(null);
+      setForm((f) => ({ ...f, time: '' }));
+    }
+  }, [leadAlarm, form.time, autoAlarm]);
+  const autoAlarmShown = attrs.alarm && !!form.time && form.time === autoAlarm;
 
   /** 고른 칩을 칸에 넣는다. 날짜·기한·라벨은 그 말을 글에서 빼고, 시각은 알림으로 넣고 글에는 둔다 (V4 그대로) */
   const applyQuick = (keys: string[]) => {
@@ -209,7 +236,10 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       next = { ...next, due: quick.due.date };
       strips.push(quick.due.match);
     }
-    if (keys.includes('time') && quickAlarm) next = { ...next, time: quickAlarm };
+    if (keys.includes('time') && quickAlarm) {
+      alarmTouched.current = true;
+      next = { ...next, time: quickAlarm };
+    }
     if (keys.includes('recur') && quick.recur) {
       // '매주 화' → 끝 날 줄을 펴고 그 요일을 고른다 (끝 날은 줄에서 정한다)
       setRecur((r) => ({ ...r, kind: quick.recur!.biweekly ? 'biweekly' : 'weekly', weekdays: quick.recur!.days }));
@@ -676,6 +706,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
               <button
                 type="button"
                 data-event-alarm-open
+                data-event-alarm-auto={autoAlarmShown ? 'lead' : undefined}
+                title={autoAlarmShown ? `'10분 전 알림' 속성으로 글의 시각 ${QUICK_ALARM_LEAD_MIN}분 전에 맞췄습니다 - 눌러서 고칩니다` : undefined}
                 onClick={() => setAlarmOpen(true)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   form.time
@@ -685,7 +717,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                     : 'text-slate-600 bg-slate-100 hover:bg-slate-200'
                 }`}
               >
-                <Glyph e="⏰" /> {form.time ? `${shortDateLabel(form.date)} ${form.time}` : '알림 추가'}
+                <Glyph e="⏰" /> {form.time ? `${shortDateLabel(form.date)} ${form.time}${autoAlarmShown ? ` (${QUICK_ALARM_LEAD_MIN}분 전)` : ''}` : '알림 추가'}
               </button>
               {/* 기한 - 고르면 위 날짜 줄 아래에 기한 줄이 서고, 끝내지 않은 동안 ⏳ D-3 (P61 - 늘 보이던 빈 날짜 칸을 단추로) */}
               {!form.due && !dueOpen && (
@@ -742,6 +774,11 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                   </label>
                 ))}
               </div>
+              {attrs.alarm && !leadAlarm && !form.time && (
+                <p data-event-alarm-lead-hint className="text-2xs text-slate-500">
+                  글에 시각(예: 14:00)을 적으면 그 {QUICK_ALARM_LEAD_MIN}분 전으로 알림이 맞춰집니다.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -811,8 +848,14 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
           initialTime={form.time}
           // 여기서는 칸에만 담는다 - 알림은 일정을 저장할 때 걸린다
           savedMessage="⏰ 알림 시각을 정했습니다. 일정을 저장하면 알림이 걸립니다."
-          onSave={(time) => setForm((f) => ({ ...f, time }))}
-          onTurnOff={() => setForm((f) => ({ ...f, time: '' }))}
+          onSave={(time) => {
+            alarmTouched.current = true;
+            setForm((f) => ({ ...f, time }));
+          }}
+          onTurnOff={() => {
+            alarmTouched.current = true;
+            setForm((f) => ({ ...f, time: '' }));
+          }}
         />
       )}
     </SidePanelFrame>

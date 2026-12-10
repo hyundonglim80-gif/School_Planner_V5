@@ -38,6 +38,7 @@ export function labelProps(props: LabelProps | undefined): Required<LabelProps> 
     forward: !!props?.forward,
     skip: !!props?.skip,
     gcal: !!props?.gcal,
+    alarm: !!props?.alarm,
     period: !!props?.period,
     recur: !!props?.recur,
   };
@@ -50,6 +51,7 @@ export const EVENT_LABEL_PROPS: ReadonlyArray<{ key: keyof LabelProps; name: str
   { key: 'period', name: '기간', title: '새 일정 칸을 열 때 끝 날 줄을 펴 둡니다.', color: 'accent-indigo-600' },
   { key: 'recur', name: '반복', title: '새 일정 칸을 열 때 끝 날 줄을 펴 둡니다 (요일을 고르면 그 요일만 반복).', color: 'accent-purple-600' },
   { key: 'skip', name: '수업X', title: '그날은 수업이 없는 날로 봅니다.', color: 'accent-amber-600' },
+  { key: 'alarm', name: '10분 전 알림', title: '일정 글에 적은 시각(예: 14:00)의 10분 전으로 알림을 맞춥니다. 알림 시각은 ⏰ 단추에서 고칠 수 있습니다.', color: 'accent-rose-600' },
   {
     key: 'gcal',
     name: '구글 캘린더',
