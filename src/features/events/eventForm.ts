@@ -70,14 +70,10 @@ export function withLabels(form: EventForm, labelIds: string[]): EventForm {
   return { ...form, labelIds, props: {} };
 }
 
-// ─── 회의 알림 (12-10 사용자 요청 '회의 라벨이면 회의 시간 10분 전 알람을 기본으로') ───
-// 일정에는 '회의 시각' 칸이 따로 없다 - 글에 적힌 시각(빠른 입력 findTime)을 회의 시각으로 보고 알림을 그 앞으로 맞춘다.
+// ─── 빠른 입력 알림 (12-10 P74 사용자 요청 '글에 적은 시각의 10분 전 알람으로') ───
 
-/** 회의 일정 알림은 회의 시각 이만큼(분) 앞 */
-export const MEETING_LEAD_MIN = 10;
-
-/** 회의 라벨인가 - 이름에 '회의'가 들면('회의'·'학년 회의'·'회의(교무)') */
-export const isMeetingLabel = (name: string | undefined): boolean => !!name && name.includes('회의');
+/** 빠른 입력 ⏰ 칩은 글에 적은 시각의 이만큼(분) 앞에 알림을 맞춘다 */
+export const QUICK_ALARM_LEAD_MIN = 10;
 
 /** 'HH:mm'의 min분 앞 (그날 0:00 아래로는 내려가지 않는다 - 알림은 일정 날 안의 시각) */
 export function minutesBefore(hhmm: string, min: number): string {
