@@ -2,8 +2,8 @@
 //   학급의 재학생을 사진 칸으로 늘어놓고 아래에 번호·이름. 위 찾기 칸 = 숫자면 번호, 글이면 이름(초성도 - domain/hangul matchesName).
 //   보기만 하는 창이다(명렬표는 그대로) - 사진을 누르면 크게 보고, 바꾸기는 크게 본 창 아래에서(명렬표와 같은 usePhotoTools).
 //   사진은 명렬표와 같은 곳(구글 드라이브 학생 사진 폴더)에서 - 이 창을 연 것이 곧 '사진을 보겠다'라서 명렬표의 사진 켬/끔과 상관없이 부른다.
-//   구글 연결이 끊겼으면 위 줄의 단추로 잇는다(누른 때만 로그인 창 - PhotoStateLine).
-import { useMemo, useState } from 'react';
+//   구글 연결이 끊겼으면 위 줄의 단추로 잇는다(누른 때만 로그인 창 - PhotoStateLine). 수업 칩 📷로 열면(ask) 그 누르기가 곧 허락이라 곧바로 잇는다(P80).
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WindowProps } from '../../app/windows';
 import { academicYearOf } from '../../domain/dateUtils';
 import { describeClass, isActive } from '../../domain/roster';
@@ -42,6 +42,15 @@ export default function ClassPhotosWindow({ params, close, raise }: WindowProps<
   const photos = panel.photos;
   const shown = students.filter((st) => studentQueryMatches(st, query));
   const withPhoto = students.filter((st) => photos.photos.has(st.num)).length;
+  // 수업 칩 📷로 연 때(ask): 구글 연결이 끊겨 멈췄으면 한 번만 곧바로 이어 사진을 부른다 (P80 사용자 '칩을 누르면 그 반 학생 사진이 바로')
+  //   방금 누른 때라 로그인 창이 뜨고, 막히면 '구글 로그인이 필요합니다' 창(getValidGoogleToken). 연 때(at)마다 한 번 - 닫으면 다시 묻지 않는다.
+  const askedAt = useRef<number | undefined>(undefined);
+  const authorize = panel.authorize;
+  useEffect(() => {
+    if (!params?.ask || photos.status !== 'needs-auth' || askedAt.current === params.at) return;
+    askedAt.current = params.at;
+    void authorize();
+  }, [params?.ask, params?.at, photos.status, authorize]);
 
   return (
     <ModalShell isOpen onClose={close} raise={raise} width="xl" title="📷 학생 사진" footer={<ModalCloseButton onClose={close} />}>

@@ -354,7 +354,8 @@ try {
     (await float3.locator(sel('class-tools', C3)).count()) === 1 && (await float3.locator(sel('subject-attendance', 3)).count()) === 1,
     '🪑·🎯·🙋(적힌 것 없음)은 떠 있는 묶음 안',
   );
-  r.check((await float3.locator(sel('lesson-photos', 3)).count()) === 1, '📷 학생 사진도 떠 있는 묶음 안 (P79)');
+  // 📷 사진은 칩 줄에 늘 (P80 사용자 '칩을 누르면 바로' - P79에는 떠 있는 묶음 안이었다)
+  r.check((await float3.locator(sel('lesson-photos', 3)).count()) === 0 && (await lessonCard3.locator(sel('lesson-photos', 3)).isVisible()), '📷 사진 칩은 마우스를 올리기 전에도 카드에 보인다 (P80)');
   r.check(await waitFor(async () => (await opacity(float3)) === '0', 3000), '마우스를 올리기 전에는 🪑·🎯·🙋 숨김');
   r.check((await float3.evaluate((el) => getComputedStyle(el).position)) === 'absolute', '묶음은 카드 위에 떠 있다 (position absolute)');
   // 숨은 동안 첫 줄 글 칸이 카드 폭을 거의 다 쓴다 - 예전에는 숨은 단추 여섯(🙋 출결·🪑·🎯·📊·🔗·✏️)이 170px쯤 차지했다
@@ -378,6 +379,11 @@ try {
   await ed.locator(sel('lesson-panel-tool', 'photos')).click();
   const photosWin = p3.page.locator(sel('class-photos-window', C3));
   r.check(await waitFor(photosWin, 8000), '수정 칸 📷 = 그 반 학생 사진 창');
+  // 구글 연결이 없으면 누른 그 길로 곧바로 묻는다 (P80 - 전에는 창 안 단추를 한 번 더) - 연습용 서버는 구글 창이 막혀 묻는 창으로 온다
+  const loginAsk = p3.page.locator(sel('google-login-prompt'));
+  r.check(await waitFor(loginAsk, 10000), "📷로 열면 구글 연결을 곧바로 묻는다 (P80 - '구글 로그인이 필요합니다')");
+  await p3.page.locator(sel('google-login-close')).click();
+  r.check(await waitFor(async () => (await loginAsk.count()) === 0, 3000), '묻는 창을 닫으면 사진 창만 남는다');
   const tileCount = await photosWin.locator(sel('class-photo-tile')).count();
   r.check(tileCount > 0, `학생 사진 칸 ${tileCount}개 (재학생)`);
   await photosWin.locator(sel('class-photos-search')).fill('1');
@@ -391,6 +397,14 @@ try {
   await p3.page.locator(`[data-popup-frame]:has(${sel('seating-window', C3)}) [data-close]`).click();
   r.check(await waitFor(ed), '자리표를 닫으면 수정 칸이 다시 보인다');
   await ed.locator(sel('lesson-panel-close')).click();
+  // 카드 📷 사진 칩 = 곧바로 그 반 사진 창 (P80 - 학급을 다시 고르지 않는다)
+  await lessonCard3.locator(sel('lesson-photos', 3)).click();
+  // 구글 연결을 묻는 창이 사진 창 위 탭으로 선다 - 닫으면 사진 창
+  r.check(await waitFor(loginAsk, 10000), '카드 📷 사진 칩도 구글 연결을 곧바로 묻는다');
+  await p3.page.locator(sel('google-login-close')).click();
+  r.check(await waitFor(photosWin, 8000), '카드 📷 사진 칩 = 그 반 학생 사진 창 (P80)');
+  r.check((await photosWin.locator(sel('class-photos-class')).inputValue()) === C3, '사진 창 학급 = 그 수업 반');
+  await p3.page.locator(`[data-popup-frame]:has(${sel('class-photos-window', C3)}) [data-close]`).click();
   await lessonCard3.hover();
   await tools3.locator(sel('class-tool-btn', 'drawStudent')).click();
   const win3 = p3.page.locator(sel('seating-window', C3));
@@ -405,6 +419,7 @@ try {
     !(await phCard.locator(sel('lesson-tools', 3)).isVisible()) && !(await phCard.locator(sel('subject-attendance', 3)).isVisible()) && !(await phCard.locator(sel('class-tool-btn', 'seating')).isVisible()),
     '휴대폰 카드에는 🙋·🪑·🎯·📊·🔗·✏️가 보이지 않는다 (수정 칸에서)',
   );
+  r.check(await phCard.locator(sel('lesson-photos', 3)).isVisible(), '휴대폰 카드에도 📷 사진 칩 (P80)');
   r.check(phone.errors.length === 0, '휴대폰 화면 오류 없음', phone.errors.join(' | '));
   await phone.page.context().close();
   r.check(p3.errors.length === 0, '화면 오류 없음', p3.errors.join(' | '));

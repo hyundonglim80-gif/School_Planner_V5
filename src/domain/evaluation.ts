@@ -287,13 +287,19 @@ export interface EvalFilter {
 }
 
 /**
- * 그 수업보다 앞서 그 학급·그 과목으로 쓴 조사표 (P79 - 수업 카드 '📊 지난 n' 칩).
- * 학급은 학년도마다 따로라 학년도를 따로 보지 않는다. 과목이 비면 없다(무엇의 지난 조사표인지 모른다).
+ * 그 수업 학급의 조사표 (P79 - 수업 카드 '📊 학급 n' 칩 · P80 사용자 '칩이 안 보임'으로 넓힘).
+ * 과목·날짜를 가리지 않고 그 학급 것 모두 - 그 수업(같은 날·같은 교시)에 쓴 것만 뺀다(카드의 '📊 n'이 그것).
+ * 학급은 학년도마다 따로라 학년도를 따로 보지 않는다.
  */
-export function pastEvalsOf<T extends Pick<EvalDoc, 'classId' | 'subject' | 'date'>>(evals: readonly T[], at: { classId: string; subject: string; date: string }): T[] {
-  const subject = at.subject.trim();
-  if (!subject) return [];
-  return evals.filter((ev) => ev.classId === at.classId && (ev.subject ?? '').trim() === subject && ev.date < at.date);
+export function classEvalsOf<T extends Pick<EvalDoc, 'classId' | 'date' | 'period'>>(evals: readonly T[], at: { classId: string; date: string; period: number | null }): T[] {
+  if (!at.classId) return [];
+  return evals.filter((ev) => ev.classId === at.classId && !(ev.date === at.date && (ev.period ?? null) === at.period));
+}
+
+/** 모아 보기를 그 과목으로 좁힐지 - 그 과목 조사표가 있을 때만 (없으면 모두) */
+export function evalSubjectFilterOf(evals: readonly Pick<EvalDoc, 'subject'>[], subject: string): string | undefined {
+  const s = subject.trim();
+  return s && evals.some((ev) => (ev.subject ?? '').trim() === s) ? s : undefined;
 }
 
 export function filterEvals<T extends Pick<EvalDoc, 'subject' | 'date' | 'type'>>(evals: readonly T[], filter: EvalFilter, schoolYear: number, terms?: SchoolTerms | null): T[] {

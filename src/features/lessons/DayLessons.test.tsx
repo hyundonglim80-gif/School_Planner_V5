@@ -166,14 +166,14 @@ describe('하루 수업 칸 - 카드 열 · 목록 줄 펴기 (#206)', () => {
   });
 });
 
-describe('하루 수업 칸 - 📷 학생 사진·📊 지난 조사표 (P79)', () => {
+describe('하루 수업 칸 - 📷 학생 사진·📊 학급 조사표 (P79·P80)', () => {
   function seedColl(coll: 'classes' | 'evaluations', docs: Map<string, Record<string, unknown>>) {
     trackColl(SID, coll);
     applyBase(SID, coll, docs);
     setStatus(SID, coll, 'live');
   }
 
-  it('담임은 과목이 있는 교시마다 담임반 📷, 그 반·과목으로 그날 전에 쓴 조사표가 있으면 칩 📊 지난 n', () => {
+  it('담임은 과목이 있는 교시마다 담임반 📷 칩, 그 반 조사표가 있으면 칩 📊 학급 n (과목·날짜 가리지 않고, 그 수업 것만 뺀다)', () => {
     seed('timetables', 'live', TT);
     seed('lessonDays', 'live');
     seedColl('classes', new Map([['c32', { ...base, year: 2026, grade: 3, num: 2, students: [{ sid: 's1', num: 1, name: '가람', gender: '', status: 'active' }] }]]));
@@ -183,7 +183,7 @@ describe('하루 수업 칸 - 📷 학생 사진·📊 지난 조사표 (P79)', 
       new Map([
         ['e1', { ...ev, classId: 'c32', subject: '국어', date: '2026-10-05' }],
         ['e2', { ...ev, classId: 'c32', subject: '국어', date: '2026-10-07' }],
-        // 그날 것·다른 과목은 세지 않는다
+        // 그날 1교시 것은 1교시 카드의 📊 n이라 1교시에서만 뺀다 · 다른 과목도 센다 (P80)
         ['e3', { ...ev, classId: 'c32', subject: '국어', date: DAY }],
         ['e4', { ...ev, classId: 'c32', subject: '과학', date: '2026-10-05' }],
       ]),
@@ -191,8 +191,8 @@ describe('하루 수업 칸 - 📷 학생 사진·📊 지난 조사표 (P79)', 
     render(<DayLessons date={DAY} />);
     expect(q('[data-lesson-photos="1"]')).not.toBeNull();
     expect(q('[data-lesson-photos="2"]')).not.toBeNull();
-    expect(q('[data-lesson-past-evals="1"]')?.dataset.pastEvalCount).toBe('2');
-    expect(q('[data-lesson-past-evals="2"]')).toBeNull();
+    expect(q('[data-lesson-past-evals="1"]')?.dataset.pastEvalCount).toBe('3');
+    expect(q('[data-lesson-past-evals="2"]')?.dataset.pastEvalCount).toBe('4');
   });
 
   it('학급이 없으면 📷도 칩도 없다', () => {
