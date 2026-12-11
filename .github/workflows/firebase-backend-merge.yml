@@ -11,7 +11,7 @@
 #       코드에서 뺀 함수는 지우지 않고 멈춘다(사람이 지운다 - CLAUDE.md 2장 '운영을 지우는 명령').
 #       배포 값 CLAUDE_OWNER_EMAILS(공개 저장소라 코드에 없다)는 지금 운영 함수에 걸린 값을 읽어 그대로 쓴다(로그에는 가린다).
 #
-# 켜기 전(P85 ■2)에는 손으로 돌리는 시험(workflow_dispatch - 기본 '시험만')만 돈다. 켜려면 아래 jobs.deploy.if의 `false &&`를 뺀다.
+# 12-11 P85 ■2에 켰다(손으로 돌린 '시험만'이 통과한 뒤). 멈추려면 아래 jobs.deploy.if의 workflow_run 갈래 앞에 `false &&`를 다시 넣는다.
 # 손으로 돌리기: 깃허브 Actions → 'Deploy rules and functions on merge' → Run workflow (시험만 끄면 진짜로 올린다).
 name: Deploy rules and functions on merge
 on:
@@ -48,7 +48,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' && (
         github.event_name == 'workflow_dispatch' ||
-        (false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
       )
     runs-on: ubuntu-latest
     timeout-minutes: 30
