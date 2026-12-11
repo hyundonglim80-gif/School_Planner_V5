@@ -89,6 +89,9 @@ const PERIOD_ACCENTS = ['border-l-cobalt-400', 'border-l-emerald-400', 'border-l
 /** 카드 단추 (P41-2 - 예전 P10-2 '마우스를 올렸을 때만'은 안 보여도 자리를 차지했다): 🙋 출결·🪑·🎯·📊·🔗는 PC에서 카드 오른쪽 위에 떠서(ui/cardTools),
  *  적힌 것이 있는 것(출결 요약·📊 n·📑 n)만 카드 줄에 늘. 휴대폰은 적힌 것만 - 나머지는 교시를 눌러 연 수정 칸에서(그 칸에 모두 있다) */
 const TOOL_BTN = 'text-slate-500 hover:text-blue-600 p-1 rounded hover:bg-slate-100 text-xs cursor-pointer';
+/** 그 반 작성한 조사표 n (12-11 사용자 '새 조사표 만들기와 모양이 같아 구별이 안 된다 - 색을 달리') - 보라 칩, 숫자만 */
+const PAST_EVALS_COLOR = 'text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100';
+const PAST_EVALS_CHIP = `whitespace-nowrap text-xs font-bold rounded-full px-1.5 py-0.5 cursor-pointer ${PAST_EVALS_COLOR}`;
 /**
  * 카드 모양 - 한 줄에 카드가 하나(wide)인가 둘 이상(narrow)인가 (#206). 좁은 카드는 첫 줄을 접어 내리고 여백을 줄인다
  * (휴대폰 360 2열 = 카드 144px - 여백·▲▼를 빼고 남는 93px에 교시 칩과 두 글자 과목이 한 줄에, 긴 과목은 다음 줄에서 말줄임).
@@ -363,8 +366,8 @@ export default function DayLessons({ date }: { date: string }) {
                     ['drawStudent', '🎯', '뽑기', () => openSeating({ classId: slotClass.id, draw: true })] as const,
                   ]
                 : []),
-              ...(sid && !evalCount ? [['evaluation', '📊', '새 조사표', openEval] as const] : []),
-              ...(lessonClass && pastEvalCount > 0 ? [['pastEvals', '📊', `학급 조사표 ${pastEvalCount}`, openPastEvals] as const] : []),
+              ...(sid && !evalCount ? [['evaluation', '📊', '+ 새 조사표', openEval] as const] : []),
+              ...(lessonClass && pastEvalCount > 0 ? [['pastEvals', '📊', `작성한 조사표 ${pastEvalCount}`, openPastEvals] as const] : []),
               ...(lessonClass ? [['photos', '📷', '학생 사진', openPhotos] as const] : []),
               ['link', '🔗', '링크', () => sid && openLinker({ sid, id })] as const,
             ];
@@ -607,10 +610,12 @@ export default function DayLessons({ date }: { date: string }) {
                               e.stopPropagation();
                               openEval();
                             }}
-                            className={`${TOOL_BTN} hover:text-emerald-600`}
-                            title={slot?.cls ? `${slot.cls} 조사표` : '조사표 관리'}
-                            aria-label="조사표 관리"
+                            className={`${TOOL_BTN} whitespace-nowrap hover:text-emerald-600`}
+                            title={slot?.cls ? `${slot.cls} 새 조사표 만들기` : '새 조사표 만들기'}
+                            aria-label="새 조사표 만들기"
                           >
+                            {/* '+' = 새로 만들기 (12-11 사용자 - 옆 '작성한 조사표 n'과 모양이 같아 구별이 안 됐다) */}
+                            <span className="font-black">+</span>
                             <Glyph e="📊" />
                           </button>
                         )}
@@ -624,11 +629,11 @@ export default function DayLessons({ date }: { date: string }) {
                               e.stopPropagation();
                               openPastEvals();
                             }}
-                            className={`${TOOL_BTN} whitespace-nowrap font-bold text-emerald-700`}
-                            title={`${classLabel} 조사표 ${pastEvalCount}건 - 모아 보기`}
-                            aria-label={`${classLabel} 조사표 ${pastEvalCount}건 모아 보기`}
+                            className={`${PAST_EVALS_CHIP} mx-0.5`}
+                            title={`${classLabel} 작성한 조사표 ${pastEvalCount}건 - 모아 보기`}
+                            aria-label={`${classLabel} 작성한 조사표 ${pastEvalCount}건 모아 보기`}
                           >
-                            <Glyph e="📊" /> 학급 {pastEvalCount}
+                            <Glyph e="📊" /> {pastEvalCount}
                           </button>
                         )}
                         {lessonClass && (
@@ -674,7 +679,7 @@ export default function DayLessons({ date }: { date: string }) {
                               setMenuFor(null);
                               run();
                             }}
-                            className={`tap-area shrink-0 whitespace-nowrap px-2 py-1 rounded-lg text-xs font-bold cursor-pointer ${BTN_SUB}`}
+                            className={`tap-area shrink-0 whitespace-nowrap px-2 py-1 rounded-lg text-xs font-bold cursor-pointer ${key === 'pastEvals' ? PAST_EVALS_COLOR : BTN_SUB}`}
                           >
                             <Glyph e={glyph} /> {label}
                           </button>
