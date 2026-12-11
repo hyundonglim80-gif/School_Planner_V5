@@ -90,3 +90,13 @@ gcloud storage buckets describe gs://schoolplannerv3.firebasestorage.app --forma
 
 - 이 값은 **모으는 동안에만** 필요하다(읽기만 허락이라 두어도 큰 문제는 없다). 모두 옮긴 뒤 걷으려면 `origin`을 빈 배열로 같은 명령. V4 사이트는 V5로 넘기기만 해서(P31) V4 주소는 이제 쓰지 않는다 - 걷어도 된다.
 - 확인은 설정 값을 읽는다 - Storage는 오류 응답(없는 파일 403)에도 늘 `Access-Control-Allow-Origin: *`를 붙여서 `curl -H Origin`으로는 가려지지 않는다.
+
+## 규칙·함수 자동 내보내기 (2026-12-11 - P85)
+
+- 사용자 '웹에서도 firebase 관리자 로그인을 할 수 있게' → 본 줄기에 합치면 `.github/workflows/firebase-backend-merge.yml`이 그 커밋의 **보안 규칙·함수**를 운영에 올린다(화면은 지금처럼 `firebase-hosting-merge.yml` - 둘이 나란히, 1~3분 안에 함께). PC 터미널(`firebase login`)이 필요 없다.
+- **열쇠 파일이 없다**: 워크로드 아이덴티티 제휴 - 깃허브가 돌 때마다 짧은 증명을 받아 서비스 계정 `github-deploy-v5`를 빌린다. 빌릴 수 있는 것은 **이 저장소(번호 1409623715) · main · 이 워크플로 파일 하나**뿐(풀 `sp5-github` / 공급자 `school-planner-v5`의 조건). 깃허브 비밀 칸에 넣는 것도 없다.
+- **준비(사용자 한 번)**: 구글 클라우드 셸(`https://shell.cloud.google.com/?show=terminal`, 프로젝트 주인 계정)에 붙여 넣는다 - `curl -fsSL https://raw.githubusercontent.com/hyundonglim80-gif/School_Planner_V5/main/tools/setup-deploy-access.sh | bash`. 몇 번 다시 돌려도 된다(역할을 고치면 다시).
+- 서비스 계정 역할(규칙·함수 올리기에 쓰는 것만 - 까닭은 스크립트 줄마다): 규칙 관리자 · 색인 관리자 · 함수 관리자 · Cloud Run 관리자 · 예약 관리자 · 그림 저장소 읽기 · 비밀 값 보기(값은 못 읽음) · 서비스 사용 관리자 · Firebase 보기 + 함수 실행 계정 빌려 쓰기. 함수를 올릴 수 있으면 사실상 운영 전체를 바꿀 수 있다 - 그래서 열쇠를 만들지 않고 본 줄기의 이 파일에만 묶었다.
+- **손으로 돌리기**: 깃허브 Actions → 'Deploy rules and functions on merge' → Run workflow(기본 '시험만' = 권한·준비만 보고 바꾸지 않는다, 끄면 진짜로 올린다 - 휴대폰 깃허브 앱에서도).
+- 규칙이 운영과 같으면 올리지 않는다. 함수는 바뀐 것만(firebase가 내용 지문으로 건너뛴다 - `--only functions`여야 한다). **코드에서 뺀 함수는 지우지 않고 멈춘다**(지우기는 사용자가 PC에서 - CLAUDE.md 2장). 배포 값 `CLAUDE_OWNER_EMAILS`는 운영 함수에 걸린 값을 읽어 그대로 쓴다(로그에는 가린다 - 바꾸려면 PC에서 한 번 배포).
+- **되돌리기·끄기**: 워크플로의 `jobs.deploy.if`에 `false &&`를 다시 넣으면 멈춘다. 접근까지 없애려면 클라우드 셸에서 `gcloud iam workload-identity-pools delete sp5-github --location=global --project=schoolplannerv3` + `gcloud iam service-accounts delete github-deploy-v5@schoolplannerv3.iam.gserviceaccount.com --project=schoolplannerv3`.
