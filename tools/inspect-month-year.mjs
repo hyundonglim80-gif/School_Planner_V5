@@ -152,10 +152,10 @@ try {
   await page.keyboard.press('Escape');
   r.check(await waitFor(async () => (await page.locator(sel('multi-bar')).count()) === 0), 'ESC = 고르기 끝');
 
-  await page.locator(sel('view-toggle', 'showWeekend')).click();
+  await page.keyboard.press('Shift+ArrowUp'); // 주말 단추는 없다 - 단축키 toggleWeekend (P82)
   r.check(await waitFor(async () => (await page.locator(sel('month-week')).first().locator(sel('month-day')).count()) === 5), '주말을 끄면 한 줄에 다섯');
   r.check((await bars('insp_my2').count()) === 2, '주말을 꺼도 막대는 그대로');
-  await page.locator(sel('view-toggle', 'showWeekend')).click();
+  await page.keyboard.press('Shift+ArrowUp');
   await page.waitForTimeout(2500); // 계정 설정은 1초 뒤 올라간다
   await cell('2026-10-23').click({ position: { x: 30, y: 60 } });
   r.check(await waitFor(async () => hashOf(page) === '#/day/2026-10-23'), `칸 빈 곳 = 그날 하루 화면 (${hashOf(page)})`);

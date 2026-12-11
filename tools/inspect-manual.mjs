@@ -183,7 +183,7 @@ try {
     for (const s of ['header-dday', 'header-trash', 'header-search', 'header-help', 'more-menu', 'account']) r.check((await count(sel(s))) > 0, `머리줄 ${s}`);
     r.check((await count(sel('new-menu'))) === 0, 'PC 머리줄에 ＋ 새로 없음 (P10-1 - 휴대폰은 둥근 ＋)');
     r.check((await count(sel('scope-tab'))) === 7, '화면 탭 일곱 (한눈에 - P24-3)');
-    r.check((await count(sel('view-toggle'))) === 3 && (await count(sel('date-label'))) === 1, '둘째 줄: 토글 셋·날짜');
+    r.check((await count(sel('view-toggle'))) === 2 && (await count(sel('date-label'))) === 1, '둘째 줄: 토글 둘(일정·수업 - 주말 단추는 P82에 뺐다)·날짜');
     r.check((await count(sel('header-fold', 'open'))) === 1, '머리줄 아래 가운데 ▲ 접기 손잡이 (메모 요청 #142)');
     await q(sel('more-menu')).click();
     r.check((await count(sel('menu-section'))) === 4, '⋮ 네 구역');

@@ -12,8 +12,8 @@ import { useScreenPrefs } from './screenPrefs';
 import { shortcutTarget } from '../ui/shortcutTarget';
 import { Glyph } from '../ui/Icon';
 
+// 주말 단추는 없다(12-11 P82 사용자 '이제 없어도 되겠어') - 주말 보이기·숨기기는 환경설정 화면 배치 '화면 표시'와 단축키(toggleWeekend)로.
 const VIEW_TOGGLES = [
-  { key: 'showWeekend', label: '주말', shortcut: 'toggleWeekend' },
   { key: 'showEvents', label: '일정', shortcut: 'toggleEvents' },
   { key: 'showClass', label: '수업', shortcut: 'toggleClass' },
 ] as const;
@@ -49,7 +49,7 @@ function DateLabelText({ label, day, short }: { label: string; day: boolean; sho
 }
 
 /**
- * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(주말·일정·수업 + 고른 구글 캘린더가 있으면 📅 구글 - P36-4) · ◀ 날짜(누르면 오늘) 📅 · D-Day · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
+ * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(일정·수업 + 고른 구글 캘린더가 있으면 📅 구글 - P36-4) · ◀ 날짜(누르면 오늘) 📅 · D-Day · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
  * ⚠️ 좁은 화면에서는 줄을 바꾼다. 한 줄에 밀어 넣었더니 년간의 '2학기' 칩 위에 '◀'가 올라앉아 2학기를 누르면 이전 학년도로 넘어갔다(V4).
  *    아랫줄 = 학기 칩 · 공간 칩 한 줄(넓은 화면은 그 묶음을 풀어(contents) 학기 칩은 맨 앞, 공간 칩은 맨 뒤).
  */
@@ -99,7 +99,7 @@ export default function SecondRow() {
         </div>
       )}
 
-      {/* 주말·일정·수업 토글 - 늘 쓰는 것이라 휴대폰에서도 ⋮에 넣지 않고 작게 줄여 날짜와 한 줄에 둔다 (V4) */}
+      {/* 일정·수업 토글 - 늘 쓰는 것이라 휴대폰에서도 ⋮에 넣지 않고 작게 줄여 날짜와 한 줄에 둔다 (V4) */}
       <div className="flex order-1 sm:order-2 items-center gap-1 sm:gap-1.5 flex-none">
         {/* 환경설정 화면 배치 '머리줄 단추' 끄기(P59-3)면 숨긴다 - 값은 화면 표시·단축키로 그대로 바꾼다 */}
         {headerToggles && VIEW_TOGGLES.map((t) => {

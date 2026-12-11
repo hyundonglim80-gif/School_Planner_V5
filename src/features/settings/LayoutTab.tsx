@@ -31,7 +31,7 @@ export default function LayoutTab() {
 
   return (
     <div>
-      <Section id="display" title="화면 표시" saved="split" desc="둘째 줄 주말 · 일정 · 수업 단추와 같은 값">
+      <Section id="display" title="화면 표시" saved="split" desc="일정 · 수업은 둘째 줄 단추와 같은 값">
         <ToggleRow
           id="showWeekend"
           option="showWeekend"
@@ -60,7 +60,7 @@ export default function LayoutTab() {
         <ToggleRow
           id="headerToggles"
           option="headerToggles"
-          label="둘째 줄에 주말·일정·수업 단추"
+          label="둘째 줄에 일정·수업 단추"
           hint="끄면 날짜 줄이 넓어집니다 (값은 위에서 바꿉니다)"
           checked={screen.headerToggles}
           onChange={(v) => setScreenPref('headerToggles', v)}

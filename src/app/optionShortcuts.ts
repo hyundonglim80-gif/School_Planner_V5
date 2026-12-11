@@ -205,7 +205,7 @@ const OPTIONS: Record<string, OptionDef> = {
     get: () => useScreenPrefs.getState().monthLessons,
     set: (v) => setScreenPref('monthLessons', v as MonthLessons),
   },
-  headerToggles: { kind: 'toggle', title: '머리줄 주말·일정·수업 단추', get: () => useScreenPrefs.getState().headerToggles, set: (on) => setScreenPref('headerToggles', on) },
+  headerToggles: { kind: 'toggle', title: '머리줄 일정·수업 단추', get: () => useScreenPrefs.getState().headerToggles, set: (on) => setScreenPref('headerToggles', on) },
   buildId: { kind: 'toggle', title: '화면 구석 빌드 번호', get: () => useScreenPrefs.getState().buildId, set: (on) => setScreenPref('buildId', on) },
   monthFit: { kind: 'toggle', title: '월간 칸 화면에 맞추기', get: () => useScreenPrefs.getState().monthFit, set: (on) => setScreenPref('monthFit', on) },
   cardTime: { kind: 'toggle', title: '메모 카드 쓴 시각', get: () => useScreenPrefs.getState().cardTime, set: (on) => setScreenPref('cardTime', on) },
@@ -266,7 +266,7 @@ const OPTIONS: Record<string, OptionDef> = {
   },
 };
 
-/** 같은 일을 하는 단축키가 이미 있는 켜기/끄기 - 그 단축키를 고른다 (화면 표시 = 둘째 줄 단추와 같은 값) */
+/** 같은 일을 하는 단축키가 이미 있는 켜기/끄기 - 그 단축키를 고른다 (화면 표시 = 둘째 줄 단추와 같은 값 · 주말은 단추 없이 - P82) */
 const OPTION_ALIAS: Readonly<Record<string, ShortcutId>> = {
   showWeekend: 'toggleWeekend',
   showEvents: 'toggleEvents',

@@ -207,9 +207,10 @@ describe('단축키는 한 곳에서만 정한다', () => {
     expect(bad).toEqual([]);
   });
 
-  it('둘째 줄 토글 셋은 단축키 설정을 따른다', () => {
+  it('둘째 줄 토글 둘(일정·수업)은 단축키 설정을 따른다 - 주말 단추는 없다 (P82)', () => {
     const row = files.find(([p]) => p.endsWith('/SecondRow.tsx'))![1];
-    for (const id of ['toggleWeekend', 'toggleEvents', 'toggleClass', 'datePrev', 'dateNext', 'dateToday']) expect(row).toContain(`'${id}'`);
+    for (const id of ['toggleEvents', 'toggleClass', 'datePrev', 'dateNext', 'dateToday']) expect(row).toContain(`'${id}'`);
+    expect(row).not.toContain(`'showWeekend'`);
   });
 });
 

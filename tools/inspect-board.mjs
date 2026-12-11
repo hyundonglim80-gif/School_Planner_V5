@@ -228,7 +228,7 @@ try {
   await page.goto(page.url().replace(/#.*$/, `#/board/${DAY}`));
   await waitFor(async () => (await selectedCard()) === DAY, 5000);
   // 주말 감추기 = 토·일 칸만 빈다 (요일 칸 자리·크기는 그대로)
-  await page.locator(sel('view-toggle', 'showWeekend')).click();
+  await page.keyboard.press('Shift+ArrowUp'); // 주말 단추는 없다 - 단축키 toggleWeekend (P82)
   try {
     r.check(await waitFor(async () => (await cards.count()) === 5), `주말을 감추면 요일 칸 다섯 (${await cards.count()})`);
     r.check((await page.locator(`${L} ${sel('board-weekend')}`).count()) === 0, '토·일 칸이 없다');
@@ -236,7 +236,7 @@ try {
     r.check(near(wed5[1], cal5[1]) && near(wed5[0], wed[0]) && near(wed5[2], wed[2]), `수는 첫 줄 끝 그대로 (${wed5})`);
     r.check(near(thu5[0], thu[0]) && near(thu5[1], thu[1]) && near(cal5[1] + cal5[3], thu5[1] + thu5[3], 3), `목은 둘째 줄 그대로, 달 칸은 두 줄 높이 그대로 (${cal5} · ${thu5})`);
   } finally {
-    await page.locator(sel('view-toggle', 'showWeekend')).click();
+    await page.keyboard.press('Shift+ArrowUp');
     await page.waitForTimeout(2500); // 계정 설정은 1초 뒤 올라간다
   }
   r.check(await waitFor(async () => (await cards.count()) === 7), '주말을 다시 켜면 일곱');

@@ -71,9 +71,11 @@ try {
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   r.check(hashOf(page) === `#/day/${todayStr}`, '날짜를 누르면 오늘');
-  await page.click(sel('view-toggle', 'showWeekend'));
-  r.check((await page.locator(sel('view-toggle', 'showWeekend')).getAttribute('aria-pressed')) === 'false', '주말 토글 끔');
-  await page.click(sel('view-toggle', 'showWeekend'));
+  // 둘째 줄 토글 = 일정·수업 둘 (주말 단추는 12-11 P82 사용자 요청으로 뺐다 - 환경설정·단축키로)
+  r.check((await page.locator(sel('view-toggle', 'showWeekend')).count()) === 0, '둘째 줄에 주말 단추 없음 (P82)');
+  await page.click(sel('view-toggle', 'showEvents'));
+  r.check((await page.locator(sel('view-toggle', 'showEvents')).getAttribute('aria-pressed')) === 'false', '일정 토글 끔');
+  await page.click(sel('view-toggle', 'showEvents'));
 
   r.section('머리줄 접기 (메모 요청 #142)');
   // 손잡이 자리: 머리줄 높이 · 손잡이 위끝·가운데(머리줄 아래 테두리에서, 화면 가운데에서 얼마나 벗어났나) · 글자
