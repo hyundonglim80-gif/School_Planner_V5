@@ -93,7 +93,7 @@ gcloud storage buckets describe gs://schoolplannerv3.firebasestorage.app --forma
 
 ## 규칙·함수 자동 내보내기 (2026-12-11 - P85)
 
-- 사용자 '웹에서도 firebase 관리자 로그인을 할 수 있게' → 본 줄기에 합치면 `.github/workflows/firebase-backend-merge.yml`이 그 커밋의 **보안 규칙·함수**를 운영에 올린다(화면은 지금처럼 `firebase-hosting-merge.yml` - 둘이 나란히, 1~3분 안에 함께). PC 터미널(`firebase login`)이 필요 없다.
+- 사용자 '웹에서도 firebase 관리자 로그인을 할 수 있게' → 본 줄기에 합치면 `.github/workflows/firebase-backend-merge.yml`이 그 커밋의 **보안 규칙·함수**를 운영에 올린다(화면은 지금처럼 `firebase-hosting-merge.yml` - 둘이 나란히, 1~3분 안에 함께). PC 터미널(`firebase login`)이 필요 없다. **12-11 켬**(P85 ■2) - 규칙·함수를 바꾸는 합치기 요청은 합치기 전에 사용자에게 묻는다.
 - **열쇠 파일이 없다**: 워크로드 아이덴티티 제휴 - 깃허브가 돌 때마다 짧은 증명을 받아 서비스 계정 `github-deploy-v5`를 빌린다. 빌릴 수 있는 것은 **이 저장소(번호 1409623715) · main · 이 워크플로 파일 하나**뿐(풀 `sp5-github` / 공급자 `school-planner-v5`의 조건). 깃허브 비밀 칸에 넣는 것도 없다.
 - **준비(사용자 한 번)**: 구글 클라우드 셸(`https://shell.cloud.google.com/?show=terminal`, 프로젝트 주인 계정)에 붙여 넣는다 - `curl -fsSL https://raw.githubusercontent.com/hyundonglim80-gif/School_Planner_V5/main/tools/setup-deploy-access.sh | bash`. 몇 번 다시 돌려도 된다(역할을 고치면 다시).
 - 서비스 계정 역할(규칙·함수 올리기에 쓰는 것만 - 까닭은 스크립트 줄마다): 규칙 관리자 · 색인 관리자 · 함수 관리자 · Cloud Run 관리자 · 예약 관리자 · 그림 저장소 읽기 · 비밀 값 보기(값은 못 읽음) · 서비스 사용 관리자 · Firebase 보기 + 함수 실행 계정 빌려 쓰기. 함수를 올릴 수 있으면 사실상 운영 전체를 바꿀 수 있다 - 그래서 열쇠를 만들지 않고 본 줄기의 이 파일에만 묶었다.
