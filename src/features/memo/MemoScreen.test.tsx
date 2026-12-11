@@ -164,7 +164,7 @@ describe('메모 화면', () => {
       const d = `2026-0${1 + (i % 9)}-${String(1 + (i % 28)).padStart(2, '0')}`;
       many.set(`r${i}`, { ...base, kind: 'note', date: d, text: `기록 ${i}`, labelIds: ['U'], order: 'a0' });
     }
-    many.set('two', { ...base, kind: 'note', date: '2026-01-01', dates: ['2026-01-01', '2026-12-01'], text: '두 날', labelIds: ['U'], order: 'a0' });
+    many.set('two', { ...base, createdAt: new Date(2026, 11, 1, 9, 5).getTime(), kind: 'note', date: '2026-01-01', dates: ['2026-01-01', '2026-12-01'], text: '두 날', labelIds: ['U'], order: 'a0' });
     seed(many);
     render(<MemoScreen />);
     expect(cards().slice(0, 2)).toEqual(['m1', 'two']);
@@ -175,6 +175,14 @@ describe('메모 화면', () => {
     // 고른 것이 바뀌면 '더 보기'는 처음부터
     fireEvent.click(q('[data-filter-chip="U"]')!);
     expect(cards()).toHaveLength(60);
+    // 날짜 둘인 메모 = 칩 하나(가장 늦은 날 + '외 1'), 머리줄 묶음 맨 끝(ml-auto = 그 줄 오른쪽 끝 - 줄을 따로 차지하지 않는다, 12-11)
+    const twoChips = document.querySelectorAll('[data-entry-card="two"] [data-entry-date-chip]');
+    expect(twoChips).toHaveLength(1);
+    expect(twoChips[0].textContent).toContain('외 1');
+    expect(twoChips[0].parentElement?.contains(q('[data-entry-card="two"] [data-entry-chip]'))).toBe(true);
+    expect(twoChips[0].parentElement?.lastElementChild).toBe(twoChips[0]);
+    // 쓴 시각(PC)은 마우스를 올리면 뜨는 묶음 안
+    expect(q('[data-entry-card="two"] [data-entry-tools] [data-entry-date-hover]')).not.toBeNull();
     fireEvent.click(q('[data-entry-card="two"] [data-entry-date-chip="2026-12-01"]')!);
     expect(useNav.getState()).toMatchObject({ scope: 'day', date: '2026-12-01' });
   });

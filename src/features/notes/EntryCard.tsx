@@ -1,6 +1,8 @@
 // 메모·기록 카드 하나 (V4 components/EntryCard.tsx - 메모 화면과 하루 화면 기록 칸이 같은 카드를 쓴다).
 //
-//   머리줄: ▶ ▲▼ ☆ 라벨칩…  시각·📅 날짜 칩·📌/🏫 온 길  ☑ 2/5  🔗 n (접혔을 때 🖼️)·📎·▦  ……  🔗 🗑️(마우스를 올리면)
+//   머리줄: ▶ ▲▼ ☆ 라벨칩…  시각(휴대폰)·📌/🏫 온 길  ☑ 2/5  🔗 n (접혔을 때 🖼️)·📎·▦  ……  📅 날짜(오른쪽 위)  쓴 시각·🔗 🗑️(마우스를 올리면)
+//   - 📅 날짜 = 머리줄 오른쪽 끝에 작게 하나(가장 늦은 날 + '외 n' - 메모 화면 목록 줄과 같이, 12-11 사용자 '날짜가 줄바꿈되어 한 줄을 차지 - 오른쪽 상단에 조그맣게').
+//     쓴 시각은 PC면 마우스를 올렸을 때 뜨는 묶음(🔗 🗑️) 안 - 숨은 동안 자리를 차지하지 않는다(전에는 보이지 않는 글이 자리를 잡아 날짜 칩을 다음 줄로 밀었다). 휴대폰은 머리줄에 늘.
 //   - ▲▼: PC(마우스)는 올렸을 때만 카드 왼쪽 테두리에 걸친 손잡이로 뜬다(머리줄 높이 - 자리 없음, 메모 요청 #202 · 수업 카드와 같은 꼴). 휴대폰은 머리줄 안에 늘.
 //   - 라벨 칩 = 완료(11-09 사용자 요청 - 일정과 같이 ☐ 체크 칸을 없앴다): 누르면 완료·풀기, 끝내면 칩 크기 그대로 글자를 줄이고 ✓(EventDoneChip). 라벨이 없으면 회색 ○ 칩.
 //   - 카드를 누르면 메모 보기 칸(내용만 - 11-09) - 그 칸 바닥 ✏️ 수정으로 고친다. 카드 ✏️(곧바로 수정 칸)는 뺐다(11-24 메모 요청 #200 - 누르면 열리니 필요 없다).
@@ -27,7 +29,7 @@ import { EntryStudents } from './StudentTags';
 import { pressKeys } from '../../ui/pressKeys';
 import EventDoneChip from '../events/EventDoneChip';
 import ScrollCap, { ENTRY_SCROLL_MAX } from '../../ui/ScrollCap';
-import { FLOAT_TOOLS, HOVER_ONLY, ORDER_ARROWS_EDGE_HEAD } from '../../ui/cardTools';
+import { FLOAT_TOOLS, ORDER_ARROWS_EDGE_HEAD } from '../../ui/cardTools';
 import { Glyph } from '../../ui/Icon';
 
 export interface EntryCardProps {
@@ -92,6 +94,8 @@ export default function EntryCard(props: EntryCardProps) {
   const title = heading.title;
   const preview = previewLine(bodyAfterHeading(body, heading.line));
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  const dates = props.dates ?? [];
+  const latestDate = dates.at(-1);
 
   return (
     <div
@@ -119,7 +123,7 @@ export default function EntryCard(props: EntryCardProps) {
     >
       {/* 머리줄 */}
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
+        <div className="flex-1 flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
           {/* 자리가 모자라면 칩부터 다음 줄로 (P57-2 ■4 - 한 줄로 묶어 두니 글자 130% 휴대폰 두 줄 카드에서 칩이 카드 밖으로 나갔다 · 손가락 화면 줄 간격은 ▼의 넓힌 누르는 자리가 아래 줄 칩에 닿지 않게) */}
           <span className="flex items-center gap-x-1.5 gap-y-1 pointer-coarse:gap-y-1.5 flex-wrap min-w-0 max-w-full">
             <button
@@ -198,7 +202,8 @@ export default function EntryCard(props: EntryCardProps) {
               />
             ))}
           </span>
-          <span className={`card-time text-xs text-slate-500 ${HOVER_ONLY}`} data-entry-date>
+          {/* 쓴 시각 - 휴대폰은 늘(환경설정에서 숨길 수 있다 - card-time). PC는 마우스를 올리면 뜨는 묶음 안(자리를 차지하지 않는다 - 12-11) */}
+          <span className="card-time text-xs text-slate-500 pointer-fine:hidden" data-entry-date>
             {dateText}
           </span>
           {props.note && (
@@ -206,23 +211,6 @@ export default function EntryCard(props: EntryCardProps) {
               {props.note}
             </span>
           )}
-          {props.dates?.map((d) => (
-            <button
-              key={d}
-              type="button"
-              data-entry-date-chip={d}
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onOpenDate?.(d);
-              }}
-              title={`${shortDateLabel(d)} 하루 화면으로`}
-              // 좁으면 글만 말줄임 (P57-2 ■4 - 글자 130% 휴대폰 두 줄 카드에서 3px 넘쳤다 · 단추가 자르면 넓힌 누르는 자리도 잘려 글에만)
-              className="tap-area inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-lg text-2xs font-bold bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 cursor-pointer whitespace-nowrap"
-            >
-              <Glyph e="📅" />
-              <span className="min-w-0 truncate">{shortDateLabel(d)}</span>
-            </button>
-          ))}
           {checks.total > 0 && (
             <span
               data-entry-checks={`${checks.done}/${checks.total}`}
@@ -277,9 +265,37 @@ export default function EntryCard(props: EntryCardProps) {
               ▦ {tables.length}
             </span>
           )}
+          {/* 📅 날짜 - 머리줄 오른쪽 끝에 작게 하나 (12-11 사용자 - 줄을 따로 차지하지 않게 · 맨 끝 + ml-auto = 그 줄 오른쪽 끝, 좁은 휴대폰 카드는 앞 글과 한 줄에 들면 그 줄). 가장 늦은 날 + '외 n', 누르면 그날 하루 화면 */}
+          {latestDate && (
+            <button
+              type="button"
+              data-entry-date-chip={latestDate}
+              onClick={(e) => {
+                stop(e);
+                props.onOpenDate?.(latestDate);
+              }}
+              title={
+                dates.length > 1 ? `${dates.map(shortDateLabel).join(', ')} - 누르면 가장 늦은 날 하루 화면` : `${shortDateLabel(latestDate)} 하루 화면으로`
+              }
+              // 좁으면 글만 말줄임 (P57-2 ■4 - 글자 130% 휴대폰 두 줄 카드에서 넘쳤다 · 단추가 자르면 넓힌 누르는 자리도 잘려 글에만)
+              className="tap-area ml-auto inline-flex items-center gap-0.5 max-w-full px-1 rounded text-2xs leading-4 font-bold bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 cursor-pointer whitespace-nowrap"
+            >
+              <Glyph e="📅" />
+              <span className="min-w-0 truncate">
+                {shortDateLabel(latestDate)}
+                {dates.length > 1 ? ` 외 ${dates.length - 1}` : ''}
+              </span>
+            </button>
+          )}
         </div>
         {/* 마우스를 올렸을 때만 - 자리를 차지하지 않게 위에 띄운다 (칩이 밀려 줄바꿈되지 않게) - 수업·일정 카드와 같은 틀(P41-2 ui/cardTools) */}
         <div data-entry-tools className={FLOAT_TOOLS}>
+          {/* 쓴 시각 (PC - 사용자가 고름 '올렸을 때만', 12-11부터 이 묶음 안이라 자리를 차지하지 않는다) */}
+          {dateText && (
+            <span data-entry-date-hover className="px-1 text-2xs text-slate-500 whitespace-nowrap">
+              {dateText}
+            </span>
+          )}
           {props.onAddLink && (
             <button
               type="button"
