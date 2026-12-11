@@ -438,6 +438,23 @@ try {
   await phone.page.locator(sel('google-login-close')).click();
   r.check(await waitFor(phone.page.locator(sel('class-photos-window', C3)), 8000), '메뉴 📷 학생 사진 = 그 반 학생 사진 창');
   r.check(!(await menu.count()), '메뉴 단추를 누르면 메뉴는 닫힌다');
+  // 휴대폰 사진은 작게 시작해 한 반이 한 화면에 (12-11 사용자 요청) · − / + 로 크기 (이 기기에 기억)
+  const phWin = phone.page.locator(sel('class-photos-window', C3));
+  const tileW = () => phWin.locator(sel('class-photo-tile')).first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const gridCols = () => phWin.locator(sel('class-photos-grid')).evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const cols0 = await gridCols();
+  const w0 = await tileW();
+  r.check(cols0 >= 5, `휴대폰 사진 ${cols0}열 · 칸 ${w0}px (30명이면 6줄 - 한 화면)`);
+  const tileH = await phWin.locator(sel('class-photo-tile')).first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  r.check(Math.ceil(30 / cols0) * (tileH + 6) < 640, `30명이면 사진 칸 높이 ${Math.ceil(30 / cols0) * (tileH + 6)}px (화면 844 안)`);
+  if (process.env.SHOT2) await phone.page.screenshot({ path: process.env.SHOT2 });
+  await phWin.locator(sel('class-photos-larger')).tap();
+  r.check(await waitFor(async () => (await tileW()) > w0, 3000), '+ = 사진 크게 (열이 준다)');
+  await phWin.locator(sel('class-photos-smaller')).tap();
+  await phWin.locator(sel('class-photos-smaller')).tap();
+  r.check(await waitFor(async () => (await tileW()) < w0, 3000), '− = 사진 작게');
+  r.check((await phone.page.evaluate(() => localStorage.getItem('sp5-photo-size'))).includes('48'), '고른 크기는 이 기기에 남는다');
+  await phone.page.evaluate(() => localStorage.removeItem('sp5-photo-size'));
   r.check(phone.errors.length === 0, '휴대폰 화면 오류 없음', phone.errors.join(' | '));
   await phone.page.context().close();
   r.check(p3.errors.length === 0, '화면 오류 없음', p3.errors.join(' | '));
