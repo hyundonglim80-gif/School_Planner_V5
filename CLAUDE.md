@@ -178,7 +178,7 @@
   - 기본 데이터베이스의 **규칙은 이 저장소 `firestore.rules` 하나**(11-11 P31부터 V5만 - V3·V4 자리 `users`·`groups`·`inviteCodes`는 규칙에 없어 기본 거부, 자료는 서버에 그대로). 배포는 사용자에게 묻고, 배포 전 `node tools/live-rules.cjs`로 운영 = 커밋 파일인지 본다.
   - **함수는 codebase `v5`**로만 배포한다(`--only functions:v5` - V4 함수(default)는 10-14에 모두 지웠지만 버릇으로 그대로).
     Windows PC는 함수 코드 읽기가 10초를 넘어 `FUNCTIONS_DISCOVERY_TIMEOUT=60`을 붙인다(배포·함수 에뮬레이터). Java가 PATH에 없으면 Android Studio의 `jbr`를 JAVA_HOME·PATH로.
-  - V5는 V3·V4 경로를 **읽지도 쓰지도 않는다**(11-11 P31 - 가져오기를 뗐고 규칙도 막는다). 공용 문서 `holidays`·`admin`·`sharedConfig`는 V5가 쓴다 - 쓰기(`admin`·`v5Errors`는 읽기도)는 **관리자** `isAdmin` = 기본 셋 `isDeveloper` + `admin/admins` `emails`(P33-1, 목록은 관리자만 읽는다).
+  - V5는 V3·V4 경로를 **읽지도 쓰지도 않는다**(11-11 P31 - 가져오기를 뗐고 규칙도 막는다). 공용 문서 `holidays`·`admin`·`sharedConfig`는 V5가 쓴다 - 쓰기(`admin`·`v5Errors`는 읽기도)는 **관리자** `isAdmin` = **슈퍼 관리자 하나** `isSuper`(admin.schoolplanner - `domain/superAdmin`, P84-2 12-11 사용자 - 옛 기본 셋 `isDeveloper`를 바꿈) + `admin/admins` `emails`(P33-1, 목록은 관리자가 읽고 **더하기·빼기는 슈퍼만**).
     규칙 v2의 `{rest=**}`는 **빈 경로도 받는다** - `match /x/{id}/{rest=**}`를 두면 `/x/{id}`의 모양 검사를 건너뛰어 허락한다(P33-1 check-rules가 잡음). 아래 자리는 `/x/{id}/{sub}/{rest=**}`로.
   - **기기 사본**(P2-2): 받은 것은 메모리 먼저·사본은 뒤따라, 사본이 고장 나면 그 탭은 메모리로만(다시 열지 않는다). 구독은 내가 쓰는 동안 그 문서를 '빠짐'으로 준다 -
     영구 지우기로 믿지 않는다. **에뮬레이터는 색인을 보지 않는다** - 서버 쿼리는 칸 하나로 짓는다.

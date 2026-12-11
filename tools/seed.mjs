@@ -27,11 +27,11 @@ const ACCOUNTS = [
   { email: 'teacher2@example.com', note: '공유 그룹 둘째 사람 (?as=2)', teaching: HOMEROOM },
   { email: 'teacher3@example.com', note: '교과 전담 (?as=3)', teaching: SUBJECT_ONLY },
   { email: 'teacher4@example.com', note: '성능 점검 (?as=4) - 1만 항목은 tools/inspect-perf가 심는다', teaching: HOMEROOM },
-  // 에뮬레이터 안에서만 쓰는 개발자 계정(환경설정 '개발자' 탭·오류 기록 읽기 - P14-2). 메일은 규칙 isDeveloper 목록의 하나(check-rules도 같은 메일)
-  { email: 'hyundonglim80@gmail.com', note: '개발자 (?as=5)', teaching: HOMEROOM, verified: true },
+  // 에뮬레이터 안에서만 쓰는 슈퍼 관리자 계정(환경설정 '관리자' 탭·오류 기록 읽기 - P14-2 · P84-2). 메일은 규칙 isSuper의 메일(check-rules도 같은 메일)
+  { email: 'admin.schoolplanner@gmail.com', note: '슈퍼 관리자 (?as=5)', teaching: HOMEROOM, verified: true },
 ];
 
-/** 구글 로그인처럼 '메일 확인됨'으로 - 규칙 isDeveloper가 그것을 본다(비밀번호 계정은 확인 안 됨이다) */
+/** 구글 로그인처럼 '메일 확인됨'으로 - 규칙 isSuper가 그것을 본다(비밀번호 계정은 확인 안 됨이다) */
 async function markEmailVerified(uid) {
   const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/schoolplannerv3/accounts:update', {
     method: 'POST',

@@ -1,18 +1,19 @@
-// tools/inspect-admins.mjs - P33-1 관리자 계정을 크롬으로 본다.
-//   1) 기본 관리자(?as=5)의 환경설정 '관리자' 탭(옛 '개발자') - 관리자 계정 절에 기본 셋은 🔒(빼기 없음)
-//   2) 메일 확인된 새 계정(그때 만든 ?as=new-…)을 더하기 - 틀린 모양·기본 셋은 안내만, 서버 admin/admins에 소문자로
+// tools/inspect-admins.mjs - P33-1 관리자 계정을 크롬으로 본다 (P84-2 슈퍼 관리자 하나).
+//   1) 슈퍼 관리자(?as=5)의 환경설정 '관리자' 탭(옛 '개발자') - 관리자 계정 절 맨 위 슈퍼 한 줄 👑(빼기 없음)
+//   2) 메일 확인된 새 계정(그때 만든 ?as=new-…)을 더하기 - 틀린 모양·슈퍼 메일은 안내만, 서버 admin/admins에 소문자로
 //   3) 그 계정이 새로 열면 '관리자' 탭·오류 기록·관리자 계정(나) - 규칙도 관리자로 통과(오류 기록을 읽는다)
-//   4) 빼기(묻고) → 서버 목록에서 빠짐 → 그 계정이 다시 열면 탭이 없다
+//      더한 관리자는 보기만: 빼기 단추·메일 칸이 없고 '슈퍼 관리자에게 부탁' 한 줄 · 규칙도 목록 쓰기를 막는다
+//   4) 슈퍼가 빼기(묻고) → 서버 목록에서 빠짐 → 그 계정이 다시 열면 탭이 없다
 //
 //   npm run emu · npm run seed(?as=5) · npm run dev:emu (켜 둔다) → node tools/inspect-admins.mjs
 // ⚠️ 에뮬레이터만. 끝에 admin/admins를 지운다.
-import { deleteDoc, doc, getDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
 import { approveSp5 } from './lib/sp5Emu.mjs';
 
 const r = report();
 const em = emulator();
-await em.signIn('hyundonglim80@gmail.com');
+await em.signIn('admin.schoolplanner@gmail.com');
 const undo = restorer();
 const adminsRef = doc(em.db, 'admin', 'admins');
 const serverList = async () => {
@@ -49,7 +50,7 @@ const browser = await launch();
 try {
   r.check(made.ok && verified.ok, '메일 확인된 새 계정을 만든다', `${made.status}·${verified.status}`);
 
-  r.section("기본 관리자 - 환경설정 '관리자' 탭");
+  r.section("슈퍼 관리자 - 환경설정 '관리자' 탭");
   const d = await newPage(browser);
   await open(d.page, '#/day/2026-10-08', { as: 5 });
   await openAdminTab(d.page);
@@ -57,17 +58,19 @@ try {
   r.check(((await d.page.locator(sel('settings-tab', 'dev')).textContent()) ?? '').trim() === '관리자', "탭 이름 '관리자'");
   const section = d.page.locator(sel('admins-section'));
   r.check(await waitFor(section), '관리자 계정 절이 맨 위에');
-  r.check((await section.locator('[data-admin-base]').count()) === 3, '기본 관리자 셋 = 🔒');
-  r.check((await section.locator('[data-admin-base] [data-admin-remove]').count()) === 0, '기본 셋은 빼기 단추가 없다');
+  r.check((await section.locator('[data-admin-super]').count()) === 1, '슈퍼 한 줄 = 👑');
+  r.check(((await section.locator('[data-admin-super]').textContent()) ?? '').includes('(나)'), '슈퍼 줄에 (나)');
+  r.check((await section.locator('[data-admin-super] [data-admin-remove]').count()) === 0, '슈퍼는 빼기 단추가 없다');
+  r.check((await section.locator('[data-admin-base]').count()) === 0, '옛 기본 셋 🔒 줄은 없다');
   r.check(await waitFor(d.page.locator(sel('admin-email'))), '목록을 읽고 메일 칸이 뜬다');
 
   r.section('더하기');
   await d.page.fill(sel('admin-email'), 'not-an-email');
   await d.page.click(sel('admin-add'));
   r.check(await toastHas(d.page, '메일 주소 모양이 아닙니다'), '틀린 모양 = 안내');
-  await d.page.fill(sel('admin-email'), 'HyunDongLim.Work@gmail.com');
+  await d.page.fill(sel('admin-email'), 'Admin.SchoolPlanner@gmail.com');
   await d.page.click(sel('admin-add'));
-  r.check(await toastHas(d.page, '기본 관리자입니다'), '기본 셋 = 안내');
+  r.check(await toastHas(d.page, '슈퍼 관리자입니다'), '슈퍼 메일 = 안내');
   r.check((await serverList()).length === 0, '서버에는 아무것도 쓰지 않았다');
   await d.page.fill(sel('admin-email'), `  ${email.toUpperCase()} `);
   await d.page.click(sel('admin-add'));
@@ -90,6 +93,19 @@ try {
     '오류 기록을 읽는다(규칙 통과)',
   );
   r.check((await e.page.locator(sel('admins-failed')).count()) === 0, '목록 읽기 실패 없음');
+  r.check(await waitFor(e.page.locator(sel('admins-readonly')), 5000), "더한 관리자는 보기만 - '슈퍼 관리자에게 부탁' 줄");
+  r.check(
+    (await e.page.locator('[data-admin-remove]').count()) + (await e.page.locator(sel('admin-email')).count()) + (await e.page.locator(sel('admin-add')).count()) === 0,
+    '더한 관리자에게는 빼기·메일 칸·더하기가 없다',
+  );
+  // 규칙도 막는다 - 그 계정으로 목록을 고쳐 본다(노드 쪽 연습용 서버 연결 - 화면에 단추가 없어서)
+  const ex = emulator('inspect-extra-admin');
+  await ex.signIn(email);
+  await ex.auth.currentUser.getIdToken(true);
+  const denied = await setDoc(doc(ex.db, 'admin', 'admins'), { emails: [email, 'x@example.com'], updatedAt: Date.now(), updatedBy: email })
+    .then(() => 'written')
+    .catch((err) => String(err?.code ?? err));
+  r.check(denied === 'permission-denied', `더한 관리자의 목록 쓰기 = 규칙이 막음 (${denied})`);
 
   r.section('빼기');
   d.dialogs.answer = true;

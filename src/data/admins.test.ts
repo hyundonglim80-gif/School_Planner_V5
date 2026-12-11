@@ -22,7 +22,7 @@ vi.mock('firebase/firestore', () => ({
   ),
 }));
 
-import { forgetAdminCheck, updateAdmins, useIsAdmin } from './admins';
+import { forgetAdminCheck, updateAdmins, useIsAdmin, useIsSuperAdmin } from './admins';
 import { useSession } from './session';
 
 const signIn = (email: string) => useSession.setState({ loading: false, user: { uid: 'u1', email, displayName: '', photoURL: '' } });
@@ -33,11 +33,22 @@ beforeEach(() => {
 });
 
 describe('관리자인가 (P33-1 useIsAdmin)', () => {
-  it('기본 셋은 서버를 읽지 않고 곧바로', () => {
-    signIn('hyundonglim.work@gmail.com');
+  it('슈퍼는 서버를 읽지 않고 곧바로 (P84-2)', () => {
+    signIn('Admin.SchoolPlanner@gmail.com');
     const { result } = renderHook(() => useIsAdmin());
     expect(result.current).toBe(true);
     expect(server.reads).toBe(0);
+    expect(renderHook(() => useIsSuperAdmin()).result.current).toBe(true);
+  });
+
+  it('더한 관리자는 슈퍼가 아니다 (P84-2 - 옛 기본 셋도 이제 목록에 든 관리자)', async () => {
+    server.doc = { emails: ['old.base@example.com'] };
+    signIn('old.base@example.com');
+    const { result } = renderHook(() => useIsAdmin());
+    expect(result.current).toBe(false);
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(server.reads).toBe(1);
+    expect(renderHook(() => useIsSuperAdmin()).result.current).toBe(false);
   });
 
   it('더한 관리자 = 목록을 한 번 읽은 뒤 (대소문자는 보지 않는다)', async () => {
@@ -74,10 +85,10 @@ describe('관리자인가 (P33-1 useIsAdmin)', () => {
 describe('관리자 목록 고치기 (updateAdmins)', () => {
   it('서버의 지금 목록 위에 고치고, 적은 사람·때를 함께', async () => {
     server.doc = { emails: ['other@example.com'] };
-    signIn('hyundonglim80@gmail.com');
+    signIn('admin.schoolplanner@gmail.com');
     const next = await updateAdmins((cur) => [...cur, 'new@example.com']);
     expect(next).toEqual(['other@example.com', 'new@example.com']);
-    expect(server.written).toMatchObject({ emails: ['other@example.com', 'new@example.com'], updatedBy: 'hyundonglim80@gmail.com' });
+    expect(server.written).toMatchObject({ emails: ['other@example.com', 'new@example.com'], updatedBy: 'admin.schoolplanner@gmail.com' });
     expect(typeof server.written!.updatedAt).toBe('number');
   });
 

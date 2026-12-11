@@ -11,7 +11,7 @@ import { emulator, glyphTextOf, launch, newPage, open, report, restorer, sel, se
 
 const r = report();
 const em = emulator();
-await em.signIn('hyundonglim80@gmail.com');
+await em.signIn('admin.schoolplanner@gmail.com');
 const undo = restorer();
 
 const now = new Date();
@@ -61,7 +61,7 @@ try {
   const saved = await serverUntil(async () => (await getDoc(yearRef)).data(), (x) => !!x);
   r.check(asked.length === 12 && asked.every((u) => u.includes(`solYear=${YEAR}`) && u.includes('ServiceKey=INSPECT%2BKEY&')), `열두 달 부름·키 한 번만 인코딩 (${asked.length})`);
   r.check(
-    JSON.stringify(Object.keys(saved ?? {}).sort()) === '["days","updatedAt","updatedBy","year"]' && saved.year === YEAR && saved.updatedBy === 'hyundonglim80@gmail.com',
+    JSON.stringify(Object.keys(saved ?? {}).sort()) === '["days","updatedAt","updatedBy","year"]' && saved.year === YEAR && saved.updatedBy === 'admin.schoolplanner@gmail.com',
     `서버 문서 모양 = V4 (${Object.keys(saved ?? {}).sort().join(',')})`,
   );
   r.check(Object.keys(saved?.days ?? {}).length === 3 && saved.days[`${YEAR}-01-29`] === '대체공휴일', `받은 3건 (${JSON.stringify(saved?.days)})`);

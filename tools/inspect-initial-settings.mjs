@@ -13,7 +13,7 @@ import { approveNewAccount } from './lib/sp5Emu.mjs';
 
 const r = report();
 const em = emulator();
-const ADMIN = 'hyundonglim80@gmail.com';
+const ADMIN = 'admin.schoolplanner@gmail.com';
 const adminUid = await em.signIn(ADMIN);
 const undo = restorer();
 
@@ -107,7 +107,7 @@ try {
   r.check(!JSON.stringify(saved ?? {}).includes('@'), '모두가 읽는 문서에 관리자 메일이 없다');
   const log = await read(logRef);
   r.check(log?.pc?.by === ADMIN && log.pc.at === saved?.at, `누가 = 관리자만 읽는 admin/initialSettings (${log?.pc?.by})`);
-  r.check(await waitFor(async () => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · hyundonglim80@gmail\.com/.test((await adminAtText(a.page)) ?? ''), 8000), '저장한 때·누가가 보인다');
+  r.check(await waitFor(async () => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · admin\.schoolplanner@gmail\.com/.test((await adminAtText(a.page)) ?? ''), 8000), '저장한 때·누가가 보인다');
 
   r.section('새 계정이 처음 설정으로 시작');
   const n1 = await makeAccount('p333a');

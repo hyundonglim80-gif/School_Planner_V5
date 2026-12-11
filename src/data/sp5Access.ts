@@ -6,7 +6,7 @@
 import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { isBaseAdmin } from '../domain/admins';
+import { isSuperAdmin } from '../domain/admins';
 import { readSp5Access, sp5Key, trimSp5Name, trimSp5Note, type Sp5Access } from '../domain/sp5Access';
 import { loadAdmins } from './admins';
 import { db } from './firebase';
@@ -48,12 +48,12 @@ const within = <T,>(p: Promise<T>, ms: number): Promise<T | 'late'> =>
 
 /**
  * 들어올 때 한 번: SP5를 써도 되나.
- * 개발자 셋은 곧바로 · 승인 문서면 됨 · 다른 상태면 막힘 · 문서가 없으면 기존 사용자로 올려 본다(규칙이 개인 공간이 있을 때만 받는다) →
+ * 슈퍼 관리자는 곧바로 · 승인 문서면 됨 · 다른 상태면 막힘 · 문서가 없으면 기존 사용자로 올려 본다(규칙이 개인 공간이 있을 때만 받는다) →
  * 안 되면 더한 관리자인지 → 아니면 막힘(신청 전). 연결이 없으면 던진다 - 부르는 쪽이 이 기기 기억을 따른다.
  */
 export async function checkSp5(who: Who): Promise<Sp5Check> {
   const key = sp5Key(who.email);
-  if (!key || isBaseAdmin(key)) return { kind: 'ok' };
+  if (!key || isSuperAdmin(key)) return { kind: 'ok' };
   let access: Sp5Access | null = null;
   try {
     const snap = await getDoc(accessRef(key));

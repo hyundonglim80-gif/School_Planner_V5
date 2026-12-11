@@ -44,12 +44,12 @@ async function login(c, email, { approve = true } = {}) {
   return cred.user.uid;
 }
 
-/** 구글 로그인처럼 '메일 확인됨'으로 - 에뮬레이터 비밀번호 계정은 확인 안 됨이고, 규칙 isDeveloper가 그것을 본다 */
-async function verifyEmail(c, uid) {
+/** 구글 로그인처럼 '메일 확인됨'으로 - 에뮬레이터 비밀번호 계정은 확인 안 됨이고, 규칙 isSuper·isAdmin이 그것을 본다 */
+async function verifyEmail(c, uid, verified = true) {
   const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/schoolplannerv3/accounts:update', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
-    body: JSON.stringify({ localId: uid, emailVerified: true }),
+    body: JSON.stringify({ localId: uid, emailVerified: verified }),
   });
   if (!res.ok) throw new Error(`메일 확인 표시 실패 ${res.status}`);
   await c.auth.currentUser.getIdToken(true);
@@ -106,9 +106,18 @@ async function run() {
   await mustNot('V4 초대 코드 읽기 (inviteCodes)', () => getDoc(doc(B.db, 'inviteCodes', 'RULECHK')));
   await mustNot('V4 초대 코드 만들기', () => setDoc(doc(A.db, 'inviteCodes', 'RULECHK'), { groupId: 'grp_rulecheck', ownerId: aUid, createdAt: Date.now() }));
 
-  console.log('\n[나이스 키 sharedConfig] — 로그인하면 읽고, 쓰기는 개발자만');
+  console.log('\n[나이스 키 sharedConfig] — 로그인하면 읽고, 쓰기는 관리자만');
+  // D = 슈퍼 관리자(P84-2 - 옛 개발자 셋 자리. 아래 '개발자'라 적힌 시험은 슈퍼로 본다)
+  // 슈퍼 메일은 하나라 '메일 확인이 안 된 슈퍼 메일'은 확인 표시 전의 같은 계정으로 먼저 본다(다시 돌려도 되게 먼저 '확인 안 됨'으로 둔다)
   const D = client('developer');
-  await verifyEmail(D, await login(D, 'hyundonglim80@gmail.com'));
+  const dUid = await login(D, 'admin.schoolplanner@gmail.com', { approve: false });
+  await verifyEmail(D, dUid, false);
+  await mustNot('메일 확인이 안 된 계정은 슈퍼 메일이어도 오류 기록을 읽지 못한다', () => getDocs(query(collection(D.db, 'v5Errors'), limit(1))));
+  await mustNot('메일 확인이 안 된 계정은 슈퍼 메일이어도 공휴일을 쓰지 못한다', () => setDoc(doc(D.db, 'holidays', '1999'), { days: [] }));
+  await mustNot('메일 확인이 안 된 계정은 슈퍼 메일이어도 관리자 목록을 쓰지 못한다', () =>
+    setDoc(doc(D.db, 'admin', 'admins'), { emails: [], updatedAt: Date.now(), updatedBy: 'admin.schoolplanner@gmail.com' }));
+  await approveNewAccount(dUid, 'admin.schoolplanner@gmail.com'); // 메일 확인 + 승인 문서(다른 계정과 같게)
+  await D.auth.currentUser.getIdToken(true);
   await must('개발자가 키를 저장한다', async () => {
     await setDoc(doc(D.db, 'sharedConfig', 'neis'), { key: 'RULECHECK-KEY', updatedAt: Date.now() });
   });
@@ -594,14 +603,7 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await mustNot('개발자 아닌 사람이 지운다', async () => {
     await deleteDoc(errDoc(A, 'rc_e1'));
   });
-  const U = client('unverifiedDeveloper');
-  await login(U, 'hyundonglim.work@gmail.com', { approve: false });
-  await mustNot('메일 확인이 안 된 계정은 개발자 메일이어도 목록을 읽지 못한다', async () => {
-    await getDocs(query(collection(U.db, 'v5Errors'), limit(1)));
-  });
-  await mustNot('메일 확인이 안 된 계정은 개발자 메일이어도 공휴일을 쓰지 못한다', async () => {
-    await setDoc(doc(U.db, 'holidays', '1999'), { days: [] });
-  });
+  // (메일 확인이 안 된 슈퍼 메일 시험은 [나이스 키] 첫머리 - P84-2 슈퍼 메일이 하나라 확인 표시 전의 같은 계정으로)
   await must('개발자가 목록을 읽는다', async () => {
     const snap = await getDocs(collection(D.db, 'v5Errors'));
     if (!snap.docs.some((d) => d.id === 'rc_e1')) throw new Error('보낸 오류가 목록에 없다');
@@ -610,11 +612,11 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
     await deleteDoc(errDoc(D, 'rc_e1'));
   });
 
-  console.log('\n[관리자 더하기 admin/admins] — 기본 셋 + 관리자가 더한 계정, 목록은 관리자만 (P33-1)');
+  console.log('\n[관리자 더하기 admin/admins] — 슈퍼 + 슈퍼가 더한 계정, 목록은 관리자가 읽고 슈퍼만 고친다 (P33-1 · P84-2)');
   const E = client('extraAdmin');
   await verifyEmail(E, await login(E, 'rc-admin@example.com'));
   const adminsDoc = (c) => doc(c.db, 'admin', 'admins');
-  const adminsOf = (emails, by = 'hyundonglim80@gmail.com', extra = {}) => ({ emails, updatedAt: Date.now(), updatedBy: by, ...extra });
+  const adminsOf = (emails, by = 'admin.schoolplanner@gmail.com', extra = {}) => ({ emails, updatedAt: Date.now(), updatedBy: by, ...extra });
   await mustNot('더하기 전: 확인된 일반 계정이 공휴일을 쓴다', () => setDoc(doc(E.db, 'holidays', '1999'), { days: [] }));
   await mustNot('더하기 전: 일반 계정이 관리자 목록을 읽는다', () => getDoc(adminsDoc(E)));
   await mustNot('일반 계정이 스스로 관리자 목록에 든다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com'], 'rc-admin@example.com')));
@@ -622,7 +624,7 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await mustNot('관리자: 적은 사람을 남으로', () => setDoc(adminsDoc(D), adminsOf(['rc-admin@example.com'], 'someone@example.com')));
   await mustNot('관리자: emails가 목록이 아니다', () => setDoc(adminsDoc(D), adminsOf('rc-admin@example.com')));
   await mustNot('관리자: 51명', () => setDoc(adminsDoc(D), adminsOf(Array.from({ length: 51 }, (_, i) => `a${i}@example.com`))));
-  await must('기본 관리자가 계정을 더한다', () => setDoc(adminsDoc(D), adminsOf(['rc-admin@example.com', 'rc-admin2@example.com'])));
+  await must('슈퍼가 계정을 더한다', () => setDoc(adminsDoc(D), adminsOf(['rc-admin@example.com', 'rc-admin2@example.com'])));
   await must('더한 관리자가 목록을 읽는다', async () => {
     const d = await getDoc(adminsDoc(E));
     if (!d.data()?.emails?.includes('rc-admin@example.com')) throw new Error('목록에 내가 없다');
@@ -637,11 +639,19 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await login(E2, 'rc-admin2@example.com', { approve: false });
   await mustNot('메일 확인이 안 된 계정은 목록에 있어도 오류 기록을 읽지 못한다', () => getDocs(query(collection(E2.db, 'v5Errors'), limit(1))));
   await mustNot('메일 확인이 안 된 계정은 목록에 있어도 공휴일을 쓰지 못한다', () => setDoc(doc(E2.db, 'holidays', '1998'), { days: [] }));
-  await must('더한 관리자가 다른 관리자를 뺀다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com'], 'rc-admin@example.com')));
-  await must('기본 관리자가 더한 관리자를 뺀다', () => setDoc(adminsDoc(D), adminsOf([])));
+  // P84-2: 더한 관리자는 목록을 보기만 - 더하기·빼기·지우기는 슈퍼만
+  await mustNot('더한 관리자가 다른 관리자를 뺀다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com'], 'rc-admin@example.com')));
+  await mustNot('더한 관리자가 관리자를 더한다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com', 'rc-admin2@example.com', 'rc-admin3@example.com'], 'rc-admin@example.com')));
+  await mustNot('더한 관리자가 스스로 빠진다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin2@example.com'], 'rc-admin@example.com')));
+  await mustNot('더한 관리자가 목록 문서를 지운다', () => deleteDoc(adminsDoc(E)));
+  await must('더한 관리자는 다른 관리자 문서(admin/rc_other)를 쓰고 지운다 - 목록 밖은 그대로', async () => {
+    await setDoc(doc(E.db, 'admin', 'rc_other'), { v: 1 });
+    await deleteDoc(doc(E.db, 'admin', 'rc_other'));
+  });
+  await must('슈퍼가 더한 관리자를 뺀다', () => setDoc(adminsDoc(D), adminsOf([])));
   await mustNot('빠진 뒤: 공휴일을 쓴다', () => setDoc(doc(E.db, 'holidays', '1999'), { days: ['x'] }));
   await mustNot('빠진 뒤: 목록을 읽는다', () => getDoc(adminsDoc(E)));
-  await must('기본 관리자가 점검 자료를 걷는다', async () => {
+  await must('슈퍼가 점검 자료를 걷는다', async () => {
     await deleteDoc(adminsDoc(D));
     await deleteDoc(doc(D.db, 'sharedConfig', 'rc_admin'));
     await deleteDoc(doc(D.db, 'holidays', '1999'));

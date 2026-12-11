@@ -21,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
 const admins = vi.hoisted(() => ({ loadAdmins: vi.fn() }));
 vi.mock('./admins', () => admins);
 
-import { BASE_ADMIN_EMAILS } from '../domain/admins';
+import { SUPER_ADMIN_EMAIL } from '../domain/admins';
 import { checkSp5, requestSp5 } from './sp5Access';
 
 const who = { uid: 'u1', email: 'New@Example.com', displayName: '새 선생님' };
@@ -35,8 +35,8 @@ beforeEach(() => {
 });
 
 describe('들어올 때 SP5 사용 권한 확인 checkSp5 (P65)', () => {
-  it('기본 관리자 셋은 서버를 보지 않고 들인다', async () => {
-    expect(await checkSp5({ ...who, email: BASE_ADMIN_EMAILS[0] })).toEqual({ kind: 'ok' });
+  it('슈퍼 관리자는 서버를 보지 않고 들인다 (P84-2)', async () => {
+    expect(await checkSp5({ ...who, email: SUPER_ADMIN_EMAIL })).toEqual({ kind: 'ok' });
     expect(fs.getDoc).not.toHaveBeenCalled();
   });
 

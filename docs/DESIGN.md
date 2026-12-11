@@ -208,7 +208,7 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   같은 방 새 글은 소리 없이 바꾸기 '새 글 n개', 앞 알림 data.count) · 보는 큰 앱 창이 있으면 없음 · 누르면 'sp5-open-chat'/`?chat=` · 앱에서 그 방을 보면 그 알림을 닫는다.
   기기 사본·JSON 백업·그룹 지우기 단계에 넣지 않는다(그룹을 지우면 규칙이 곧바로 막고 TTL이 지운다). 푸시는 함수 `v5ChatPush`·`v5DmPush`(방의 마지막 글만 · 보낸 사람·🔕 빼고 · 보낸 사람·방 이름만, 글 없음).
 - 공유 자료 `holidays/{year}`, `sharedConfig/neis`·`sharedConfig/initialSettings`(P33-3 처음 설정 - 4-8)는 모두 읽기만(쓰기는 관리자).
-- **관리자**(P33-1): 기본 셋(규칙 `isDeveloper` = `domain/developers`, 늘 관리자) + `admin/admins` `{ emails: [소문자 메일 ≤ 50], updatedAt, updatedBy(= 쓴 사람 메일) }`(메일 확인된 계정만 - 규칙 `isAdmin`). 목록은 관리자만 읽고 쓴다(모두에게 메일이 보이지 않게).
+- **관리자**(P33-1 · P84-2): 슈퍼 하나(규칙 `isSuper` = `domain/superAdmin`, 늘 관리자 · 목록 더하기·빼기는 슈퍼만) + `admin/admins` `{ emails: [소문자 메일 ≤ 50], updatedAt, updatedBy(= 쓴 사람 메일) }`(메일 확인된 계정만 - 규칙 `isAdmin`). 목록은 관리자만 읽고(모두에게 메일이 보이지 않게) 슈퍼만 쓰고 지운다(P84-2).
   `holidays`·`admin/*`·`sharedConfig`·`v5Errors` 읽기·지우기가 `isAdmin`. 앱은 기본 셋이면 곧바로, 아니면 로그인한 동안 목록을 한 번 읽어 보고 막히면 아님(`data/admins` `useIsAdmin`). 메모로 Claude 요청은 관리자와 따로(배포 값 `CLAUDE_OWNER_EMAILS`).
 
 ### 4-10. 서버에 묻는 쿼리

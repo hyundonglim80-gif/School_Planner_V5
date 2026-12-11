@@ -62,9 +62,9 @@ npx firebase firestore:databases:get "(default)" --project schoolplannerv3
 
 ## 관리자 계정 (2026-11-12 - P33-1)
 
-- 관리자 = 기본 셋(규칙 `isDeveloper` = `src/domain/developers.ts` - 늘 관리자, 앱에서 뺄 수 없다) + 관리자가 더한 계정(`admin/admins` `emails`). 더하기·빼기는 앱 환경설정 '관리자' 탭 맨 위 '관리자 계정'.
+- 관리자 = **슈퍼 관리자 하나**(규칙 `isSuper` = `src/domain/superAdmin.ts` admin.schoolplanner - 늘 관리자, 앱에서 뺄 수 없다 · P84-2 12-11에 옛 기본 셋 `isDeveloper`를 바꿈) + 슈퍼가 더한 계정(`admin/admins` `emails`). **더하기·빼기는 슈퍼만** - 앱 환경설정 '관리자' 탭 맨 위 '관리자 계정'(다른 관리자는 보기만).
 - 더한 계정은 **메일 확인된 구글 계정**만 관리자로 통과하고, 그 계정이 **다음에 앱을 열 때부터** 관리자 탭이 보인다. 관리자 힘 = 공휴일·관리자 설정(`admin/*`)·나이스 키(`sharedConfig`)·오류 기록(`v5Errors`) - 메모로 Claude 요청은 따로(배포 값 `CLAUDE_OWNER_EMAILS`).
-- 목록 문서를 지우면 기본 셋만 남는다(앱이 잠기지 않는다). 공개 저장소라 더한 메일은 문서·커밋에 적지 않는다.
+- 목록 문서를 지우면 슈퍼만 남는다(앱이 잠기지 않는다 - 슈퍼 계정을 잃으면 콘솔에서 `admin/admins`를 고치거나 규칙 `isSuper` 메일을 바꿔 배포). 공개 저장소라 더한 메일은 문서·커밋에 적지 않는다.
 - **처음 설정**(P33-3): 관리자가 앱 탭 '👑 초기화 설정 - 새 사용자 기본값'을 누르면 `sharedConfig/initialSettings`(그 기기 종류 몫)가 바뀐다 - 그 뒤 처음 쓰는 사람(설정 문서가 없는 계정)이 그 값으로 시작한다. 누가 저장했나는 `admin/initialSettings`. 처음 설정을 없애려면 콘솔에서 `sharedConfig/initialSettings`를 지운다(앱 처음 값으로 - 이미 입힌 계정은 그대로).
 
 ## 예전 저장소 CORS (2026-11-13 - P32-1)

@@ -1,6 +1,6 @@
 // 오류 알림 자료 시험 (에뮬레이터 - `npm run emu` 뒤 `npm run test:data`, P14-2).
 // 앱이 보내는 문서를 규칙(firestore.rules v5Errors)이 받는지, 보낸 사람은 못 읽고 개발자만 읽고 지우는지 본다.
-// 점검 전용 계정(errtest@)이 보내고, 개발자 계정(hyundonglim80@ - 에뮬레이터 안에서만)이 끝에 지운다.
+// 점검 전용 계정(errtest@)이 보내고, 슈퍼 관리자 계정(admin.schoolplanner@ - 에뮬레이터 안에서만, P84-2)이 끝에 지운다.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approveEmuAccount } from '../test/sp5Emu';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -11,7 +11,7 @@ import { useSession } from './session';
 import { enableErrorReports, reportError, resetErrorReportsForTest } from './errorReport';
 
 const PASSWORD = 'test1234';
-const DEV = 'hyundonglim80@gmail.com';
+const DEV = 'admin.schoolplanner@gmail.com';
 let uid = '';
 
 async function signInAs(email: string) {
@@ -26,7 +26,7 @@ async function signInAs(email: string) {
   const u = auth.currentUser!;
   // SP5 사용 권한(P65): 시험 계정도 메일 확인 + 승인이 있어야 개인 공간을 쓴다
   await approveEmuAccount(u);
-  // 규칙 isDeveloper는 메일 확인된 계정만 믿는다 - 비밀번호 계정은 에뮬레이터 관리자로 표시한다
+  // 규칙 isSuper는 메일 확인된 계정만 믿는다 - 비밀번호 계정은 에뮬레이터 관리자로 표시한다
   if (email === DEV) {
     const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/schoolplannerv3/accounts:update', {
       method: 'POST',
