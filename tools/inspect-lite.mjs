@@ -271,6 +271,14 @@ try {
   process.exit();
 }
 
+/**
+ * SP5 연습용 앱 파일은 연습용 서버에 계정이 있으면 스스로 로그인한다(data/emulator autoSignIn - 자동 검사는 seed를 넣는다).
+ * 로그인 화면을 보는 묶음은 로그인 서버(9099)를 막아 사람이 처음 연 모습으로 (P84-1 - 자동 검사에서만 '?sp5'가 로그인된 하루 화면이었다)
+ */
+async function noAutoLogin(ctx) {
+  for (const host of ['127.0.0.1', 'localhost']) await ctx.route(`http://${host}:9099/**`, (route) => route.abort());
+}
+
 /** 6) P84 - SP5 사이트에 내보내는 모양(SP5 맨 위 + SPL5 '/lite/')을 맨 위 주소로 연다 */
 async function checkBuilt() {
   r.section('SP5 사이트 - 같은 주소에서 고르기 · 보안 규칙 · 서비스 워커 (P84)');
@@ -386,6 +394,7 @@ async function checkBuilt() {
   r.section("맨 위 주소 - SP5 기기 · 'SPL5로 쓰기' · '?sp5' (P84)");
   // 기억 'sp5'(승인된 계정으로 들어온 기기) = SP5 - 로그인하지 않았으면 로그인 화면
   const D = await newPage(browser);
+  await noAutoLogin(D.ctx);
   await D.ctx.addInitScript(() => {
     if (!localStorage.getItem('sp5-app')) localStorage.setItem('sp5-app', 'sp5');
   });
@@ -428,6 +437,7 @@ async function checkBuilt() {
 
   // 이 판을 처음 여는 예전 SP5 기기(승인된 계정 기억만 있다) = SP5
   const E = await newPage(browser);
+  await noAutoLogin(E.ctx);
   await E.ctx.addInitScript(() => {
     if (!localStorage.getItem('sp5-app') && !localStorage.getItem('sp5-access:old')) localStorage.setItem('sp5-access:old', 'ok');
   });
