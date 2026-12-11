@@ -10,11 +10,8 @@
  */
 export const ORDER_ARROWS = 'order-arrows transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:has-[:focus-visible]:opacity-100';
 
-/**
- * 메모 카드의 쓴 시각·날짜 (P54-4 - 사용자가 고름 '올렸을 때만'): 마우스 화면에서는 카드에 올렸을 때·카드에 초점이 들 때만 보인다.
- * 자리는 그대로(나타나도 칩이 밀리지 않게) · 휴대폰은 늘 보인다(올릴 마우스가 없다) · 숨어도 DOM에 있다(점검·검색이 읽는다).
- */
-export const HOVER_ONLY = 'transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100';
+// 메모 카드의 쓴 시각 (P54-4 - 사용자가 고름 '올렸을 때만'): 예전 HOVER_ONLY(자리는 그대로 두고 투명하게)는 숨은 글이 자리를 잡아
+// 날짜 칩을 다음 줄로 밀었다(12-11 사용자 '한 줄을 차지') → 마우스 화면은 떠 있는 묶음(FLOAT_TOOLS) 안에 쓴 시각을 둔다(notes/EntryCard).
 
 /**
  * 카드 왼쪽 테두리에 걸친 ▲▼ 손잡이의 바탕 (P58-1 사용자 '마우스를 올릴 때 나오는 칩·단추가 미리 자리를 차지하지 않게 - 그 위에 불투명한 바탕으로'):
