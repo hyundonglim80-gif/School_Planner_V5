@@ -399,8 +399,29 @@ async function checkBuilt() {
     `/lite/ · 이 기기 기억 'lite' (${new URL(D.page.url()).pathname})`,
   );
   // SPL5의 'SP5 로그인' = '?sp5' - 기억이 'lite'여도 SP5 로그인 화면
+  const notes = [];
+  D.page.on('console', (m) => notes.push(`콘솔 ${m.type()}: ${m.text().slice(0, 160)}`));
+  D.page.on('requestfailed', (q) => notes.push(`받기 실패: ${new URL(q.url()).pathname} ${q.failure()?.errorText ?? ''}`));
+  D.page.on('framenavigated', (f) => f === D.page.mainFrame() && notes.push(`옮김: ${f.url()}`));
   await D.page.goto(`${origin}/?sp5`);
-  r.check(await waitFor(D.page.locator(sel('login-google')), 30000), "'?sp5' = 기억이 'lite'여도 SP5 로그인 화면");
+  const sp5Login = await waitFor(D.page.locator(sel('login-google')), 30000);
+  r.check(sp5Login, "'?sp5' = 기억이 'lite'여도 SP5 로그인 화면");
+  if (!sp5Login) {
+    // 자동 검사(구글 크롬)에서만 틀렸다 - 그때 화면이 무엇이었는지 남긴다
+    const seen = await D.page
+      .evaluate(() => ({
+        url: location.href,
+        ready: document.readyState,
+        sw: navigator.serviceWorker?.controller?.scriptURL ?? '없음',
+        marks: [...document.querySelectorAll('[data-session],[data-login-lite],[data-sp5-access]')].map((e) => e.outerHTML.slice(0, 80)),
+        root: document.getElementById('root')?.innerHTML.length ?? -1,
+        text: document.body.innerText.slice(0, 200),
+        scripts: performance.getEntriesByType('resource').filter((e) => /\.js$/.test(e.name)).length,
+      }))
+      .catch((e) => ({ 못읽음: String(e) }));
+    console.log(`    화면: ${JSON.stringify(seen)}`);
+    for (const n of notes.slice(0, 30)) console.log(`    ${n}`);
+  }
   r.check(new URL(D.page.url()).pathname === '/', `넘어가지 않는다 - 서비스 워커도 (${new URL(D.page.url()).pathname})`);
   r.check(D.errors.length === 0, `처리하지 않은 오류 0 (${D.errors.join(' / ').slice(0, 300) || '없음'})`);
   await D.ctx.close();
