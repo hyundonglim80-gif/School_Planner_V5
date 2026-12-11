@@ -195,6 +195,42 @@ describe('하루 수업 칸 - 📷 학생 사진·📊 학급 조사표 (P79·P8
     expect(q('[data-lesson-past-evals="2"]')?.dataset.pastEvalCount).toBe('4');
   });
 
+  it('칸 글자에 반이 적혔으면 담임 모드여도 그 반 (12-10 사용자 보고 - 3-3 수업 📷가 담임반 사진을 열었다), 그 반 명렬표가 없으면 📷 없음', () => {
+    const grid = { '1': { '1': '3-3 과학', '2': '국어', '3': '3-4 과학' } };
+    seed('timetables', 'live', new Map([['tt1', { ...base, name: '1학기', from: '2026-03-01', to: '2027-02-28', grid }]]));
+    seed('lessonDays', 'live');
+    const st = [{ sid: 's1', num: 1, name: '가람', gender: '', status: 'active' }];
+    seedColl(
+      'classes',
+      new Map([
+        ['c41', { ...base, year: 2026, grade: 4, num: 1, students: st }],
+        ['c33', { ...base, year: 2026, grade: 3, num: 3, students: [] }],
+      ]),
+    );
+    render(<DayLessons date={DAY} />);
+    expect(q('[data-lesson-photos="1"]')?.getAttribute('aria-label')).toBe('3-3 학생 사진');
+    // 반이 없는 칸은 담임반 (학생이 있는 첫 학급 - 3-3은 비어 있다)
+    expect(q('[data-lesson-photos="2"]')?.getAttribute('aria-label')).toBe('4-1 학생 사진');
+    expect(q('[data-lesson-photos="3"]')).toBeNull();
+  });
+
+  it('📷·📊 학급 n은 떠 있는 묶음(PC 올렸을 때만) 안, 휴대폰은 ⋯를 누르면 숨은 단추를 모은 메뉴', () => {
+    seed('timetables', 'live', TT);
+    seed('lessonDays', 'live');
+    seedColl('classes', new Map([['c32', { ...base, year: 2026, grade: 3, num: 2, students: [{ sid: 's1', num: 1, name: '가람', gender: '', status: 'active' }] }]]));
+    const ev = { ...base, period: 1, title: '받아쓰기', type: 'check', students: [], values: {}, steps: [] };
+    seedColl('evaluations', new Map([['e1', { ...ev, classId: 'c32', subject: '국어', date: '2026-10-05' }]]));
+    render(<DayLessons date={DAY} />);
+    expect(q('[data-lesson-tools="1"] [data-lesson-photos="1"]')).not.toBeNull();
+    expect(q('[data-lesson-tools="1"] [data-lesson-past-evals="1"]')).not.toBeNull();
+    expect(q('[data-lesson-menu="1"]')).toBeNull();
+    fireEvent.click(q('[data-lesson-menu-open="1"]')!);
+    expect(qa('[data-lesson-menu="1"] [data-lesson-menu-item]').map((b) => b.dataset.lessonMenuItem)).toEqual(['evaluation', 'pastEvals', 'photos', 'link']);
+    // 메뉴 밖을 누르면 닫힌다
+    fireEvent.pointerDown(document.body);
+    expect(q('[data-lesson-menu="1"]')).toBeNull();
+  });
+
   it('학급이 없으면 📷도 칩도 없다', () => {
     seed('timetables', 'live', TT);
     seed('lessonDays', 'live');

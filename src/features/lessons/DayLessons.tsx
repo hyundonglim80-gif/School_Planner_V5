@@ -18,7 +18,7 @@
 //   목록 줄 맨 앞 ▶/▼(11-25 메모 요청 #206 - 메모 화면 목록 줄과 같다) = 그 줄 아래에 진도 줄·지난 시간·비고 전체를 펴고 접는다(이 기기에 기억 - notes/entryOpen).
 // 카드 열(#206 - 환경설정 화면 배치 '카드 열', 이 기기에만): 자동 = 휴대폰 2열(일정·메모 칸과 같게)·PC 1열, 1~5열을 고르면 어디서나 그 수.
 //   한 줄에 둘 이상이면 카드가 좁아 첫 줄(교시·과목·내용·칩)이 줄을 바꾸고 여백이 준다.
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyWithReload } from '../../app/lazyWithReload';
 import { setDate } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
@@ -61,6 +61,7 @@ import { pressKeys } from '../../ui/pressKeys';
 import { FLOAT_TOOLS_ROW, ORDER_ARROWS_EDGE } from '../../ui/cardTools';
 import { useReorderToggle } from '../../ui/useReorderToggle';
 import { Glyph } from '../../ui/Icon';
+import { BTN_SUB, PICK_ON } from '../../ui/buttons';
 import { leadGlyph } from '../../ui/glyphText';
 import { useDayView } from '../day/dayView';
 import { GRID_COLS, useCardCols } from '../../app/cardCols';
@@ -140,6 +141,17 @@ export default function DayLessons({ date }: { date: string }) {
   // 수업 종 설정 - '⏰ 수업' 옆 🔔 단추로 펼친다 (V4 10-07 사용자 요청 - 시간표 창에서 옮김)
   const bell = useClassBell();
   const [bellOpen, setBellOpen] = useState(false);
+  // 휴대폰 카드 ⋯ 도구 메뉴 (12-10 사용자 요청 - PC에서 마우스를 올리면 뜨는 단추를 모아) - 연 교시 하나, 메뉴 밖을 누르면 닫힌다
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (menuFor === null) return;
+    const close = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.(`[data-lesson-menu="${menuFor}"], [data-lesson-menu-open="${menuFor}"]`)) setMenuFor(null);
+    };
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
+  }, [menuFor]);
   useFocusReveal((t) => t.kind === 'lesson' && t.date === date, () => setCollapsed(false));
 
   // 교과 모드: 같은 반·과목의 바로 앞 수업 (그 수업에 적은 비고 첫 줄을 보인다)
@@ -340,6 +352,22 @@ export default function DayLessons({ date }: { date: string }) {
             // 그 반의 조사표 (P79 사용자 요청 '수업에서 그 학급의 이전 작성 조사표를 볼 수 있는 칩' · P80 '칩이 안 보임' - 과목·날짜를 가리지 않고, 이 수업에 쓴 것만 뺀다)
             const classEvals = lessonClass ? classEvalsOf(myEvals, { classId: lessonClass.cls.id, date, period: n }) : [];
             const pastEvalCount = classEvals.length;
+            const openPastEvals = () => lessonClass && openEvalOverview({ classId: lessonClass.cls.id, subject: evalSubjectFilterOf(classEvals, lessonClass.subject) });
+            const openPhotos = () => lessonClass && openClassPhotos({ classId: lessonClass.cls.id, ask: true });
+            // 휴대폰 ⋯ 메뉴 줄 = PC 떠 있는 묶음과 같은 것 (이름을 붙여)
+            const menuItems: (readonly [key: string, glyph: string, label: string, run: () => unknown])[] = [
+              ...(slotClass && !attSummary ? [['attendance', '🙋', '출결', openAtt] as const] : []),
+              ...(slotClass
+                ? [
+                    ['seating', '🪑', '자리표', () => openSeating({ classId: slotClass.id })] as const,
+                    ['drawStudent', '🎯', '뽑기', () => openSeating({ classId: slotClass.id, draw: true })] as const,
+                  ]
+                : []),
+              ...(sid && !evalCount ? [['evaluation', '📊', '새 조사표', openEval] as const] : []),
+              ...(lessonClass && pastEvalCount > 0 ? [['pastEvals', '📊', `학급 조사표 ${pastEvalCount}`, openPastEvals] as const] : []),
+              ...(lessonClass ? [['photos', '📷', '학생 사진', openPhotos] as const] : []),
+              ['link', '🔗', '링크', () => sid && openLinker({ sid, id })] as const,
+            ];
 
             // 빈 비고(준비물)는 그리지 않는다(비면 한 줄 카드 - 휴대폰에서도 아래 일정 칸이 금방 나온다)
             const isNow = nowState?.kind === 'during' && nowState.period === n;
@@ -511,38 +539,22 @@ export default function DayLessons({ date }: { date: string }) {
                             <Glyph e="📊" />{evalCount}
                           </button>
                         )}
-                        {lessonClass && pastEvalCount > 0 && (
-                          <button
-                            type="button"
-                            data-lesson-past-evals={n}
-                            data-past-eval-count={pastEvalCount}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEvalOverview({ classId: lessonClass.cls.id, subject: evalSubjectFilterOf(classEvals, lessonClass.subject) });
-                            }}
-                            className="tap-area shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
-                            title={`${classLabel} 조사표 ${pastEvalCount}건 - 모아 보기`}
-                          >
-                            <Glyph e="📊" /> 학급 {pastEvalCount}
-                          </button>
-                        )}
-                        {/* 📷 그 반 학생 사진 (P79 - 교과 모드 반·담임반 · P80 사용자 '칩을 누르면 곧바로' - 떠 있는 묶음에서 칩 줄로 옮겨 휴대폰에서도 늘) */}
-                        {lessonClass && (
-                          <button
-                            type="button"
-                            data-lesson-photos={n}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openClassPhotos({ classId: lessonClass.cls.id, ask: true });
-                            }}
-                            title={`${classLabel} 학생 사진`}
-                            aria-label={`${classLabel} 학생 사진`}
-                            className="tap-area shrink-0 whitespace-nowrap text-2xs font-bold rounded-full px-1.5 py-0.5 border transition-all cursor-pointer text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100"
-                          >
-                            <Glyph e="📷" /> 사진
-                          </button>
-                        )}
                       </div>
+                      {/* 휴대폰 ⋯ = PC에서 마우스를 올리면 뜨는 단추를 모은 메뉴 (12-10 사용자 요청) */}
+                      <button
+                        type="button"
+                        data-lesson-menu-open={n}
+                        aria-expanded={menuFor === n}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuFor(menuFor === n ? null : n);
+                        }}
+                        title="도구 (출결·조사표·학생 사진·링크)"
+                        aria-label={`${n}교시 도구`}
+                        className={`sm:hidden tap-area shrink-0 px-1.5 py-0.5 rounded-lg text-xs font-black leading-none border cursor-pointer ${menuFor === n ? PICK_ON : 'text-slate-500 bg-white border-slate-200'}`}
+                      >
+                        ⋯
+                      </button>
                       {/* 떠 있는 단추 묶음 (P41-2 - PC만, 마우스를 올리거나 키보드 초점일 때 - 자리를 차지하지 않는다 · P58-1 첫 줄 가운데에 불투명 바탕으로 겹쳐 그 줄을 덮는다) */}
                       <div data-lesson-tools={n} className={FLOAT_TOOLS_ROW}>
                         {slotClass && !attSummary && (
@@ -602,6 +614,38 @@ export default function DayLessons({ date }: { date: string }) {
                             <Glyph e="📊" />
                           </button>
                         )}
+                        {/* 그 반 조사표 모아 보기 · 학생 사진 (P79·P80 → 12-10 사용자 요청 '새 조사표 만들기처럼 마우스를 올리면') */}
+                        {lessonClass && pastEvalCount > 0 && (
+                          <button
+                            type="button"
+                            data-lesson-past-evals={n}
+                            data-past-eval-count={pastEvalCount}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openPastEvals();
+                            }}
+                            className={`${TOOL_BTN} whitespace-nowrap font-bold text-emerald-700`}
+                            title={`${classLabel} 조사표 ${pastEvalCount}건 - 모아 보기`}
+                            aria-label={`${classLabel} 조사표 ${pastEvalCount}건 모아 보기`}
+                          >
+                            <Glyph e="📊" /> 학급 {pastEvalCount}
+                          </button>
+                        )}
+                        {lessonClass && (
+                          <button
+                            type="button"
+                            data-lesson-photos={n}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openPhotos();
+                            }}
+                            title={`${classLabel} 학생 사진`}
+                            aria-label={`${classLabel} 학생 사진`}
+                            className={TOOL_BTN}
+                          >
+                            <Glyph e="📷" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           data-lesson-link={n}
@@ -618,6 +662,25 @@ export default function DayLessons({ date }: { date: string }) {
                       </div>
                     </div>
 
+                    {menuFor === n && (
+                      <div data-lesson-menu={n} role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="sm:hidden flex flex-wrap gap-1.5 mt-1.5 mb-1">
+                        {menuItems.map(([key, glyph, label, run]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="menuitem"
+                            data-lesson-menu-item={key}
+                            onClick={() => {
+                              setMenuFor(null);
+                              run();
+                            }}
+                            className={`tap-area shrink-0 whitespace-nowrap px-2 py-1 rounded-lg text-xs font-bold cursor-pointer ${BTN_SUB}`}
+                          >
+                            <Glyph e={glyph} /> {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {!oneLine && prevNote && prev && (
                       <button
                         type="button"
