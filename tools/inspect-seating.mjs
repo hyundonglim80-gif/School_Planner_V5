@@ -367,6 +367,9 @@ try {
   r.check(widths.left >= widths.card - 80, `첫 줄 글 칸 ${widths.left}px / 카드 ${widths.card}px (▲▼·여백만 뺀다)`);
   await lessonCard3.hover();
   r.check(await waitFor(async () => (await opacity(float3)) === '1', 3000), '마우스를 올리면 보인다');
+  // 새 조사표 만들기 = '+📊' (12-11 사용자 - 작성한 조사표 칩과 모양이 같아 구별이 안 됐다)
+  r.check((await float3.locator(`${sel('lesson-evals', 3)}[data-eval-count="0"]`).textContent()).includes('+'), "새 조사표 만들기 단추에 '+'");
+  if (process.env.SHOT3) await lessonCard3.screenshot({ path: process.env.SHOT3 });
   // 오른쪽 N교시 수정 칸에도 같은 단추 (고치는 동안 사라지지 않게 - P10-2, 10-22 #94 오른쪽 칸으로)
   await lessonCard3.click();
   const ed = p3.page.locator(sel('lesson-panel'));
