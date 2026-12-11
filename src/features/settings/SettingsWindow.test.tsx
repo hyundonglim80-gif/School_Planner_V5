@@ -92,16 +92,18 @@ describe('환경설정 창', () => {
     expect(q('[data-settings-tab="view"]')).toHaveAttribute('aria-selected', 'true');
     plain.unmount();
 
-    useSession.setState({ loading: false, user: { uid: 'u2', email: 'HyunDongLim80@gmail.com', displayName: '', photoURL: '' } });
+    useSession.setState({ loading: false, user: { uid: 'u2', email: 'Admin.SchoolPlanner@gmail.com', displayName: '', photoURL: '' } });
     openSettings('dev');
     expect(qa('[data-settings-tab]').map((b) => b.dataset.settingsTab)).toEqual(['view', 'layout', 'notify', 'school', 'shortcuts', 'app', 'dev']);
     expect(q('[data-settings-panel="dev"]')).toBeVisible();
     expect(q('[data-dev-tab] [data-settings-section="dev-errors"]')).toBeInTheDocument();
     expect(q('[data-dev-tab] [data-settings-section="dev-holidays"]')).toBeInTheDocument();
     expect(q('[data-settings-tab="dev"]')).toHaveTextContent('관리자');
-    // 관리자 계정 절 - 기본 셋은 🔒(빼기 단추 없음)
-    expect(qa('[data-admins-section] [data-admin-base]')).toHaveLength(3);
-    expect(document.querySelector('[data-admins-section] [data-admin-base] [data-admin-remove]')).toBeNull();
+    // 관리자 계정 절 - 슈퍼 한 줄 👑(빼기 단추 없음 - P84-2), 옛 기본 셋 🔒 줄은 없다
+    expect(qa('[data-admins-section] [data-admin-super]')).toHaveLength(1);
+    expect(q('[data-admins-section] [data-admin-super]')).toHaveTextContent('admin.schoolplanner@gmail.com (나)');
+    expect(qa('[data-admins-section] [data-admin-base]')).toHaveLength(0);
+    expect(document.querySelector('[data-admins-section] [data-admin-super] [data-admin-remove]')).toBeNull();
     useSession.setState({ loading: true, user: null });
   });
 
@@ -585,7 +587,7 @@ describe('바꾼 키 고르기', () => {
     expect(document.querySelector('[data-reset-admin-save]')).toBeNull();
     view.unmount();
 
-    useSession.setState({ loading: false, user: { uid: 'u2', email: 'hyundonglim80@gmail.com', displayName: '', photoURL: '' } });
+    useSession.setState({ loading: false, user: { uid: 'u2', email: 'admin.schoolplanner@gmail.com', displayName: '', photoURL: '' } });
     useLayoutPrefs.setState({ fontSizes: { day: 90 } });
     openSettings('app');
     expect(q('[data-reset-admin-at]').textContent).toContain('처음 설정(새 사용자)이 없습니다');
@@ -600,14 +602,14 @@ describe('바꾼 키 고르기', () => {
     });
     expect(ask.mock.calls[1][0]).toContain('새 사용자의 처음 설정(PC)');
     expect(savedInitial).toHaveLength(1);
-    expect(savedInitial[0]).toMatchObject({ kind: 'pc', by: 'hyundonglim80@gmail.com', data: { common: {}, part: { prefs: { fontSizes: { day: 90 } } } } });
+    expect(savedInitial[0]).toMatchObject({ kind: 'pc', by: 'admin.schoolplanner@gmail.com', data: { common: {}, part: { prefs: { fontSizes: { day: 90 } } } } });
     // 내 초기화 값은 그대로 (따로 저장한다)
     expect(savedReset).toHaveLength(0);
     expect(q('[data-toast]').textContent).toContain('새 사용자의 처음 설정으로 저장했습니다 (PC)');
     // 서버가 돌려주면 (흉내) 저장한 때·누가 · 내 '↩️ 초기화'도 처음 설정으로
     const { at, common, part } = savedInitial[0].data;
     act(() => useResetSnapshots.setState({ admin: { common, at, pc: part as never } }));
-    expect(q('[data-reset-admin-at]').textContent).toMatch(/PC 처음 설정\(새 사용자\): \d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · hyundonglim80@gmail\.com/);
+    expect(q('[data-reset-admin-at]').textContent).toMatch(/PC 처음 설정\(새 사용자\): \d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · admin\.schoolplanner@gmail\.com/);
     expect(q('[data-reset-section]').dataset.resetSection).toBe('admin');
     ask.mockRestore();
     act(() => useResetSnapshots.setState({ mine: null, admin: null, loaded: false }));

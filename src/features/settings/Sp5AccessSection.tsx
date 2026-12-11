@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { showErrorToast, showToast } from '../../app/toast';
 import { useSession } from '../../data/session';
 import { decideSp5, grantSp5, watchAllAccess } from '../../data/sp5Admin';
-import { isBaseAdmin } from '../../domain/admins';
+import { isSuperAdmin } from '../../domain/admins';
 import { groupSp5Access, sp5Key, SP5_VIA_TEXT, sp5When, type Sp5Access } from '../../domain/sp5Access';
 import { BTN_DANGER, BTN_MAIN, BTN_SUB } from '../../ui/buttons';
 import { Glyph } from '../../ui/Icon';
@@ -62,7 +62,7 @@ export default function Sp5AccessSection() {
   const grant = () => {
     const key = sp5Key(input);
     if (!key) return showToast('메일 모양이 아닙니다.');
-    if (isBaseAdmin(key)) return showToast('기본 관리자는 늘 SP5를 씁니다.');
+    if (isSuperAdmin(key)) return showToast('슈퍼 관리자는 늘 SP5를 씁니다.');
     if (approved.some((a) => a.email === key)) return showToast('이미 승인된 계정입니다.');
     void run(
       async () => {

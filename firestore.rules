@@ -23,26 +23,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // 기본 관리자(처음 개발자) 셋. src/domain/developers.ts 와 같은 목록을 유지해야 한다. 늘 관리자다(앱에서 뺄 수 없다).
-    function isDeveloper() {
+    // 슈퍼 관리자 하나 (P84-2 - 12-11 사용자 '슈퍼 관리자를 admin.schoolplanner@gmail.com 계정 하나로만 하고, 슈퍼 관리자가 관리자를 추가 또는 삭제').
+    // src/domain/superAdmin.ts 와 같은 메일. 늘 관리자이고 SP5를 쓴다. 관리자 목록(admin/admins)을 고치고 지우는 것은 이 계정만.
+    // (옛 '기본 관리자(개발자) 셋'을 바꿨다 - 그 셋은 슈퍼가 목록에 더하는 일반 관리자)
+    function isSuper() {
       return signedIn() && request.auth.token.email_verified == true && request.auth.token.email in [
-        'hyundonglim@gmail.com',
-        'hyundonglim80@gmail.com',
-        'hyundonglim.work@gmail.com'
+        'admin.schoolplanner@gmail.com'
       ];
     }
 
-    // 관리자 = 기본 셋 + 관리자가 더한 계정(admin/admins 의 emails - P33-1, src/data/admins.ts).
-    // 더한 관리자도 메일 확인된 계정만(구글 로그인). 목록 문서가 없으면 기본 셋만.
+    // 관리자 = 슈퍼 + 슈퍼가 더한 계정(admin/admins 의 emails - P33-1·P84-2, src/data/admins.ts).
+    // 더한 관리자도 메일 확인된 계정만(구글 로그인). 목록 문서가 없으면 슈퍼만.
     function isAdmin() {
-      return isDeveloper() || (signedIn() && request.auth.token.email_verified == true
+      return isSuper() || (signedIn() && request.auth.token.email_verified == true
         && exists(/databases/$(database)/documents/admin/admins)
         && request.auth.token.email in get(/databases/$(database)/documents/admin/admins).data.emails);
     }
 
     // ── SP5 사용 권한 (P65 - 11-30 사용자 'SP5는 관리자가 권한을 주거나 사용자가 신청해 승인받아야') ──
     // 권한 문서 sp5Access/{소문자 메일} { email, status: requested|approved|denied|revoked, via: request|admin|existing, … } - src/domain/sp5Access.ts
-    // SP5를 쓰는 사람 = 개발자 셋 · 승인 문서(메일 확인된 계정) · 권한 문서가 없고 개인 공간 문서가 있는 계정(P65 전에 들어온 기존 사용자 -
+    // SP5를 쓰는 사람 = 슈퍼 관리자 · 승인 문서(메일 확인된 계정) · 권한 문서가 없고 개인 공간 문서가 있는 계정(P65 전에 들어온 기존 사용자 -
     //   새 계정은 승인 없이 개인 공간을 만들 수 없다) · 관리자. 관리자가 빼면(revoked) 기존 사용자도 막힌다.
     // 막힌 계정은 서버 자료를 읽지도 쓰지도 못한다 - SPL5(비용 0원 라이트)는 이 서버에 닿지 않는다(PLAN 5장 'P65·P66 정한 것').
     function verifiedEmail() {
@@ -61,7 +61,7 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/spaces/$('u_' + request.auth.uid));
     }
     function hasSp5() {
-      return isDeveloper()
+      return isSuper()
         || (sp5HasDoc() && get(sp5Path()).data.status == 'approved')
         || (!sp5HasDoc() && sp5Existing())
         || isAdmin();
@@ -129,9 +129,11 @@ service cloud.firestore {
     // config: 공공데이터 API 키가 들어 있다. 소스에 두면 빌드 결과물에 실려 누구나 꺼내 쓸 수 있으므로,
     // 읽기까지 관리자로 제한한다.
     // admins: 더한 관리자 목록 { emails: [소문자 메일], updatedAt, updatedBy } - 관리자만 읽는다(모두에게 메일이 보이지 않게).
+    //   더하고 빼는 것(쓰기·지우기)은 슈퍼만(P84-2) - 다른 관리자는 보기만. 그 밖의 문서(config·처음 설정 등)는 관리자 모두.
     match /admin/{docId} {
-      allow read, delete: if isAdmin();
-      allow create, update: if isAdmin() && (docId != 'admins' || (
+      allow read: if isAdmin();
+      allow delete: if (docId == 'admins' && isSuper()) || (docId != 'admins' && isAdmin());
+      allow create, update: if (docId != 'admins' && isAdmin()) || (docId == 'admins' && isSuper() && (
         request.resource.data.keys().hasOnly(['emails', 'updatedAt', 'updatedBy'])
         && request.resource.data.emails is list
         && request.resource.data.emails.size() <= 50
@@ -274,7 +276,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 오류 알림(P14-2 - src/data/errorReport.ts). 로그인한 사람은 제 오류를 하나씩 만들기만, 읽기·지우기는 개발자만.
+    // 오류 알림(P14-2 - src/data/errorReport.ts). 로그인한 사람은 제 오류를 하나씩 만들기만, 읽기·지우기는 관리자만.
     // 칸과 길이는 src/domain/errorReport.ts LIMITS와 같게 - 글 내용은 앱이 지운 뒤 보낸다. 만든 뒤 고치지 않는다.
     // expireAt은 콘솔 TTL 정책이 지난 것을 지운다(30일).
     match /v5Errors/{id} {

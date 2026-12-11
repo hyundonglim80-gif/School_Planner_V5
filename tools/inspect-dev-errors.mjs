@@ -10,7 +10,7 @@ import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, wa
 
 const r = report();
 const em = emulator();
-await em.signIn('hyundonglim80@gmail.com');
+await em.signIn('admin.schoolplanner@gmail.com');
 const undo = restorer();
 const serverErrors = async () => (await getDocs(collection(em.db, 'v5Errors'))).docs.map((d) => ({ id: d.id, ...d.data() }));
 const clearServer = async () => {

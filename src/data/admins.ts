@@ -1,11 +1,11 @@
-// 관리자 계정 읽기·고치기 (P33-1 - 목록 모양·셈은 domain/admins). 서버 `admin/admins` { emails, updatedAt, updatedBy } - 규칙이 관리자만 읽고 쓰게 한다.
-//   - 기본 셋은 곧바로 관리자(서버를 보지 않는다). 그 밖의 계정은 로그인한 동안 한 번 목록을 읽어 본다 - 막히면(관리자가 아니면 규칙이 막는다) 관리자가 아니다.
+// 관리자 계정 읽기·고치기 (P33-1 - 목록 모양·셈은 domain/admins). 서버 `admin/admins` { emails, updatedAt, updatedBy } - 규칙이 관리자만 읽고, 슈퍼만 쓰게 한다(P84-2).
+//   - 슈퍼는 곧바로 관리자(서버를 보지 않는다). 그 밖의 계정은 로그인한 동안 한 번 목록을 읽어 본다 - 막히면(관리자가 아니면 규칙이 막는다) 관리자가 아니다.
 //     그 막힘은 그냥 '아님'이다(오류 보고·안내 없음). 더한 계정은 다음에 앱을 열 때부터 관리자 탭이 보인다.
-//   - 더하기·빼기는 트랜잭션으로 읽고 고쳐 쓴다(두 관리자가 함께 고쳐도 한쪽이 지워지지 않게).
+//   - 더하기·빼기(슈퍼만)는 트랜잭션으로 읽고 고쳐 쓴다(두 창에서 함께 고쳐도 한쪽이 지워지지 않게).
 import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { isAdminEmail, isBaseAdmin, readAdminEmails } from '../domain/admins';
+import { isAdminEmail, isSuperAdmin, readAdminEmails } from '../domain/admins';
 import { db } from './firebase';
 import { useSession } from './session';
 
@@ -41,10 +41,15 @@ function checkListed(email: string): Promise<void> {
   return done;
 }
 
-/** 지금 로그인한 계정이 관리자인가 (기본 셋은 곧바로, 그 밖은 목록을 읽은 뒤 - 읽기 전에는 false) */
+/** 지금 로그인한 계정이 슈퍼 관리자인가 (관리자 목록을 더하고 뺀다 - P84-2) */
+export function useIsSuperAdmin(): boolean {
+  return useSession((s) => isSuperAdmin(s.user?.email));
+}
+
+/** 지금 로그인한 계정이 관리자인가 (슈퍼는 곧바로, 그 밖은 목록을 읽은 뒤 - 읽기 전에는 false) */
 export function useIsAdmin(): boolean {
   const email = useSession((s) => s.user?.email ?? '');
-  const base = isBaseAdmin(email);
+  const base = isSuperAdmin(email);
   const listed = useAdminState((s) => (s.email === email ? s.listed : null));
   useEffect(() => {
     if (email && !base) void checkListed(email);
@@ -52,7 +57,7 @@ export function useIsAdmin(): boolean {
   return base || listed === true;
 }
 
-/** 목록을 고쳐 쓴다 - 서버의 지금 목록에 change를 입혀서. 고친 목록을 돌려준다 */
+/** 목록을 고쳐 쓴다(슈퍼만 - 규칙이 막는다) - 서버의 지금 목록에 change를 입혀서. 고친 목록을 돌려준다 */
 export async function updateAdmins(change: (list: string[]) => string[]): Promise<string[]> {
   const me = useSession.getState().user?.email ?? '';
   return runTransaction(db, async (tx) => {
@@ -61,7 +66,7 @@ export async function updateAdmins(change: (list: string[]) => string[]): Promis
     tx.set(adminsRef(), { emails: next, updatedAt: Date.now(), updatedBy: me });
     return next;
   }).then((next) => {
-    // 나를 뺐으면 이 창에서도 곧바로 관리자가 아니다(기본 셋은 그대로)
+    // (슈퍼만 고치니 '나를 뺐다'는 없다 - 시험·옛 판과 같게 지금 계정 표시만 맞춘다)
     const st = useAdminState.getState();
     if (st.email === me) useAdminState.setState({ listed: isAdminEmail(me, next) });
     return next;
