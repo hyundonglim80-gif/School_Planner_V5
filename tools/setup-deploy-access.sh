@@ -53,6 +53,20 @@ main() {
   ok() { printf '  ✓ %s\n' "$*"; }
   fail() { printf '\n\033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
   g() { gcloud "$@" --quiet < /dev/null; }
+  # 권한 주기는 새로 만든 계정이 구글 안에 다 퍼질 때까지 몇 분 '권한 없음'·'없는 계정'으로 틀릴 수 있다
+  # (12-11 사용자 첫 실행 - 마지막 연결에서 iam.serviceAccounts.setIamPolicy 거부). 15초씩 최대 8번(2분) 다시 해 본다.
+  retry() {
+    local tries=0 err
+    until err=$("$@" 2>&1 > /dev/null); do
+      tries=$((tries + 1))
+      if [ "$tries" -ge 8 ]; then
+        printf '%s\n' "$err" >&2
+        return 1
+      fi
+      printf '  … 새 계정이 준비되기를 기다리는 중 (%s/8)\n' "$tries"
+      sleep 15
+    done
+  }
 
   say "1/6 계정·프로젝트 확인"
   local who
@@ -84,18 +98,11 @@ main() {
   fi
 
   say "4/6 역할 주기"
-  local role tries err
+  local role
   for role in "${ROLES[@]}"; do
-    tries=0
-    until err=$(g projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$role" \
-      --condition=None 2>&1 > /dev/null); do
-      tries=$((tries + 1))
-      if [ "$tries" -ge 4 ]; then
-        printf '%s\n' "$err" >&2
-        fail "역할 $role 을 주지 못했습니다. 이 화면을 캡처해 Claude에게 보여 주세요."
-      fi
-      sleep 8
-    done
+    retry g projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$role" \
+      --condition=None ||
+      fail "역할 $role 을 주지 못했습니다. 이 화면을 캡처해 Claude에게 보여 주세요."
     ok "$role"
   done
   # 함수가 도는 계정(기본 컴퓨트 계정)으로 함수를 올리려면 그 계정을 '빌려 쓸' 수 있어야 한다.
@@ -103,8 +110,9 @@ main() {
   local runtime_sa
   for runtime_sa in "${number}-compute@developer.gserviceaccount.com" "${PROJECT}@appspot.gserviceaccount.com"; do
     if g iam service-accounts describe "$runtime_sa" --project="$PROJECT" > /dev/null 2>&1; then
-      g iam service-accounts add-iam-policy-binding "$runtime_sa" --project="$PROJECT" \
-        --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser > /dev/null
+      retry g iam service-accounts add-iam-policy-binding "$runtime_sa" --project="$PROJECT" \
+        --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser ||
+        fail "$runtime_sa 빌려 쓰기를 주지 못했습니다. 이 화면을 캡처해 Claude에게 보여 주세요."
       ok "빌려 쓰기: $runtime_sa"
     else
       ok "없음(건너뜀): $runtime_sa"
@@ -148,9 +156,10 @@ main() {
       --attribute-mapping="$mapping" --attribute-condition="$condition" > /dev/null
     ok "공급자 맞춤: $PROVIDER"
   fi
-  g iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT" \
+  retry g iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT" \
     --role=roles/iam.workloadIdentityUser \
-    --member="principalSet://iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${POOL}/attribute.repository_id/${REPO_ID}" > /dev/null
+    --member="principalSet://iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${POOL}/attribute.repository_id/${REPO_ID}" ||
+    fail "깃허브 연결을 마치지 못했습니다. 몇 분 뒤 같은 줄을 다시 붙여 넣어 보고, 또 틀리면 이 화면을 캡처해 Claude에게 보여 주세요."
   ok "이 저장소만 $SA_NAME 을 빌려 쓸 수 있음"
 
   say "6/6 함수 그림 정리 규칙"
