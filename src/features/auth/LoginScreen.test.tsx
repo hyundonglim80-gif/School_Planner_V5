@@ -27,7 +27,7 @@ describe('로그인 - 두 번 눌러도 한 번만 시작한다', () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
-    const btn = screen.getByRole('button');
+    const btn = screen.getByRole('button', { name: /Google|로그인 창/ });
     await user.click(btn);
 
     expect(btn).toBeDisabled();
@@ -41,7 +41,7 @@ describe('로그인 - 두 번 눌러도 한 번만 시작한다', () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: /Google|로그인 창/ }));
 
     expect(signInWithRedirect).toHaveBeenCalledTimes(1);
   });
@@ -51,11 +51,11 @@ describe('로그인 - 두 번 눌러도 한 번만 시작한다', () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
-    await user.click(screen.getByRole('button'));
+    await user.click(screen.getByRole('button', { name: /Google|로그인 창/ }));
 
     expect(signInWithRedirect).not.toHaveBeenCalled();
     expect(document.querySelector('[data-toast]')).toBeNull();
     // 다시 누를 수 있어야 한다
-    expect(screen.getByRole('button')).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /Google|로그인 창/ })).not.toBeDisabled();
   });
 });

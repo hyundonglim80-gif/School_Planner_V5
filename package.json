@@ -10,6 +10,7 @@
     "build:emu": "tsc -b && vite build --mode emu",
     "dev:lite": "vite --mode lite",
     "build:lite": "tsc -b && vite build --mode lite",
+    "build:site": "npm run build && vite build --mode lite && node tools/merge-lite.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:data": "vitest run --config vitest.data.config.ts",

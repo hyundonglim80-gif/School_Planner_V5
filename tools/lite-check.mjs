@@ -8,7 +8,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const DIR = 'dist-lite/assets';
+// LITE_DIR = 다른 자리(옛 깃허브 페이지 판 - P84 LITE_TARGET=pages)
+const DIR = `${process.env.LITE_DIR || 'dist-lite'}/assets`;
 // Firebase SDK가 부르는 서버 주소 (Firestore·로그인·토큰·설치·푸시·저장소·함수)
 const SERVER_MARKS = [
   'firestore.googleapis.com',

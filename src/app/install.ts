@@ -4,7 +4,8 @@
 // '📱 앱으로 설치'를 누르면 설치 창을 띄운다. 이벤트는 화면이 그려지기 전에 올 수 있어 main.tsx에서 일찍 듣는다.
 // 이미 설치했거나 사파리처럼 설치 창이 없는 브라우저면 손으로 하는 길을 알려 준다.
 import { create } from 'zustand';
-import { APP_NAME } from '../data/lite';
+import { APP_NAME, LITE, LITE_PAGES } from '../data/lite';
+import { syncAppRoute } from './appRoute';
 import { showToast } from './toast';
 
 interface InstallPromptEvent extends Event {
@@ -87,8 +88,15 @@ let deferred: InstallPromptEvent | null = null;
 const isStandalone = () =>
   !!window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/** 서비스 워커 자리 - 앱 자리(BASE_URL) 아래(옛 깃허브 페이지 판은 하위 경로 - P66-4).
+ *  SP5 사이트 안 SPL5(P84 '/lite/')는 맨 위 '/sw.js' 하나를 SP5와 함께 쓴다: 설치 앱이 하나라 맨 위 주소(설치 앱 시작)도 끊긴 채 열려야 한다.
+ *  개발 서버는 앱 자리 아래(라이트 개발 서버는 '/lite/' 밖을 내지 않는다) */
+const SW_URL = LITE && !LITE_PAGES && import.meta.env.PROD ? '/sw.js' : `${import.meta.env.BASE_URL}sw.js`;
+const PRECACHE = { type: 'sp5-precache', base: import.meta.env.BASE_URL };
+
 /** 앱을 열 때 한 번 (main.tsx): 서비스 워커를 등록하고 설치 이벤트를 듣는다 */
 export function startInstall() {
+  syncAppRoute();
   useInstall.setState({ standalone: isStandalone() });
   window.addEventListener('beforeinstallprompt', (e) => {
     // 크롬이 스스로 띄우는 작은 안내 대신 '앱으로 설치' 단추로
@@ -103,14 +111,14 @@ export function startInstall() {
   });
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      // 앱 자리(BASE_URL) 아래 - SPL5는 깃허브 페이지 하위 경로라 '/sw.js'가 아니다(P66-4). 범위도 그 자리 아래가 된다
-      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err: unknown) => console.warn('[sw] 서비스 워커 등록 실패:', err));
-      // 앱이 다 뜬 뒤 이 판의 앱 파일을 미리 담아 둔다(오프라인으로 열기 - P8-3). 처음 여는 동안의 받기와 겹치지 않게 조금 뒤에
-      void navigator.serviceWorker.ready.then((reg) => window.setTimeout(() => reg.active?.postMessage({ type: 'sp5-precache' }), 3000));
+      navigator.serviceWorker.register(SW_URL).catch((err: unknown) => console.warn('[sw] 서비스 워커 등록 실패:', err));
+      // 앱이 다 뜬 뒤 이 판의 앱 파일을 미리 담아 둔다(오프라인으로 열기 - P8-3). 처음 여는 동안의 받기와 겹치지 않게 조금 뒤에.
+      // 앱 자리를 함께 보낸다 - 맨 위 서비스 워커가 SP5 사이트 안 SPL5('/lite/')의 파일도 담는다(P84)
+      void navigator.serviceWorker.ready.then((reg) => window.setTimeout(() => reg.active?.postMessage(PRECACHE), 3000));
     });
     // 담는 도중에 끊겼으면 이어진 뒤 마저 담는다(담은 것은 건너뛴다 - 10-29 휴대폰: 다 담기 전에 끊겨 새 메모 칸이 없었다)
     window.addEventListener('online', () => {
-      void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'sp5-precache' }));
+      void navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage(PRECACHE));
     });
   }
 }

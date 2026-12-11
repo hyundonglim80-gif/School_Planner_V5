@@ -18,7 +18,7 @@ jobs:
           node-version: 24
           cache: 'npm'
 
-      - run: npm ci && npm run build
+      - run: npm ci && npm run build:site
 
       # firebase 도구 = package-lock의 판 (P52-2 - firebase-hosting-merge.yml과 같다)
       - id: fbtools

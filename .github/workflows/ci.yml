@@ -76,6 +76,9 @@ jobs:
         run: |
           npx vite build --mode lite
           node tools/lite-check.mjs
+          node tools/merge-lite.mjs
+          LITE_TARGET=pages npx vite build --mode lite --outDir dist-lite-pages
+          LITE_DIR=dist-lite-pages node tools/lite-check.mjs
 
   # 규칙·자료 층(P22-6) - 에뮬레이터가 있어야 돈다. check와 나란히 돌아 그만큼만 기다린다.
   # 배포(firebase-hosting-merge.yml)는 CI 전체가 통과해야 하므로 여기가 깨져도 배포되지 않는다.

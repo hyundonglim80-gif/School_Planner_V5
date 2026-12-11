@@ -8,12 +8,24 @@
 // 공유받기(P8-3 - V4 그대로): manifest의 share_target으로 '/share-target'에 POST → 글·파일을 캐시에 두고 '/?share=<id>'로 연다
 //   → 앱이 로그인한 뒤 꺼내 새 메모 칸에 채운다(src/features/share/receive.ts - 캐시 이름·열쇠 모양이 같아야 한다).
 // ⚠️ 이 파일·manifest.json을 바꾸면 설치한 앱은 늦게 받는다 - 사용자에게 '지우고 크롬에서 다시 설치'를 함께 알린다(V4).
-// 앱 자리(P66-4): SP5는 사이트 맨 위('/'), SPL5(라이트)는 깃허브 페이지 하위 경로('/School_Planner_V5/') - 맨 위 '/'를 적지 않고 BASE를 붙인다.
+// 앱 자리(P66-4): SP5는 사이트 맨 위('/'), SPL5(라이트) 옛 판은 깃허브 페이지 하위 경로('/School_Planner_V5/') - 맨 위 '/'를 적지 않고 BASE를 붙인다.
 //   그 출처에는 옛 V3·V4 사이트도 있다 - BASE 밖의 요청은 가로채지 않는다.
+// SP5 사이트 안 SPL5(P84 - '/lite/'): 설치 앱이 하나라 이 서비스 워커(맨 위 '/sw.js') 하나가 두 앱을 담는다 - SPL5만 쓰는 기기도 맨 위 주소(설치 앱 시작)가 끊긴 채 열려야 해서.
+//   앱 파일·문서는 그 앱 자리(appBaseOf) 것으로 담고 지운다 · 'sp5-precache'에 앱 자리(base)가 온다 · 푸시는 SP5 창에만.
+//   맨 위 문서를 열 때 이 기기 기억이 SPL5면(앱이 적어 둔 ROUTE 캐시) '/lite/'로 곧바로 넘긴다 - SP5 앱 파일을 받지 않게(index.html 머리 스크립트와 같은 뜻).
 
 const APP_CACHE = 'sp5-app-v1';
 /** 이 파일이 놓인 경로 = 앱 자리 ('/' 또는 '/School_Planner_V5/') */
 const BASE = new URL('./', self.location.href).pathname;
+/** 같은 자리 안의 다른 앱 (SP5 사이트 안 SPL5 - src/app/appRoute LITE_PATH) */
+const SUB_APPS = [`${BASE}lite/`];
+/** 이 경로가 든 앱의 자리 */
+const appBaseOf = (pathname) => SUB_APPS.find((b) => pathname === b.slice(0, -1) || pathname.startsWith(b)) || BASE;
+/** SP5 창인가 (SPL5 창 말고 - 푸시·알림은 SP5 것) */
+const inSp5 = (url) => appBaseOf(new URL(url).pathname) === BASE;
+// 맨 위 주소에서 여는 앱 기억 (src/app/appRoute rememberApp과 같은 캐시·열쇠 - 'sp5' | 'lite')
+const ROUTE_CACHE = 'sp5-route';
+const ROUTE_KEY = `${self.location.origin}/__sp5-app`;
 const SHARE_CACHE = 'sp5share-inbox';
 const shareKey = (id, part) => `${self.location.origin}/__sp5share/${id}/${part}`;
 
@@ -33,11 +45,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** 이 판의 앱 파일을 모두 담고 옛 판 파일은 지운다 (빌드의 asset-manifest.json대로) */
-async function precache() {
+/** 이 판의 앱 파일을 모두 담고 옛 판 파일은 지운다 (그 앱 자리의 asset-manifest.json대로 - 맨 위 SP5 · '/lite/' SPL5) */
+async function precache(appBase) {
+  const base = appBase === BASE || SUB_APPS.includes(appBase) ? appBase : BASE;
   let manifest;
   try {
-    const res = await fetch(`${BASE}asset-manifest.json`, { cache: 'no-store' });
+    const res = await fetch(`${base}asset-manifest.json`, { cache: 'no-store' });
     if (!res.ok) return;
     manifest = await res.json();
   } catch {
@@ -45,19 +58,20 @@ async function precache() {
   }
   const want = new Set();
   for (const entry of Object.values(manifest)) {
-    if (entry && entry.file) want.add(`${BASE}${entry.file}`);
-    for (const f of (entry && entry.css) || []) want.add(`${BASE}${f}`);
-    for (const f of (entry && entry.assets) || []) want.add(`${BASE}${f}`);
+    if (entry && entry.file) want.add(`${base}${entry.file}`);
+    for (const f of (entry && entry.css) || []) want.add(`${base}${f}`);
+    for (const f of (entry && entry.assets) || []) want.add(`${base}${f}`);
   }
   const cache = await caches.open(APP_CACHE);
+  // 지우기는 그 앱 자리의 파일만 (맨 위 '/assets/'와 '/lite/assets/'는 겹치지 않는다)
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
-    if (path.startsWith(`${BASE}assets/`) && !want.has(path)) await cache.delete(req);
+    if (path.startsWith(`${base}assets/`) && !want.has(path)) await cache.delete(req);
   }
   const todo = [];
   // 글꼴 조각(.woff2 - Pretendard 92조각 2.8MB, P53-1)은 미리 받지 않는다: 브라우저가 쓴 글자의 조각만 받고, 아래 fetch가 그것을 담는다.
   // want에는 남겨 둔다 - 위에서 지우지 않게(담아 둔 조각은 판이 바뀌어도 이름이 같으면 그대로 쓴다)
-  for (const path of want) if (path.startsWith(`${BASE}assets/`) && !path.endsWith('.woff2') && !(await cache.match(path, { ignoreVary: true }))) todo.push(path);
+  for (const path of want) if (path.startsWith(`${base}assets/`) && !path.endsWith('.woff2') && !(await cache.match(path, { ignoreVary: true }))) todo.push(path);
   // 여섯씩 함께 받는다 - 하나씩이면 휴대폰에서 오래 걸려, 그 사이 끊기면 아직 못 담은 창이 열리지 않는다(10-29)
   const next = async () => {
     for (let path = todo.shift(); path; path = todo.shift()) {
@@ -70,17 +84,32 @@ async function precache() {
     }
   };
   await Promise.all(Array.from({ length: 6 }, next));
-  // 첫 화면도 - 처음 연 문서는 서비스 워커가 서기 전에 받아 담기지 않았다
-  try {
-    const res = await fetch(BASE, { cache: 'reload' });
-    if (res.ok) await cache.put(BASE, res);
-  } catch {
-    // 다음 열기에서
+  // 첫 화면도 - 처음 연 문서는 서비스 워커가 서기 전에 받아 담기지 않았다.
+  // SPL5도 맨 위 문서를 담는다(설치 앱은 맨 위에서 시작해 머리 스크립트가 '/lite/'로 넘긴다 - 끊긴 채 열기)
+  for (const doc of base === BASE ? [BASE] : [base, BASE]) {
+    try {
+      const res = await fetch(doc, { cache: 'reload' });
+      if (res.ok) await cache.put(doc, res);
+    } catch {
+      // 다음 열기에서
+    }
   }
 }
 
+/** 맨 위 문서를 열 때 이 기기 기억이 SPL5면 '/lite/'로 (SP5 사이트에서만 · '?sp5'는 그대로 · 주소 뒤 #은 브라우저가 이어 붙인다) */
+async function liteRedirect(url) {
+  if (BASE !== '/' || (url.pathname !== '/' && url.pathname !== '/index.html') || /[?&]sp5(=|&|$)/.test(url.search)) return null;
+  try {
+    const hit = await (await caches.open(ROUTE_CACHE)).match(ROUTE_KEY);
+    if (hit && (await hit.text()) === 'lite') return Response.redirect(`${SUB_APPS[0]}${url.search}`, 302);
+  } catch {
+    // 기억을 못 읽으면 머리 스크립트가 고른다
+  }
+  return null;
+}
+
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'sp5-precache') event.waitUntil(precache());
+  if (event.data && event.data.type === 'sp5-precache') event.waitUntil(precache(typeof event.data.base === 'string' ? event.data.base : BASE));
 });
 
 async function receiveShare(request) {
@@ -127,24 +156,28 @@ self.addEventListener('fetch', (event) => {
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/__/') ||
     !url.pathname.startsWith(BASE) ||
-    url.pathname === `${BASE}asset-manifest.json`
+    url.pathname.endsWith('/asset-manifest.json')
   )
     return;
+  /** 이 요청이 든 앱의 자리 ('/' SP5 · '/lite/' SPL5) */
+  const appBase = appBaseOf(url.pathname);
   /** 앱 자리 아래 경로 ('assets/…') */
-  const path = url.pathname.slice(BASE.length);
+  const path = url.pathname.slice(appBase.length);
 
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
+        const away = await liteRedirect(url);
+        if (away) return away;
         try {
           const res = await fetch(req, { cache: 'reload' });
-          if (res.ok && res.type === 'basic') {
+          if (res.ok && res.type === 'basic' && !res.redirected) {
             const copy = res.clone();
-            event.waitUntil(caches.open(APP_CACHE).then((c) => c.put(BASE, copy)));
+            event.waitUntil(caches.open(APP_CACHE).then((c) => c.put(appBase, copy)));
           }
           return res;
         } catch {
-          return (await caches.match(BASE, { ignoreVary: true })) || OFFLINE_PAGE();
+          return (await caches.match(appBase, { ignoreVary: true })) || OFFLINE_PAGE();
         }
       })(),
     );
@@ -212,7 +245,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const visible = wins.filter((c) => c.visibilityState === 'visible' && c.url.startsWith(self.registration.scope));
+      const visible = wins.filter((c) => c.visibilityState === 'visible' && c.url.startsWith(self.registration.scope) && inSp5(c.url));
       if (visible.length > 0) {
         visible.forEach((c) => c.postMessage({ type: 'sp5-event-alarm', alarm: d }));
         return;
@@ -237,7 +270,7 @@ self.addEventListener('push', (event) => {
         const open = await self.registration.getNotifications({ tag });
         if (open.length === 0) break;
         const now = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        if (now.some((c) => c.visibilityState === 'visible' && c.url.startsWith(self.registration.scope))) break;
+        if (now.some((c) => c.visibilityState === 'visible' && c.url.startsWith(self.registration.scope) && inSp5(c.url))) break;
         await self.registration.showNotification('⏰ 일정 알림', options);
       }
     })(),
@@ -268,7 +301,7 @@ async function alarmRepeatTimes() {
 }
 
 /** 앱 창(↗ 새 창 ?popout= 말고 - 대화·Claude 답 안내는 큰 창의 Shell만 띄운다) */
-const isAppWindow = (c) => c.url.startsWith(self.registration.scope) && !new URL(c.url).searchParams.has('popout');
+const isAppWindow = (c) => c.url.startsWith(self.registration.scope) && inSp5(c.url) && !new URL(c.url).searchParams.has('popout');
 /** 앱 창을 보고 있나 - 그러면 대화·Claude 답 푸시는 앱 안내에 맡긴다(두 번 뜨지 않게) */
 async function appWindowShown() {
   const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -348,7 +381,7 @@ self.addEventListener('notificationclick', (event) => {
         const param = chat ? `?chat=${encodeURIComponent(chat)}` : `?claude=${claude}`;
         return self.clients.openWindow(`${self.registration.scope}${param}`);
       }
-      const mine = wins.find((c) => c.url.startsWith(self.registration.scope));
+      const mine = wins.find((c) => c.url.startsWith(self.registration.scope) && inSp5(c.url));
       return mine ? mine.focus() : self.clients.openWindow(url);
     })(),
   );

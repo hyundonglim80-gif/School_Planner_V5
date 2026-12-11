@@ -34,7 +34,8 @@ jobs:
           node-version: 24
           cache: 'npm'
 
-      - run: npm ci && npm run build
+      # SP5 + SPL5('/lite/' - P84 같은 주소에서 고르기) 한 사이트로
+      - run: npm ci && npm run build:site
 
       # firebase 도구 = package-lock의 판 (P52-2 - 액션 기본 'latest'는 새 판이 나오면 코드 그대로 배포가 바뀌고, CI·에뮬레이터는 잠근 판이라 미리 못 본다).
       #   판을 올리려면 package.json(npm install)만 - 여기는 그대로. 같은 판이 node_modules에 있어 배포 때 다시 받지 않는다.

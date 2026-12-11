@@ -1,5 +1,6 @@
 import { useGoogleLogin } from './login';
 import InstallBanner from '../../app/InstallBanner';
+import { openLite } from '../../app/appRoute';
 
 export default function LoginScreen() {
   const { loginWithGoogle, signingIn } = useGoogleLogin();
@@ -26,6 +27,13 @@ export default function LoginScreen() {
         {signingIn && (
           <p className="mt-4 text-sm text-slate-500">구글 로그인 창이 열립니다. 창이 안 보이면 팝업 차단을 확인해 주세요.</p>
         )}
+        {/* 같은 주소에서 고르기(P84) - SP5는 관리자가 승인한 계정만. 로그인 없이 쓰려면 같은 사이트의 SPL5('/lite/') */}
+        <p data-login-lite className="mt-8 text-sm text-slate-500">
+          SP5는 관리자가 승인한 계정으로 씁니다.{' '}
+          <button type="button" data-open-lite onClick={openLite} className="cursor-pointer font-bold text-primary underline">
+            로그인 없이 SPL5로 쓰기
+          </button>
+        </p>
       </div>
       {/* 📱 앱으로 설치 · 카카오톡 같은 앱 안 브라우저면 크롬으로 열기 (P64 - 앱 안 브라우저는 구글 로그인을 막는다) */}
       <InstallBanner place="login" />
