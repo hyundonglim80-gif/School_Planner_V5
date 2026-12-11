@@ -162,9 +162,14 @@ try {
   await page.locator(sel('filter-chip', 'all')).click();
   const memoCard = page.locator(`${sel('entry-card', newId)}`);
   r.check(await waitFor(memoCard, 8000), '메모 화면에도');
-  r.check((await memoCard.locator('[data-entry-date-chip]').count()) === 2, '메모 화면 카드에 📅 칩 둘');
-  await memoCard.locator(sel('entry-date-chip', DAY)).click();
-  r.check(await waitFor(async () => new URL(page.url()).hash === `#/day/${DAY}`), '칩 → 그날 하루 화면');
+  // 날짜 칩은 머리줄 오른쪽 끝에 하나 - 가장 늦은 날 + '외 n' (12-11 사용자 '날짜가 한 줄을 차지 - 오른쪽 상단에 조그맣게')
+  const memoChip = memoCard.locator('[data-entry-date-chip]');
+  r.check((await memoChip.count()) === 1 && (await memoChip.getAttribute('data-entry-date-chip')) === DAY2 && ((await memoChip.textContent()) ?? '').includes('외 1'), `메모 화면 카드에 📅 칩 하나 - 가장 늦은 날 + 외 1 (${await memoChip.textContent()})`);
+  await memoChip.click();
+  r.check(await waitFor(async () => new URL(page.url()).hash === `#/day/${DAY2}`), '칩 → 그날 하루 화면');
+  // 아래는 DAY 하루 화면에서 본다 - 주소만 바꿔 돌아간다(다시 읽지 않는다 - 열린 칸은 그대로)
+  await page.evaluate((d) => (location.hash = `#/day/${d}`), DAY);
+  await waitFor(async () => new URL(page.url()).hash === `#/day/${DAY}`);
   // 칩 × 로 둘 다 빼기 = 날짜 없는 메모 (같은 문서)
   await waitFor(panel);
   await page.locator(sel('note-date-remove', DAY2)).click();
