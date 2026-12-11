@@ -105,7 +105,9 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     setParams({ ...params, edit: true });
   };
 
-  const [form, setForm] = useState<NoteForm>(() => (item ? noteFormOf(item) : newNoteForm(params.date, tree, params.labelIds, params.draftText)));
+  /** 새 칸에 미리 이을 날짜 - 하루 메모 칸은 그날, 메모 화면 + 새 메모는 오늘(newDate - 12-11) */
+  const startDate = params.date ?? params.newDate ?? null;
+  const [form, setForm] = useState<NoteForm>(() => (item ? noteFormOf(item) : newNoteForm(startDate, tree, params.labelIds, params.draftText)));
   /** 열었을 때(또는 마지막으로 저장했을 때)의 모습 - 이것과 다르면 '손댄 것' */
   const [base, setBase] = useState<NoteForm>(form);
   const untouched = sameNoteForm(form, base, !isEditing);
@@ -165,7 +167,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   if (tree.defaultId !== seenDefault) {
     setSeenDefault(tree.defaultId);
     if (!isEditing && untouched && tree.defaultId && form.labelIds.length === 0 && !form.text) {
-      const f = newNoteForm(params.date, tree, params.labelIds, params.draftText);
+      const f = newNoteForm(startDate, tree, params.labelIds, params.draftText);
       setForm(f);
       setBase(f);
     }
@@ -457,9 +459,11 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     const toSave = { ...form, studentIds: studentIdsToSave(form.studentIds, form.text, base.text, classes) };
     try {
       if (!isEditing) {
-        // 하루 메모 칸은 그날 목록 맨 뒤, 메모 화면(날짜 없이 연 칸)은 맨 앞 - 최근 메모가 맨 위(P11-1 사용자 의견, V4 그대로)
+        // 하루 메모 칸은 그날 목록 맨 뒤, 메모 화면(날짜 없이 연 칸)은 맨 앞 - 최근 메모가 맨 위(P11-1 사용자 의견, V4 그대로).
+        // 메모 화면에서 연 칸에 날짜를 달았으면(+ 새 메모 = 오늘 - 12-11) 하루 칸은 그날 맨 뒤, 메모 화면은 맨 위(memoOrder - #140)
         const order = anchorDate ? orderAfter(dayNotes) : memoOrderBefore(memoList);
-        const saved = await createNote(sid, toSave, tree, order);
+        const memoOrder = anchorDate && !params.date ? memoOrderBefore(memoList) : undefined;
+        const saved = await createNote(sid, toSave, tree, order, memoOrder);
         // 저장한 뒤에도 적은 것이 남고 그 항목의 수정 칸이 된다 (V4 사용자 결정). '#라벨#' 줄은 떼고 칩으로
         settleSaved(form, { ...toSave, text: saved.text, labelIds: saved.labelIds, newLabels: [] });
         void deliverLinkPick(params.pickFor, saved.id);

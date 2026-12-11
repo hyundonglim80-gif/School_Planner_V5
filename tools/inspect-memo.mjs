@@ -2,7 +2,7 @@
 //   1) 메모 화면: 즐겨찾기로 연다, 왼쪽 라벨로 보기(⭐ → 라벨 → 전체), 카드는 가장 짧은 열부터(여러 열).
 //   2) 라벨 칩: 그냥 = 하나만, Ctrl = 더하기, 상위 → 하위 것도, ▸ 펴서 '기타', 숫자 = 진행 중, 다른 화면에 다녀와도 그대로, ESC = 전체.
 //   3) 진행/완료 구역, 라벨 칩 = 완료(☐ 없음, 칩 크기 그대로 ✓ - 11-09) = 완료 구역으로(문서 하나), 🗑️ 전체 비우기 = 한 묶음 + 되돌리기.
-//   4) + 새 메모 = 날짜 없는 칸(고른 라벨 미리) → 저장하면 메모 화면에.
+//   4) + 새 메모 = 📅 날짜에 오늘을 미리 단 칸(고른 라벨 미리 - 12-11, 칩 × = 날짜 없음) → 저장하면 메모 화면 맨 위에.
 //   5) 하루 메모 칸 라벨로 보기: 접힘 → 🏷️로 펴기 → 전체·칩, 고르면 그 메모만.
 //   6) 파란 테두리 = 오른쪽 칸에 보이는 메모 하나 (다른 메모·탭을 고르면 옮겨 가고, 메모가 아닌 탭이면 없다 - 10-21).
 //   7) 카드 누르기 = 메모 보기 칸(내용만 - 라벨 칩 완료), ✏️ 수정 = 수정 칸(다시 눌러도 그대로), 카드 ✏️ = 곧바로 수정 칸, 창 위치 팝업창도 (11-09).
@@ -134,10 +134,16 @@ try {
   r.check(back.every((d) => !d?.deletedAt), '안내의 되돌리기 = 모두 되살린다');
 
   r.section('+ 새 메모');
+  // 앱의 오늘(브라우저 시각) - 점검 PC와 자정 근처에 어긋나지 않게 화면에서 센다
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   await page.locator(sel('memo-new')).click();
   const panel = page.locator(sel('note-panel'));
   r.check(await waitFor(panel), '오른쪽에 새 메모 칸');
   r.check((await panel.locator('[data-label-pick="insp_mlu"][aria-pressed="true"]').count()) === 1, '고른 라벨을 미리');
+  r.check((await panel.getAttribute('data-note-dates')) === today, `📅 날짜에 오늘을 미리 (12-11 - ${await panel.getAttribute('data-note-dates')})`);
   // 커서가 글 칸에 든 뒤에 친다 (칸이 처음 실릴 때는 조금 늦다 - 한 번 앞질러 쳐서 글이 비었다)
   r.check(await waitFor(() => panel.locator(sel('note-text-input')).evaluate((el) => el === document.activeElement)), '커서는 글 칸에');
   await page.keyboard.type('점검 새 메모');
@@ -145,9 +151,12 @@ try {
   r.check(await waitFor(async () => (await panel.getAttribute('data-note-panel')) === 'edit'), '저장 → 수정 칸');
   const newId = await panel.getAttribute('data-note-id');
   r.check(await waitFor(card(newId)), '메모 화면에 나온다');
-  r.check((await read(newId))?.date === null, '날짜 없는 메모');
-  const newOrder = (await read(newId))?.order;
-  r.check(!!newOrder && newOrder < 'Zz1', `새 메모 = 날짜 없는 메모 맨 앞 차례 (최근 것이 맨 위 - P11-1, ${newOrder})`);
+  const newDoc = await read(newId);
+  r.check(newDoc?.date === today, `오늘에 이은 메모 (${newDoc?.date})`);
+  r.check(!!newDoc?.memoOrder && newDoc.memoOrder < 'Zz1', `새 메모 = 메모 화면 맨 앞 차례 (최근 것이 맨 위 - P11-1, memoOrder ${newDoc?.memoOrder})`);
+  // 카드는 한 상자에 차례대로 놓고 자리만 옮긴다(ui/Masonry) - 문서 차례의 첫 카드 = 진행 구역 맨 위
+  const firstCard = await page.locator(sel('entry-card')).first().getAttribute('data-entry-card');
+  r.check(firstCard === newId, `메모 화면 진행 구역 맨 위 (${firstCard})`);
 
   r.section('내용을 다 지우고 저장 = 메모 지우기 (P10-5)');
   await panel.locator(sel('note-text-input')).fill('');
@@ -160,6 +169,9 @@ try {
   r.check(!(await serverUntil(() => read(newId), (d) => !d?.deletedAt))?.deletedAt, '되돌리기 = 되살린다');
   await page.locator(sel('memo-new')).click();
   r.check(await waitFor(panel), '새 칸');
+  await panel.locator(sel('note-date-remove')).click();
+  r.check(await waitFor(async () => (await panel.getAttribute('data-note-dates')) === '' && (await panel.locator(sel('note-dates-empty')).count()) === 1), '날짜 칩 × = 날짜 없는 메모');
+  await panel.locator(sel('note-text-input')).click();
   await page.keyboard.press('Control+s');
   r.check(await waitFor(async () => (await panel.count()) === 0), '빈 새 칸에서 저장 = 만들지 않고 닫는다');
 

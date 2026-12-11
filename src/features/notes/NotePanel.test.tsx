@@ -159,6 +159,37 @@ describe('새 메모', () => {
     expect(document.querySelector('[data-toast]')?.textContent).toContain('메모를 저장했습니다');
   });
 
+  it('메모 화면 + 새 메모(newDate = 오늘 - 12-11): 📅 날짜에 그날이 달려 있고, 저장하면 하루 칸은 그날 맨 뒤·메모 화면은 맨 위(memoOrder)', async () => {
+    seed();
+    render(<Host initial={{ sid: SID, date: null, newDate: DAY }} />);
+    expect(q('[data-note-panel]').dataset.notePanel).toBe('new');
+    expect(q('[data-note-panel]').dataset.noteDates).toBe(DAY);
+    // 아직 손대지 않은 칸 - 미리 단 날짜만으로는 저장할 것이 아니다
+    expect(q('[data-note-save]')).toBeDisabled();
+    expect(anyWindowUnsaved()).toBe(false);
+    type('오늘 메모');
+    await save();
+    const data = (lastOps()[0] as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({ kind: 'note', date: DAY, text: '오늘 메모' });
+    expect(String(data.order) > 'a5').toBe(true);
+    expect(String(data.memoOrder) < 'a7').toBe(true);
+    // 자리는 메모 그대로 (같은 탭·쓰던 글 보관 자리)
+    expect(shown.params).toMatchObject({ date: null });
+  });
+
+  it('메모 화면 + 새 메모: 날짜 칩 × = 날짜 없는 메모 (메모 목록 맨 앞, memoOrder 없음)', async () => {
+    seed();
+    render(<Host initial={{ sid: SID, date: null, newDate: DAY }} />);
+    fireEvent.click(q('[data-note-date-remove]'));
+    expect(q('[data-note-dates-empty]')).not.toBeNull();
+    type('날짜 없이');
+    await save();
+    const data = (lastOps()[0] as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({ date: null, text: '날짜 없이' });
+    expect(String(data.order) < 'a7').toBe(true);
+    expect(data).not.toHaveProperty('memoOrder');
+  });
+
   it('새 항목의 ☐ 완료·☆ 즐겨찾기는 들고 있다가 처음 저장할 때 함께', async () => {
     seed();
     render(<Host initial={{ sid: SID, date: DAY }} />);
