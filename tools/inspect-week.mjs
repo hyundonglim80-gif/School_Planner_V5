@@ -133,9 +133,9 @@ try {
   await page.keyboard.press('Escape');
 
   r.section('주말 끄기·카드 = 하루 화면');
-  await page.locator(sel('view-toggle', 'showWeekend')).click();
+  await page.keyboard.press('Shift+ArrowUp'); // 주말 단추는 없다 - 단축키 toggleWeekend (P82)
   r.check(await waitFor(async () => (await page.locator(`${sel('week-this')} ${sel('week-day')}`).count()) === 5), '주말을 끄면 다섯');
-  await page.locator(sel('view-toggle', 'showWeekend')).click();
+  await page.keyboard.press('Shift+ArrowUp');
   await page.waitForTimeout(2500); // 계정 설정은 1초 뒤 올라간다
   // 머리줄 빈 곳 (가운데는 수업 줄이 받는다 - P6-1)
   await day('2026-10-05').click({ position: { x: 90, y: 20 } });
