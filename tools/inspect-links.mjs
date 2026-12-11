@@ -184,11 +184,13 @@ try {
   await waitFor(memoPanel);
   await waitFor(() => memoPanel.locator(sel('note-text-input')).evaluate((el) => el === document.activeElement));
   await page.keyboard.type('점검링크 메모');
+  // 메모 화면 + 새 메모 = 📅 날짜에 오늘을 미리 (12-11)
+  const preDate = await memoPanel.getAttribute('data-note-dates');
   await memoPanel.locator(sel('note-link-add')).click();
   r.check(await waitFor(async () => (await memoPanel.getAttribute('data-note-panel')) === 'edit', 8000), '먼저 저장된다 (수정 칸)');
   const memoId = await memoPanel.getAttribute('data-note-id');
   r.check(await waitFor(page.locator(sel('linker', memoId))), '그 메모의 연결 창');
-  r.check((await read(memoId))?.date === null, '서버: 메모');
+  r.check(!!preDate && (await read(memoId))?.date === preDate, `서버: 오늘에 이은 메모 (${preDate})`);
   await escClose(page);
 
   r.section("그날 '메모' 칸에 이은 메모 (P10-4)");

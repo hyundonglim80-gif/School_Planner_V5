@@ -32,10 +32,10 @@ function labelsFor(sid: string, form: NoteForm, tree: LabelTree): { text: string
 }
 
 /** 새 메모 (연 날 목록의 맨 뒤 - order는 부르는 쪽이). 새 라벨과 한 묶음 */
-export async function createNote(sid: string, form: NoteForm, tree: LabelTree, order: string): Promise<NoteSaved> {
+export async function createNote(sid: string, form: NoteForm, tree: LabelTree, order: string, memoOrder?: string): Promise<NoteSaved> {
   const at = newPath(sid, 'items');
   const { text, labelIds, ops } = labelsFor(sid, form, tree);
-  const undo = await batch([...ops, writeOp.create(at, createNoteData(form, text, labelIds, order))], {
+  const undo = await batch([...ops, writeOp.create(at, createNoteData(form, text, labelIds, order, Date.now(), memoOrder))], {
     fail: `메모를 저장하지 못했습니다. ${KEEP}`,
   });
   recordUndo(sid, '✅ 메모를 저장했습니다.', undo, { what: '메모 추가' });

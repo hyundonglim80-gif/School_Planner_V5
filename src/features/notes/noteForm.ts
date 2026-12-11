@@ -130,14 +130,18 @@ export function isKnownLabel(tree: LabelTree, name: string): boolean {
   return !!pair && has(pair.parent) && has(pair.child);
 }
 
-/** 새 항목 문서 (labelIds는 #라벨#·새 라벨까지 합친 것) */
-export function createNoteData(form: NoteForm, text: string, labelIds: string[], order: string, now = Date.now()): Editable<'items'> {
+/**
+ * 새 항목 문서 (labelIds는 #라벨#·새 라벨까지 합친 것).
+ * memoOrder = 메모 화면에서 연 칸에 날짜를 단 메모의 메모 화면 차례(맨 위 - 12-11). 날짜가 없으면 order가 메모 화면 차례라 적지 않는다.
+ */
+export function createNoteData(form: NoteForm, text: string, labelIds: string[], order: string, now = Date.now(), memoOrder?: string): Editable<'items'> {
   return {
     kind: 'note',
     ...datesFields(form.dates),
     text,
     labelIds,
     order,
+    ...(memoOrder && cleanDates(form.dates).length > 0 ? { memoOrder } : {}),
     ...(form.done ? { done: true, doneAt: now } : {}),
     ...(form.favorite ? { favorite: true } : {}),
     ...(form.attachments.length > 0 ? { attachments: form.attachments } : {}),

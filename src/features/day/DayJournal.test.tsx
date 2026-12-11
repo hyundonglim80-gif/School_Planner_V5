@@ -181,6 +181,14 @@ describe('하루 기록 칸', () => {
     expect(opened.calls).toEqual([]);
   });
 
+  it('+ 추가 = 보고 있는 그날(하루·한눈에서 고른 날)을 📅 날짜에 단 새 메모 칸 (12-11 사용자 확인)', () => {
+    seed();
+    render(<DayJournal date="2026-12-24" />);
+    opened.calls = [];
+    fireEvent.click(q('[data-journal-add]')!);
+    expect(opened.calls).toEqual([{ sid: SID, date: '2026-12-24' }]);
+  });
+
   it('카드 누르기 = 메모 보기 칸 (11-09) · 카드에 ✏️ 없음 (#200 - 보기 칸 바닥 ✏️ 수정으로)', () => {
     seed();
     render(<DayJournal date={DAY} />);

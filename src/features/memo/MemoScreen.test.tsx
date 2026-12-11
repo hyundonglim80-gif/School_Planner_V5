@@ -230,11 +230,19 @@ describe('메모 화면', () => {
     useEntryOpen.setState({ open: {} });
   });
 
-  it('+ 새 메모 = 날짜 없는 칸, 고른 라벨을 미리', () => {
-    useLabelFilters.setState({ memo: { labels: ['U'], others: [] } });
-    seed();
-    render(<MemoScreen />);
-    fireEvent.click(q('[data-memo-new]')!);
-    expect(opened.calls).toEqual([{ sid: SID, date: null, labelIds: ['U'] }]);
+  it('+ 새 메모 = 메모 자리 칸에 오늘 날짜를 미리 (12-11), 고른 라벨을 미리', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 11, 9, 0));
+    try {
+      useLabelFilters.setState({ memo: { labels: ['U'], others: [] } });
+      seed();
+      render(<MemoScreen />);
+      fireEvent.click(q('[data-memo-new]')!);
+      expect(opened.calls).toEqual([{ sid: SID, date: null, newDate: '2026-12-11', labelIds: ['U'] }]);
+      // 단축키 설정에서 이 단추 = '그날 새 메모'(메모 화면에서는 오늘) - '날짜 없는 새 메모'가 아니다
+      expect(q('[data-memo-new]')!.dataset.shortcutTarget).toBe('newNote');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

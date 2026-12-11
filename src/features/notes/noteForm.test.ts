@@ -61,6 +61,9 @@ describe('새 칸', () => {
     expect(createNoteData(newNoteForm('2026-10-08', tree), '글', [], 'a0')).toEqual({ kind: 'note', date: '2026-10-08', text: '글', labelIds: [], order: 'a0' });
     const two = { ...newNoteForm('2026-10-08', tree), dates: ['2026-10-09', '2026-10-08'] };
     expect(createNoteData(two, '글', [], 'a0')).toMatchObject({ date: '2026-10-08', dates: ['2026-10-08', '2026-10-09'] });
+    // 메모 화면에서 연 칸에 날짜를 단 메모 = 메모 화면 차례(memoOrder)도 (12-11) - 날짜를 뺐으면 order가 메모 화면 차례라 적지 않는다
+    expect(createNoteData(newNoteForm('2026-12-11', tree), '글', [], 'a0', 1, 'Zz0')).toMatchObject({ date: '2026-12-11', order: 'a0', memoOrder: 'Zz0' });
+    expect(createNoteData(newNoteForm(null, tree), '글', [], 'Zz0', 1, 'Zz0')).not.toHaveProperty('memoOrder');
   });
 
   it('저장할 것이 있나 = 글·첨부·표 가운데 하나 (제목 칸은 없다 - P35)', () => {

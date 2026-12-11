@@ -1,6 +1,6 @@
 // 메모 화면 (V4 features/memo/MemoScreen.tsx·MemoCard.tsx). 모든 메모 - 날짜 없는 메모와 날짜 링크 메모(P10-3 - 옛 기록도).
 //
-// - 왼쪽: '+ 새 메모'와 '🏷️ 라벨 관리'(제목을 누르면 라벨 관리 창 - P10-5, 아래 칩 = ⭐ 즐겨찾기 → 라벨(트리 차례) → 전체 메모). 라벨은 여러 개 고르기(LabelFilterChips - 하루 기록 칸과 같은 부품).
+// - 왼쪽: '+ 새 메모'(📅 날짜에 오늘을 미리 - 12-11, 칩 ×로 날짜 없는 메모)와 '🏷️ 라벨 관리'(제목을 누르면 라벨 관리 창 - P10-5, 아래 칩 = ⭐ 즐겨찾기 → 라벨(트리 차례) → 전체 메모). 라벨은 여러 개 고르기(LabelFilterChips - 하루 기록 칸과 같은 부품).
 //   고른 것은 이 기기에 기억한다(features/notes/labelFilter). 처음은 즐겨찾기 - 즐겨찾기한 메모가 하나도 없으면 화면을 열 때 전체로(빈 화면 대신, V4).
 //   옆 숫자는 진행 중 메모 수. ESC = 고른 라벨 모두 떼기(오른쪽 칸도 함께 닫힌다). 고르는 법은 라벨 칩에 마우스를 올리면(#200 - PC의 칩 아래 안내 줄 대신), 휴대폰은 칩 아래 '길게 누르기 = 여러 개'.
 // - 오른쪽: 진행 / 완료 두 구역(제목을 누르면 접고 편다). 카드는 가장 짧은 열부터 쌓는다(ui/Masonry - 칸 폭으로 2~4열, 휴대폰도 2열).
@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { addEscapeAction } from '../../app/keys';
 import { setDate, setScope } from '../../app/nav';
+import { todayStr } from '../../domain/dateUtils';
 import { openWindow } from '../../app/windows';
 import { isCardCollapsed, isRowExpanded } from '../../domain/entryCollapse';
 import { isEmptyFilter, isOtherKey, labelPath, matchLabels, otherParentOf, pruneFilter, type LabelFilter } from '../../domain/labelTree';
@@ -200,7 +201,9 @@ export default function MemoScreen() {
     }
   };
 
-  const openCreate = () => sid && openNotePanel({ sid, date: null, ...(labelFilter?.labels[0] ? { labelIds: [labelFilter.labels[0]] } : {}) });
+  // 새 메모 = 📅 날짜에 오늘을 미리(12-11 사용자 요청 - 칩 ×로 빼면 날짜 없는 메모). 자리는 메모 화면 그대로(맨 위 차례)
+  const openCreate = () =>
+    sid && openNotePanel({ sid, date: null, newDate: todayStr(), ...(labelFilter?.labels[0] ? { labelIds: [labelFilter.labels[0]] } : {}) });
   const pathOf = (id: string) => labelPath(id, tree.parents, (x) => tree.byId.get(x)?.name);
 
   const grid = (key: 'active' | 'done', list: ItemDoc[]) => {
@@ -337,7 +340,7 @@ export default function MemoScreen() {
           <button
             type="button"
             data-memo-new
-            {...shortcutTarget('newMemo')}
+            {...shortcutTarget('newNote')}
             onClick={openCreate}
             className={`${navTop ? 'px-3 py-2' : 'w-full px-2 py-2 sm:py-2.5'} flex items-center justify-center gap-1 sm:gap-1.5 bg-primary hover:bg-blue-600 active:scale-98 text-white rounded-xl sm:rounded-xl text-xs sm:text-sm font-bold shadow-xs hover:shadow-lg transition-all cursor-pointer shrink-0`}
             title="새 메모 쓰기 (오른쪽 칸)"
