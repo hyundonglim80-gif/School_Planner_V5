@@ -1,7 +1,7 @@
 # main에 올린 것을 https://schoolplanner-v5.web.app 에 배포한다 (P1-4 - `npx firebase init hosting:github`가 만든 것을 다듬음).
 #
 # CI(검사 → 테스트 → 빌드)가 통과한 커밋만 배포한다 - 깨진 빌드가 실제 주소에 올라가지 않게.
-# 배포 대상 사이트는 firebase.json hosting.site. 규칙·함수는 건드리지 않는다(hosting만).
+# 배포 대상 사이트는 firebase.json hosting.site. 규칙·함수는 건드리지 않는다(hosting만 - 규칙·함수는 firebase-backend-merge.yml, P85).
 # 비밀값 FIREBASE_SERVICE_ACCOUNT_SCHOOLPLANNERV3 = init hosting:github가 만든 서비스 계정(Hosting 배포 권한).
 name: Deploy to Firebase Hosting on merge
 on:
