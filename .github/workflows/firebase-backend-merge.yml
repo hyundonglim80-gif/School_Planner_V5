@@ -1,0 +1,121 @@
+# main에 합친 것의 보안 규칙(firestore.rules)과 함수(functions/)를 운영에 올린다 (P85 - 12-11 사용자 '웹에서도 firebase 관리자 로그인을 할 수 있게').
+# 화면(hosting)은 firebase-hosting-merge.yml - 둘 다 CI가 통과한 같은 커밋을 나란히 올린다(1~3분 안에 함께 나간다).
+#
+# 구글 로그인 = 워크로드 아이덴티티 제휴(열쇠 파일·깃허브 비밀 칸 없음). 준비는 사용자가 구글 클라우드 셸에서 한 번:
+#   curl -fsSL https://raw.githubusercontent.com/hyundonglim80-gif/School_Planner_V5/main/tools/setup-deploy-access.sh | bash
+# 그 스크립트가 이 저장소(번호) · 본 줄기 · 이 파일만 서비스 계정 github-deploy-v5를 빌려 쓰게 묶는다 - 파일 이름을 바꾸면 스크립트도 다시.
+#
+# 규칙: firebase가 운영 규칙과 같으면 올리지 않는다('already up to date').
+# 함수: `--only functions`(codebase 이름 없이 - firebase.json의 codebase는 v5 하나라 같다)여야 firebase가 바뀌지 않은 함수를 건너뛴다
+#       (`functions:v5`로 고르면 고른 함수를 늘 다시 올린다 - firebase-tools release/planner `targetedByOnly`).
+#       코드에서 뺀 함수는 지우지 않고 멈춘다(사람이 지운다 - CLAUDE.md 2장 '운영을 지우는 명령').
+#       배포 값 CLAUDE_OWNER_EMAILS(공개 저장소라 코드에 없다)는 지금 운영 함수에 걸린 값을 읽어 그대로 쓴다(로그에는 가린다).
+#
+# 켜기 전(P85 ■2)에는 손으로 돌리는 시험(workflow_dispatch - 기본 '시험만')만 돈다. 켜려면 아래 jobs.deploy.if의 `false &&`를 뺀다.
+# 손으로 돌리기: 깃허브 Actions → 'Deploy rules and functions on merge' → Run workflow (시험만 끄면 진짜로 올린다).
+name: Deploy rules and functions on merge
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '시험만 (권한·준비만 보고 아무것도 바꾸지 않는다)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+# 함수 올리기를 중간에 끊지 않는다 - 잇달아 합치면 앞 것이 끝난 뒤 마지막 것만 돈다
+concurrency:
+  group: backend-live
+  cancel-in-progress: false
+
+env:
+  PROJECT: schoolplannerv3
+  REGION: asia-northeast3
+  # tools/setup-deploy-access.sh 와 같은 값
+  WIF_PROVIDER: projects/906471951519/locations/global/workloadIdentityPools/sp5-github/providers/school-planner-v5
+  DEPLOY_SA: github-deploy-v5@schoolplannerv3.iam.gserviceaccount.com
+  FUNCTIONS_DISCOVERY_TIMEOUT: 60
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        (false && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # CI가 검사한 바로 그 커밋 (손으로 돌리면 지금 main)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      # firebase 도구 = package-lock의 판 (P52-2 - 화면 배포와 같은 판) · 함수 의존성은 firebase가 함수 목록을 읽을 때 쓴다
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+          npx firebase --version
+
+      - name: Google login (workload identity)
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+          token_format: access_token
+
+      - name: Function settings from live
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          url="https://cloudfunctions.googleapis.com/v2/projects/$PROJECT/locations/$REGION/functions/v5ClaudeRequest"
+          if ! json=$(curl -sS --fail -H "Authorization: Bearer $TOKEN" "$url"); then
+            echo "::error::운영 함수 v5ClaudeRequest의 배포 값을 읽지 못했습니다(권한 또는 함수 없음)."
+            exit 1
+          fi
+          emails=$(printf '%s' "$json" | node -e 'const j = JSON.parse(require("fs").readFileSync(0, "utf8")); process.stdout.write(j.serviceConfig?.environmentVariables?.CLAUDE_OWNER_EMAILS ?? "")')
+          if [ -z "$emails" ]; then
+            echo "::error::운영 함수에 CLAUDE_OWNER_EMAILS 값이 없습니다 - PC에서 한 번 배포해 값을 정해 주세요."
+            exit 1
+          fi
+          echo "::add-mask::$emails"
+          IFS=',' read -ra parts <<< "$emails"
+          for p in "${parts[@]}"; do
+            p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+            if [ -n "$p" ]; then echo "::add-mask::$p"; fi
+          done
+          case "$emails" in *'"'* | *'\'* | *$'\n'*) echo "::error::배포 값에 따옴표·줄바꿈이 있어 옮기지 않았습니다."; exit 1 ;; esac
+          printf 'CLAUDE_OWNER_EMAILS="%s"\n' "$emails" > "functions/.env.$PROJECT"
+          echo "배포 값 ${#parts[@]}개를 운영에서 가져왔습니다 (가림)"
+
+      - name: Deploy Firestore rules
+        run: npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Deploy functions
+        run: npx firebase deploy --only functions --project "$PROJECT" --non-interactive ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            if [ "${{ inputs.dry_run }}" = true ]; then echo "### 시험만 (바뀐 것 없음)"; else echo "### 규칙·함수 내보내기"; fi
+            echo "- 커밋: \`${{ github.event.workflow_run.head_sha || github.sha }}\`"
+            echo "- 결과: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
