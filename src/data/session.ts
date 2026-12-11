@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth';
 import { auth } from './firebase';
 import { ensurePersonalSpace, personalSpaceId } from './space';
 import { chooseSpace, useMySpaces, useSpaceChoice } from './spaceChoice';
+import { rememberApp } from '../app/appRoute';
 import { showErrorToast } from '../app/toast';
 import type { Sp5Access } from '../domain/sp5Access';
 import { checkSp5, watchMyAccess } from './sp5Access';
@@ -91,6 +92,8 @@ function admit(su: SessionUser) {
   const was = useSession.getState().user;
   useSession.setState({ loading: false, user: su, pending: null, gate: null, access: null });
   rememberGate(su.uid, 'ok');
+  // 같은 주소에서 고르기(P84): 이 기기는 이제 맨 위 주소에서 SP5를 연다(권한을 받아 들어왔다 - SPL5에서 'SP5 로그인'으로 왔어도)
+  rememberApp('sp5');
   if (was?.uid === su.uid) return;
   ensurePersonalSpace(su.uid).catch((err: unknown) => {
     // 인터넷이 없으면 다음 로그인에 다시 한다. 그 밖(권한 거부 등)은 알린다.

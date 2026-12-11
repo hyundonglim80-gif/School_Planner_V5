@@ -34,13 +34,23 @@ const LITE_ALIAS = ['app', 'auth', 'firestore', 'messaging'].map((m) => ({
   replacement: fileURLToPath(new URL(`./src/lite/${m}.ts`, import.meta.url)),
 }))
 
-// SPL5: index.html의 이름·아이콘·설치 정보(manifest)를 라이트 것으로 (P66-2 - 아이콘은 `node tools/gen-icons.mjs lite`).
+// SPL5 자리 (P84 12-11 사용자 'SP5와 SPL5의 접속 주소는 같게' - PLAN 5장 'P84 정한 것'):
+//   기본 = SP5 사이트 안 '/lite/'(https://schoolplanner-v5.web.app/lite/ - 사이트 맨 위가 이 기기 기억으로 SP5/SPL5를 고른다, index.html) ·
+//   LITE_TARGET=pages = 옛 깃허브 페이지 판('/School_Planner_V5/' - P66-4 주소, 옮기기 안내만 - .github/workflows/lite-pages.yml이 손으로 내보낸다).
+const LITE_PAGES = process.env.LITE_TARGET === 'pages'
+
+// SPL5: index.html의 이름·아이콘을 라이트 것으로 (P66-2 - 아이콘은 `node tools/gen-icons.mjs lite`).
+// SP5 사이트 안 SPL5(P84)는 설치 앱이 SP5와 하나다 - 설치 정보·홈 화면 아이콘은 SP5 것 그대로(아래 liteSiteHtml이 맨 위 manifest로) · 옛 깃허브 페이지 판만 라이트 설치 정보.
 // 바꿀 글이 없으면 멈춘다(index.html을 고치다 말없이 SP5 이름·아이콘으로 나가지 않게).
 const LITE_HTML: ReadonlyArray<[string, string]> = [
   ['<title>School Planner V5</title>', '<title>School Planner Lite v5</title>'],
   ['href="/favicon.svg"', 'href="/favicon-lite.svg"'],
-  ['href="/icon-192.png"', 'href="/icon-lite-192.png"'],
-  ['href="/manifest.json"', 'href="/manifest-lite.json"'],
+  ...(LITE_PAGES
+    ? ([
+        ['href="/icon-192.png"', 'href="/icon-lite-192.png"'],
+        ['href="/manifest.json"', 'href="/manifest-lite.json"'],
+      ] satisfies Array<[string, string]>)
+    : []),
 ]
 const liteHtml = {
   name: 'spl5-html',
@@ -63,6 +73,7 @@ const LITE_CSP_ADD: Record<string, string> = {
   'style-src': 'https://accounts.google.com/gsi/style',
   'connect-src': 'https://accounts.google.com/gsi/',
 }
+// SP5 사이트(firebase.json)에는 P84부터 GIS가 이미 있다(같은 응답 머리가 /lite/에도 붙는다) - 없을 때만 더한다
 const liteCsp = (csp: string) =>
   csp
     .split(';')
@@ -70,7 +81,8 @@ const liteCsp = (csp: string) =>
     .filter((part) => part && !part.startsWith('frame-ancestors'))
     .map((part) => {
       const name = part.split(' ')[0]
-      return LITE_CSP_ADD[name] ? `${part} ${LITE_CSP_ADD[name]}` : part
+      const add = LITE_CSP_ADD[name]
+      return add && !part.split(' ').includes(add) ? `${part} ${add}` : part
     })
     .join('; ')
 const liteCspMeta = {
@@ -84,14 +96,42 @@ const liteCspMeta = {
   },
 }
 
-// SPL5 무료 사이트(깃허브 페이지 - P66-4)는 이 저장소의 하위 경로에 선다: https://hyundonglim80-gif.github.io/School_Planner_V5/
-// 개발 서버·미리 보기·앱 파일 모두 같은 경로로 - 점검한 것 = 내보내는 것(주소는 src/domain/sp5Access SPL5_URL과 같게).
-// 앱·서비스 워커·설치 정보는 맨 위 '/'를 적지 않고 이 경로를 따른다(import.meta.env.BASE_URL · sw.js 자기 자리 · manifest 상대 주소).
-const LITE_BASE = '/School_Planner_V5/'
+// SPL5 자리(위 LITE_PAGES): SP5 사이트 안 '/lite/'(P84) · 옛 깃허브 페이지 하위 경로(P66-4 - https://hyundonglim80-gif.github.io/School_Planner_V5/).
+// 개발 서버·미리 보기·앱 파일 모두 같은 경로로 - 점검한 것 = 내보내는 것(주소는 src/app/appRoute LITE_PATH와 같게).
+// 앱·설치 정보는 맨 위 '/'를 적지 않고 이 경로를 따른다(import.meta.env.BASE_URL · manifest 상대 주소) - 서비스 워커는 SP5 사이트에서는 맨 위 '/sw.js' 하나(app/install).
+const LITE_BASE = LITE_PAGES ? '/School_Planner_V5/' : '/lite/'
+
+// SP5 사이트 안 SPL5(P84): 설치 정보는 사이트 맨 위 SP5 것(설치 앱 하나 - start_url '/'가 SP5/SPL5를 고른다). vite가 '/manifest.json'에 base를 붙인 뒤 되돌린다.
+const liteSiteHtml = {
+  name: 'spl5-site-html',
+  // 앱 파일만 - 개발 서버는 '/lite/' 밖을 내지 않아 그대로('/lite/manifest.json' = 같은 SP5 설치 정보)
+  apply: 'build' as const,
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) => {
+      // 개발 서버는 base를 붙이지 않을 수도 있다 - 둘 다 없으면 멈춘다(index.html을 고치다 말없이 설치 정보가 빠지지 않게)
+      if (!html.includes(`href="${LITE_BASE}manifest.json"`) && !html.includes('href="/manifest.json"'))
+        throw new Error(`[lite] index.html에 설치 정보 줄이 없습니다 - vite.config liteSiteHtml을 고치세요`)
+      return html.replace(`href="${LITE_BASE}manifest.json"`, 'href="/manifest.json"').replace(`href="${LITE_BASE}icon-192.png"`, 'href="/icon-192.png"')
+    },
+  },
+}
+
+// 같은 주소에서 SP5/SPL5 고르기(P84 - index.html 머리 스크립트)는 운영 SP5 앱 파일에서만 켠다: 이 표시가 있어야 사이트 맨 위가 SPL5로 넘긴다.
+// 개발 서버·에뮬레이터 빌드는 고르지 않는다(크롬 점검이 새 창마다 SP5를 연다) - 고르기 점검(inspect-lite)은 SP5_ROUTE=1로 에뮬레이터 빌드에 켠다.
+const routeMeta = {
+  name: 'sp5-route-meta',
+  apply: 'build' as const,
+  transformIndexHtml: (html: string) => {
+    if (!html.includes('<meta charset="UTF-8" />')) throw new Error('[route] index.html에 charset 줄이 없습니다')
+    return html.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="sp5-route" content="on" />')
+  },
+}
 
 export default defineConfig(({ mode }) => ({
   // V5는 Firebase Hosting 새 사이트의 맨 위에 선다(V3·V4의 github.io 하위 경로와 출처를 나누려고 - PLAN 2장).
-  // SPL5는 깃허브 페이지 하위 경로(위 LITE_BASE - P66-4, 출처는 V3·V4와 같다: 기기 저장소 이름이 모두 sp5 머리라 겹치지 않는다).
+  // SPL5는 SP5 사이트 안 '/lite/'(P84 - 같은 출처라 기기 저장소를 함께 쓴다: 라이트 사본·쓰던 글·클립보드는 uid 'lite' 이름이라 겹치지 않는다) ·
+  // 옛 깃허브 페이지 판은 그 하위 경로(P66-4, 출처는 V3·V4와 같다: 기기 저장소 이름이 모두 sp5 머리라 겹치지 않는다).
   base: mode === 'lite' ? LITE_BASE : '/',
   // re2js(Firestore 파이프라인 정규식 엔진 - 첫 화면 gzip 44KB)를 빈 대신 것으로 (P25-1 첫 화면 JS). 까닭·지킴은 src/data/re2jsStub.ts·.test.ts.
   resolve: {
@@ -107,11 +147,14 @@ export default defineConfig(({ mode }) => ({
     __USE_EMULATOR__: JSON.stringify(mode !== 'lite' && (mode === 'emu' || process.env.VITE_USE_EMULATOR === '1')),
     // SPL5 빌드인가 (위 LITE_ALIAS)
     __LITE__: JSON.stringify(mode === 'lite'),
+    // 옛 깃허브 페이지 판인가 (위 LITE_PAGES - 옮기기 안내 띠·서비스 워커 자리)
+    __LITE_PAGES__: JSON.stringify(mode === 'lite' && LITE_PAGES),
   },
   plugins: [
     react(),
     tailwindcss(),
-    ...(mode === 'lite' ? [liteHtml, liteCspMeta] : []),
+    ...(mode === 'lite' ? [liteHtml, liteCspMeta, ...(LITE_PAGES ? [] : [liteSiteHtml])] : []),
+    ...(mode === 'production' || (mode === 'emu' && process.env.SP5_ROUTE === '1') ? [routeMeta] : []),
   ],
   // 서비스 워커가 이 판의 앱 파일을 미리 담을 목록 (public/sw.js precache - P8-3 오프라인 앱).
   // 점(.)으로 시작하는 기본 자리(.vite/)는 Firebase Hosting이 올리지 않아 맨 위에 둔다.

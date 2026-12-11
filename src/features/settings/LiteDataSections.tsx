@@ -1,19 +1,18 @@
 // SPL5(라이트) 앱 탭의 자료 구역 (P66-2 '이 기기 자료' · P66-3 지키기·SP5로 옮기기 - PLAN 5장 'P65·P66 정한 것').
 // 앱 탭(AppTab)이 라이트에서만 나눠 받는다 - 정적으로 부르면 SP5 앱 파일에 라이트 글·모듈이 남는다(죽은 갈래를 걷기 전에 조각을 나눈다).
 //   - 이 기기 자료: 어디에(기기 저장소/메모리로만)·몇 개 + 브라우저가 지켜 주나(data/storageKeep) - 다시 받을 서버가 없어 '다시 받기' 단추가 없다.
-//   - SP5로 옮기기: SP5 사용 신청(SP5 사이트 - 거기서 구글 로그인 → 사용 신청) + 옮길 파일 받기(이 기기 자료 전체 백업 파일).
+//   - SP5로 옮기기: 옮길 파일 받기(이 기기 자료 전체 백업 파일) + SP5 로그인·사용 신청(같은 사이트 맨 위 '?sp5' - P84, 거기서 구글 로그인 → 권한이 있으면 SP5 · 없으면 신청).
 //     SP5 백업 창 '되살리기'에 넣으면 묻지 않고 개인 공간으로 들어간다(domain/backup isLiteMove).
 import { useState } from 'react';
-import { showErrorToast, showToast } from '../../app/toast';
-import { BACKUP_KINDS, countBackup, describeCounts } from '../../domain/backup';
-import { todayStr } from '../../domain/dateUtils';
-import { SP5_URL } from '../../domain/sp5Access';
+import { SP5_LOGIN_URL } from '../../app/appRoute';
+import { showToast } from '../../app/toast';
+import { LITE_PAGES } from '../../data/lite';
 import { useMirror } from '../../data/mirror/store';
 import { usePersonalSpaceId } from '../../data/session';
 import { requestStorageKeep, useStorageKeep } from '../../data/storageKeep';
 import { BTN_SUB } from '../../ui/buttons';
-import { downloadJson } from '../../ui/download';
 import { Glyph } from '../../ui/Icon';
+import { downloadLiteMoveFile } from './liteMoveFile';
 import { Section } from './parts';
 
 const BTN = `inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50 ${BTN_SUB}`;
@@ -48,29 +47,22 @@ function Sp5MoveSection() {
   const download = async () => {
     if (!sid || busy) return;
     setBusy(true);
-    try {
-      // 백업 읽기는 누를 때 받는다
-      const { buildBackup } = await import('../../data/backup');
-      const file = await buildBackup(sid, '개인', BACKUP_KINDS.map((k) => k.key), null);
-      downloadJson(file, `SPL5_SP5로_옮길_자료_${todayStr()}.json`);
-      showToast(`✅ 옮길 파일을 받았습니다 (${describeCounts(countBackup(file.colls)) || '담긴 것 없음'}).`);
-    } catch (e) {
-      showErrorToast('옮길 파일을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.', e);
-    } finally {
-      setBusy(false);
-    }
+    await downloadLiteMoveFile(sid, 'SPL5_SP5로_옮길_자료');
+    setBusy(false);
   };
+  // 같은 사이트면 그 자리에서 SP5 로그인으로(권한이 있으면 그때부터 이 기기는 SP5) · 옛 깃허브 페이지 판은 SP5 사이트를 새 창에
+  const away = LITE_PAGES ? { target: '_blank', rel: 'noopener noreferrer' } : {};
   return (
     <Section id="sp5-move" title="📤 SP5로 옮기기" desc="SP5는 관리자가 승인한 계정으로 씁니다 - 서버에 저장해 여러 기기에서 봅니다.">
       <div className="flex flex-wrap gap-2">
-        <a data-sp5-apply href={SP5_URL} target="_blank" rel="noopener noreferrer" className={BTN}>
-          <Glyph e="🙋" /> SP5 사용 신청
-        </a>
         <button type="button" data-sp5-move disabled={busy} onClick={() => void download()} className={BTN}>
           <Glyph e="💾" /> 옮길 파일 받기
         </button>
+        <a data-sp5-apply href={SP5_LOGIN_URL} {...away} className={BTN}>
+          <Glyph e="🙋" /> SP5 로그인 · 사용 신청
+        </a>
       </div>
-      <p className="text-xs text-slate-500 mt-2">승인되면 SP5 백업 창 '백업 파일로 되살리기'에 이 파일을 넣습니다.</p>
+      <p className="text-xs text-slate-500 mt-2">파일을 먼저 받아 두세요. SP5에 들어가면 백업 창 '백업 파일로 되살리기'에 이 파일을 넣습니다.</p>
     </Section>
   );
 }

@@ -1,17 +1,15 @@
-# main에 올린 것을 SPL5(School Planner Lite v5 - 비용 0원 라이트) 무료 사이트에 내보낸다 (P66-4):
+# SPL5(School Planner Lite v5 - 비용 0원 라이트)의 옛 주소(깃허브 페이지)에 '주소가 바뀌었습니다' 판을 내보낸다 (P66-4 → P84):
 #   https://hyundonglim80-gif.github.io/School_Planner_V5/
 #
-# CI(검사·시험·앱 파일·라이트 크롬 점검 inspect-lite)가 통과한 커밋만 - firebase-hosting-merge.yml(SP5 사이트)과 같은 문, 둘은 따로 돈다.
+# P84(12-11 사용자 '접속 주소는 SP5 주소로 통일')부터 SPL5는 SP5 사이트 안 https://schoolplanner-v5.web.app/lite/ 에 선다(firebase-hosting-merge.yml이 함께 내보낸다).
+# 이 옛 주소는 LITE_TARGET=pages 판 = 앱 그대로 + 열 때마다 '주소가 바뀌었습니다' 창(옮길 파일 받기 → 새 주소에서 되살리기 - src/app/LitePagesMoved).
+# 그 주소의 자료는 그 주소의 브라우저 저장소에만 있어 끄지 않고 남겨 둔다 - 본 줄기에 올릴 때마다 내보내지 않고 손으로만(아래 workflow_dispatch).
 # 비용 0원: 깃허브 무료 공간(공개 저장소의 깃허브 페이지) - SP5 서버(Firebase)에는 닿지 않는다(비밀값도 쓰지 않는다).
 # 주소(하위 경로)는 vite.config LITE_BASE · src/domain/sp5Access SPL5_URL과 같다 - 라이트 자료는 그 주소의 브라우저 저장소에만 있어 바꾸지 않는다.
 # 깃허브 페이지가 꺼져 있으면(저장소 설정 → Pages → 원본 'GitHub Actions') 알리고 내보내지 않는다 - 빨간 표시로 끝내지 않는다.
-# 손으로 다시 내보내기: Actions → 이 워크플로 → Run workflow (main 그대로).
+# 손으로 내보내기: Actions → 이 워크플로 → Run workflow (main 그대로).
 name: Deploy SPL5 to GitHub Pages
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -68,7 +66,7 @@ jobs:
           cache: 'npm'
 
       # 타입 검사·시험은 CI가 했다 - 라이트 앱 파일만 (dist-lite, 하위 경로 /School_Planner_V5/)
-      - run: npm ci && npx vite build --mode lite && node tools/lite-check.mjs
+      - run: npm ci && LITE_TARGET=pages npx vite build --mode lite && node tools/lite-check.mjs
 
       - uses: actions/upload-pages-artifact@v4
         with:

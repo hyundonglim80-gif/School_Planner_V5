@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
-const api = vi.hoisted(() => ({ requestSp5: vi.fn(), logout: vi.fn() }));
+const api = vi.hoisted(() => ({ requestSp5: vi.fn(), logout: vi.fn(), openLite: vi.fn() }));
 vi.mock('../../data/sp5Access', () => ({ requestSp5: api.requestSp5 }));
 vi.mock('./login', () => ({ logout: api.logout }));
+vi.mock('../../app/appRoute', () => ({ openLite: api.openLite, rememberApp: vi.fn() }));
 
 import { useSession } from '../../data/session';
 import Sp5AccessScreen from './Sp5AccessScreen';
@@ -14,6 +15,7 @@ const who = { uid: 'u1', email: 'new@example.com', displayName: '새', photoURL:
 beforeEach(() => {
   api.requestSp5.mockReset().mockResolvedValue(undefined);
   api.logout.mockReset();
+  api.openLite.mockReset();
 });
 
 describe('SP5 사용 권한 화면 (P65)', () => {
@@ -33,8 +35,9 @@ describe('SP5 사용 권한 화면 (P65)', () => {
     fireEvent.change(container.querySelector('[data-sp5-note]')!, { target: { value: '3학년 담임' } });
     fireEvent.click(screen.getByText('SP5 사용 신청'));
     await waitFor(() => expect(api.requestSp5).toHaveBeenCalledWith(who, '3학년 담임'));
-    // 승인 없이 쓰는 SPL5(라이트 - P66-4 깃허브 페이지)로 가는 줄
-    expect(container.querySelector('[data-sp5-gate-lite] a')).toHaveAttribute('href', 'https://hyundonglim80-gif.github.io/School_Planner_V5/');
+    // 승인을 기다리는 동안 같은 사이트의 SPL5로 (P84 - 이 기기는 이제 맨 위 주소에서 SPL5)
+    fireEvent.click(container.querySelector('[data-sp5-gate-lite] [data-open-lite]')!);
+    expect(api.openLite).toHaveBeenCalledTimes(1);
   });
 
   it('기다리는 동안은 상태만(다시 신청하지 않는다) · 거절·빠짐은 다시 신청할 수 있다', () => {

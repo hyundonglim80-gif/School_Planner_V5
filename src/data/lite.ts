@@ -9,6 +9,9 @@ import type { SessionUser } from './session';
 
 export const LITE: boolean = __LITE__;
 
+/** 옛 깃허브 페이지 판(P66-4 주소 - P84부터 SPL5는 SP5 사이트 안 '/lite/', 그 주소는 옮기기 안내만). 라이트가 아니면 늘 거짓 */
+export const LITE_PAGES: boolean = __LITE__ && __LITE_PAGES__;
+
 /** 머리줄·창 제목의 앱 이름 (P66-2 - 라이트는 SPL5) */
 export const APP_NAME = LITE ? 'SPL5' : 'SP5';
 /** 긴 이름 (설명서 창 제목 등 - index.html·설치 앱 이름은 vite.config의 라이트 바꾸기) */

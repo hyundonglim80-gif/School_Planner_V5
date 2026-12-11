@@ -1,11 +1,13 @@
 // SP5 사용 권한 화면 (P65 - 11-30 사용자 'SP5는 관리자가 권한을 주거나 사용자가 신청해 승인받아야').
 //   구글로 들어왔지만 권한을 확인하는 중이거나 권한이 없다(data/session pending·gate·access). 승인되면 data/session이 저절로 들인다.
-//   상태: 신청 전 · 기다림 · 거절 · 빠짐. 신청 = 관리자에게 남길 한 줄(선택). SPL5 주소가 생기면(P66) 그리로 가는 줄.
+//   상태: 신청 전 · 기다림 · 거절 · 빠짐. 신청 = 관리자에게 남길 한 줄(선택).
+//   'SPL5로 쓰기'(P84) = 같은 사이트의 SPL5('/lite/') - 이 기기는 이제 맨 위 주소에서 SPL5를 연다(app/appRoute). 승인되면 SPL5의 'SP5 로그인'으로 다시 온다.
 import { useState } from 'react';
 import { showErrorToast } from '../../app/toast';
 import { requestSp5 } from '../../data/sp5Access';
 import { useSession } from '../../data/session';
-import { SP5_LIMITS, SPL5_URL, sp5When } from '../../domain/sp5Access';
+import { openLite } from '../../app/appRoute';
+import { SP5_LIMITS, sp5When } from '../../domain/sp5Access';
 import { BTN_MAIN, BTN_SUB } from '../../ui/buttons';
 import { logout } from './login';
 
@@ -87,13 +89,12 @@ export default function Sp5AccessScreen() {
             </button>
           </form>
         )}
-        <p data-sp5-gate-lite className="mt-5 text-sm text-slate-600">
-          승인 없이 바로 쓰려면{' '}
-          <a href={SPL5_URL} className="font-bold text-primary underline">
-            SPL5 (School Planner Lite v5)
-          </a>
-          를 쓰세요 - 무료이고, 자료는 그 기기에만 둡니다.
-        </p>
+        <div data-sp5-gate-lite className="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          <p>승인을 기다리는 동안 SPL5를 쓸 수 있습니다 - 같은 화면이고, 자료는 이 기기에만 둡니다.</p>
+          <button type="button" data-open-lite onClick={openLite} className={`${BTN_SUB} mt-2 w-full cursor-pointer rounded-lg px-4 py-2 text-sm font-bold`}>
+            SPL5로 쓰기
+          </button>
+        </div>
         <button
           type="button"
           data-sp5-logout

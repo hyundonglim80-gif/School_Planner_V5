@@ -320,7 +320,10 @@ template: { text, labelIds, time?, props? }, imported?: true, updatedAt, deleted
   드라이브 자동 백업은 라이트에서 모든 기기·할 때가 되면 곧바로 띠·이름 앞 `SPL5_자동백업_`(`domain/autoBackup` `backupFilePrefix`).
 - **무료 사이트 (P66-4)**: 이 저장소의 깃허브 페이지 `https://hyundonglim80-gif.github.io/School_Planner_V5/` - `.github/workflows/lite-pages.yml`이 CI 통과한 main마다 `dist-lite`를 내보낸다(비밀값 없음).
   하위 경로 `vite.config` `LITE_BASE`(개발 서버·미리 보기·앱 파일 모두) · 앱은 `import.meta.env.BASE_URL`, 서비스 워커는 자기 자리 `BASE`(자리 밖 = 같은 출처의 옛 V3·V4 사이트는 가로채지 않는다), 설치 정보는 상대 주소 ·
-  보안 규칙은 index.html `<meta>`(`liteCspMeta` - firebase.json 값 + 구글 로그인 도구, − frame-ancestors) · 라이트 자료는 그 출처의 브라우저 저장소에만 있어 주소를 바꾸지 않는다(`SPL5_URL`).
+  보안 규칙은 index.html `<meta>`(`liteCspMeta` - firebase.json 값 + 구글 로그인 도구, − frame-ancestors).
+  **P84-1부터 옛 주소는 '주소가 바뀌었습니다' 창만**(`LITE_TARGET=pages` 빌드 · `app/LitePagesMoved` - 그 출처의 자료를 '옮길 파일'로 받아 새 주소에서 되살린다) · `lite-pages.yml`은 손으로만.
+- **한 주소 (P84-1)**: SP5 사이트 `https://schoolplanner-v5.web.app` 맨 위 = SP5, `/lite/` = SPL5(`LITE_BASE`) · 맨 위 index.html 첫 인라인 글이 이 기기 기억 `sp5-app`으로 고른다(앱 파일을 받기 전 - 기억이 없으면 SP5 권한 기억·전에 쓴 SP5 기억으로 한 번 정하고, 아무것도 없으면 SPL5) ·
+  설치 정보·서비스 워커 = 맨 위 하나(`/sw.js`가 base마다 따로 담고, 기억 'lite'를 제 캐시에도 두어 끊긴 채 맨 위를 열어도 `/lite/`) · 같은 출처라 SPL5 자료(사용자 `lite`·공간 `u_lite`의 기기 사본)와 SP5 기기 사본이 한 브라우저에 함께 있다(SP5로 넘어가도 지우지 않는다) · `app/appRoute`.
 
 ### 6-3. 쓰던 글
 쓰는 칸의 글은 2초 뒤 IndexedDB `drafts`(이 기기만)에 남긴다. 칸을 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'. 저장하면 지운다.

@@ -23,12 +23,7 @@ export interface Sp5Access {
   decidedAt?: number;
 }
 
-/** SP5 주소 - SPL5(라이트) 앱 탭 'SP5 사용 신청'이 연다(P66-3 - 거기서 구글 로그인 → 이 권한 화면) */
-export const SP5_URL = 'https://schoolplanner-v5.web.app/';
-
-/** SPL5(School Planner Lite v5 - 비용 0원 라이트) 주소 = 이 저장소의 깃허브 페이지(P66-4 - .github/workflows/lite-pages.yml이 내보낸다).
- *  경로는 vite.config LITE_BASE와 같다 · 라이트 자료는 이 주소(출처)의 브라우저 저장소에만 있어 주소를 바꾸면 쓰던 자료가 따라오지 않는다 - 바꾸지 않는다 */
-export const SPL5_URL = 'https://hyundonglim80-gif.github.io/School_Planner_V5/';
+// SP5·SPL5 주소는 app/appRoute (P84 - 같은 사이트, 맨 위 주소가 이 기기 기억으로 고른다)
 
 /** 규칙과 같은 길이 */
 export const SP5_LIMITS = { name: 100, note: 300 } as const;
