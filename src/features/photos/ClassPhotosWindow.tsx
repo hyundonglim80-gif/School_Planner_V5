@@ -14,6 +14,10 @@ import { useClasses, useHubClassId } from '../class/classes';
 import { PhotoStateLine } from './PhotoParts';
 import StudentPhoto from './StudentPhoto';
 import { usePhotoTools } from './usePhotoTools';
+import { PHOTO_SIZES, photoSizeOf, stepPhotoSize, usePhotoSize } from './photoSize';
+import { useIsMobile } from '../../ui/useIsMobile';
+import { Glyph } from '../../ui/Icon';
+import { BTN_SUB } from '../../ui/buttons';
 import type { ClassPhotosParams } from './open';
 
 const select = 'px-2 py-1.5 border border-slate-200 rounded-lg font-bold text-xs bg-white pointer-coarse:min-h-[24px]';
@@ -24,6 +28,11 @@ export default function ClassPhotosWindow({ params, close, raise }: WindowProps<
   const today = useToday();
   const [chosen, setChosen] = useState<string | null>(params?.classId ?? null);
   const [query, setQuery] = useState('');
+  // 사진 크기 (12-11 - 휴대폰은 작게 시작해 한 반이 한 화면에, − / + 로 이 기기에 기억)
+  const phone = useIsMobile();
+  const chosenSize = usePhotoSize((s) => s.size);
+  const size = photoSizeOf(chosenSize, phone);
+  const small = size < 80;
   // 다시 열면(다른 수업의 📷) 그 학급으로, 찾기 칸은 비운다
   const [seenAt, setSeenAt] = useState(params?.at);
   if (params?.at !== seenAt) {
@@ -81,6 +90,31 @@ export default function ClassPhotosWindow({ params, close, raise }: WindowProps<
               {query.trim() ? `${shown.length}/${students.length}명` : `${students.length}명`}
               {photos.status === 'ready' && students.length > 0 && ` · 사진 ${withPhoto}/${students.length}`}
             </span>
+            <span className="flex items-center gap-1 shrink-0" data-class-photos-size={size}>
+              <button
+                type="button"
+                data-class-photos-smaller
+                disabled={size === PHOTO_SIZES[0]}
+                onClick={() => usePhotoSize.setState({ size: stepPhotoSize(size, -1) })}
+                title="사진 작게 (이 기기에 기억)"
+                aria-label="사진 작게"
+                className={`tap-area w-7 h-7 rounded-lg font-black text-sm leading-none cursor-pointer disabled:opacity-30 ${BTN_SUB}`}
+              >
+                −
+              </button>
+              <Glyph e="📷" />
+              <button
+                type="button"
+                data-class-photos-larger
+                disabled={size === PHOTO_SIZES[PHOTO_SIZES.length - 1]}
+                onClick={() => usePhotoSize.setState({ size: stepPhotoSize(size, 1) })}
+                title="사진 크게 (이 기기에 기억)"
+                aria-label="사진 크게"
+                className={`tap-area w-7 h-7 rounded-lg font-black text-sm leading-none cursor-pointer disabled:opacity-30 ${BTN_SUB}`}
+              >
+                +
+              </button>
+            </span>
           </div>
           <PhotoStateLine panel={panel} count={students.length} />
           {students.length === 0 ? (
@@ -92,16 +126,16 @@ export default function ClassPhotosWindow({ params, close, raise }: WindowProps<
               찾는 학생이 없습니다.
             </p>
           ) : (
-            // 좁은 칸(휴대폰·오른쪽 칸)은 세 칸 - 더 잘게 나누면 얼굴도 이름도 못 읽는다(명렬표 타일과 같다)
-            <div className="grid grid-cols-3 @min-[30rem]:grid-cols-4 @min-[42rem]:grid-cols-6 gap-2" data-class-photos-grid>
+            // 사진 칸 폭 = 고른 크기 이상, 칸 폭에 드는 만큼 열 (12-11 - 전에는 좁은 칸 세 칸이라 휴대폰에서 한 반이 두 화면을 넘었다)
+            <div className={`grid ${small ? 'gap-1.5' : 'gap-2'}`} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }} data-class-photos-grid>
               {shown.map((st) => {
                 const photo = photos.photos.get(st.num);
                 return (
                   <div key={st.sid} data-class-photo-tile={st.num} className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-                    <StudentPhoto url={photo?.url} name={st.name} shape="card" loose={photo?.exact === false} onOpen={photo?.url ? () => panel.openViewer(st, photo.url) : undefined} />
-                    <div className="flex items-center gap-1 px-1.5 py-1.5">
-                      <span className="bg-blue-50 text-primary rounded text-2xs font-extrabold px-1 py-0.5 shrink-0">{st.num}</span>
-                      <span className="min-w-0 truncate text-sm font-extrabold text-slate-800" title={st.name}>
+                    <StudentPhoto url={photo?.url} name={st.name} shape="card" loose={photo?.exact === false} onOpen={photo?.url ? () => panel.openViewer(st, photo.url) : undefined} className={small ? 'aspect-square!' : ''} />
+                    <div className={`flex items-center gap-1 ${small ? 'px-1 py-0.5' : 'px-1.5 py-1.5'}`}>
+                      <span className={`bg-blue-50 text-primary rounded text-2xs font-extrabold shrink-0 ${small ? 'px-0.5' : 'px-1 py-0.5'}`}>{st.num}</span>
+                      <span className={`min-w-0 truncate font-extrabold text-slate-800 ${small ? 'text-2xs' : 'text-sm'}`} title={st.name}>
                         {st.name || '(이름 없음)'}
                       </span>
                     </div>
