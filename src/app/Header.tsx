@@ -4,8 +4,9 @@
 //   📂 공간은 메모·학급 화면만(둘째 줄이 없는 화면) - 하루·주간·월간·년간은 둘째 줄 공간 칩(SpaceChips - P17-1).
 //   💬 대화는 든 그룹이 있을 때(또는 안 읽은 대화가 있을 때 - P19-2, n = 안 읽은 방 수). ✉ 쪽지는 P41-3에 걷었다(대화가 같은 일을 한다).
 // 단추는 단축키 id로 일을 부탁한다(keys.runShortcut) - 창이 들어오면 저절로 열린다.
-// SPL5(라이트 - P66-2): 이름 SPL5 · 💬 대화·📅 못 보낸 일정·계정 사진 칸(공유 그룹·대화·로그아웃)이 없다 - 서버가 없고 로그인하지 않는다.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+// SPL5(라이트 - P66-2): 이름 SPL5 · 💬 대화·📅 못 보낸 일정이 없다 - 서버가 없고 로그인하지 않는다.
+//   계정 칸은 같은 자리·모양의 SPL5 것(P87 12-12 사용자 'SP5와 같이' - 구글 계정 메일·다른 계정으로 바꾸기·로그아웃·SP5 로그인, app/LiteAccountMenu).
+import { Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 import { ddayText, primaryDDay } from '../domain/dday';
 import type { ShortcutId } from '../domain/shortcuts';
@@ -28,6 +29,21 @@ import { formatActionBinding, resolveBindings, SHORTCUT_ACTIONS } from '../domai
 import { useToday } from '../ui/useToday';
 import { shortcutTarget } from '../ui/shortcutTarget';
 import { Glyph, Icon } from '../ui/Icon';
+import { AvatarFace } from '../ui/AvatarFace';
+import { useDropdown } from '../ui/useDropdown';
+import { lazyWithReload } from './lazyWithReload';
+
+// SPL5 계정 칸 (P87 - 구글 계정 메일·다른 계정으로 바꾸기·로그아웃·SP5 로그인) - 라이트에서만 그려 나눠 받는다.
+// 정적으로 부르면 SP5 첫 화면 조각에 라이트 글·모듈이 남는다(죽은 갈래를 걷기 전에 조각을 나눈다 - LiteRunners와 같다).
+// 상수 갈래로 감싸 SP5 앱 파일에는 그 조각도 생기지 않는다
+const LiteAccountMenu: ComponentType = LITE
+  ? lazyWithReload(
+      () => import('./LiteAccountMenu'),
+      () => null,
+    )
+  : () => null;
+/** 받는 동안 같은 자리를 비워 둔다 (오른쪽 끝 단추들이 밀리지 않게) */
+const LITE_ACCOUNT_SLOT = <span aria-hidden className="w-6 h-6 pointer-coarse:w-[28px] pointer-coarse:h-[28px] sm:w-8 sm:h-8 shrink-0" />;
 
 /**
  * 단축키·밀기·뒤로가기로 화면이 바뀌면 앞 화면 탭(머리줄·휴대폰 탭바)에 남은 초점을 놓는다 (메모 요청 #217).
@@ -169,34 +185,14 @@ export default function Header() {
         </button>
         <MoreMenu />
         {!LITE && <AccountMenu title={accountTitle} />}
+        {LITE && (
+          <Suspense fallback={LITE_ACCOUNT_SLOT}>
+            <LiteAccountMenu />
+          </Suspense>
+        )}
       </div>
     </div>
   );
-}
-
-/** 바깥을 누르거나 ESC면 닫히는 드롭다운 */
-function useDropdown() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  /** body로 옮겨 그린 것(둥근 ＋와 그 목록)도 안쪽으로 본다 */
-  const portalRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (ref.current && !ref.current.contains(t) && !portalRef.current?.contains(t)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-  return { open, setOpen, ref, portalRef };
 }
 
 /** 메뉴 항목 오른쪽의 단축키 (정한 것이 없으면 아무것도) */
@@ -277,15 +273,7 @@ function NewMenu() {
 /** 계정 사진 (없으면 이름 첫 글자) */
 function Avatar({ size }: { size: 'sm' | 'lg' }) {
   const user = useSession((s) => s.user);
-  // 작은 것: 휴대폰 손가락 화면은 머리줄 단추가 32px 칸이라(index.css) 28px로 가운데에 (P59-3 - 칸 왼쪽 위에 붙어 위로 치우쳤다 · rem은 휴대폰에서 작아져 px로)
-  const box = size === 'lg' ? 'w-10 h-10 text-base' : 'w-6 h-6 pointer-coarse:w-[28px] pointer-coarse:h-[28px] sm:w-8 sm:h-8 text-xs';
-  return user?.photoURL ? (
-    <img src={user.photoURL} alt="" className={`${box} rounded-full border-2 border-white shadow-xs object-cover shrink-0`} />
-  ) : (
-    <span className={`${box} rounded-full bg-slate-200 border-2 border-white flex items-center justify-center font-bold text-slate-600 shadow-xs shrink-0`}>
-      {(user?.displayName || '선').charAt(0)}
-    </span>
-  );
+  return <AvatarFace size={size} photo={user?.photoURL || undefined} letter={user?.displayName || '선'} />;
 }
 
 /**

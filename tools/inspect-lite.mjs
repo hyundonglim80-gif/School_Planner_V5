@@ -179,7 +179,33 @@ try {
   const head = await page.evaluate(() => ({ title: document.title, manifest: document.querySelector('link[rel=manifest]')?.getAttribute('href') }));
   // 설치 정보는 SP5와 하나(P84 - 앱 파일은 맨 위 '/manifest.json', 개발 서버는 그 자리 안 같은 파일)
   r.check(head.title === 'School Planner Lite v5' && /^(\/lite)?\/manifest\.json$/.test(head.manifest ?? ''), `탭 이름 라이트·설치 정보 SP5와 하나 (${head.title} · ${head.manifest})`);
-  r.check((await page.locator(sel('account')).count()) === 0, '계정 사진 칸(공유 그룹·대화·로그아웃) 없음');
+  // 계정 칸 = SP5와 같은 자리의 SPL5 것 (P87 - 구글 계정·다른 계정으로 바꾸기·로그아웃·SP5 로그인, 공유 그룹·대화는 없다)
+  r.check(await waitFor(page.locator(sel('account')), 10000), '머리줄 계정 칸 (P87)');
+  await page.locator(sel('account')).click();
+  r.check(await waitFor(page.locator(sel('account-panel'))), '누르면 계정 판');
+  r.check(
+    (await page.locator(sel('account-groups')).count()) === 0 && (await page.locator(sel('account-chat')).count()) === 0,
+    '계정 판에 공유 그룹·대화 없음',
+  );
+  const sp5Href = await page.locator(sel('account-sp5')).getAttribute('href');
+  r.check(sp5Href === '/?sp5', `SP5 로그인 · 사용 신청 = 맨 위 '?sp5' (${sp5Href})`);
+  r.check(
+    /구글 계정으로 로그인|다른 계정으로 바꾸기/.test((await page.locator(sel('account-switch')).textContent()) ?? ''),
+    '구글 계정 로그인·바꾸기 단추',
+  );
+  // 로그인한 것처럼(이 기기 메일만) - 로그아웃은 메일만 잊고 이 기기 자료(일정)는 그대로
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    localStorage.setItem('sp5-lite-google-email', 'probe@school.kr');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-lite-google-email', newValue: 'probe@school.kr' }));
+  });
+  r.check(await waitFor(page.locator('[data-account][data-account-google="on"]'), 5000), '구글 계정이 이어지면 계정 칸에 보인다');
+  await page.locator(sel('account')).click();
+  r.check((await page.locator(sel('account-email')).textContent())?.includes('probe@school.kr'), '계정 판에 메일');
+  await page.locator(sel('logout')).click();
+  r.check(await waitFor(page.locator('[data-account][data-account-google="off"]'), 5000), '로그아웃 → 구글 계정 연결 끊김');
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-lite-google-email'))) === null, '이 기기 구글 계정 메일을 지운다');
+  r.check(await waitFor(page.locator(sel('entry-card', noteId))), '이 기기 자료(메모)는 그대로');
   r.check((await page.locator(sel('header-chat')).count()) === 0, '머리줄 💬 대화 없음');
   await page.locator(sel('event-add')).click();
   // 앞에서 저장한 일정 칸도 오른쪽 칸 탭으로 남아 있다 - 보이는 칸(새 일정)만
