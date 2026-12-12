@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
+import { render, fireEvent, act, waitFor } from '@testing-library/react';
 import { resetHistoryForTest } from '../../app/history';
 import { setPopupStyle, useLayoutPrefs } from '../../app/layoutPrefs';
 import { useNav } from '../../app/nav';
@@ -18,6 +18,7 @@ import { receiveMyReset, useResetSnapshots } from '../../app/settingsReset';
 import { LOCAL_PREFS } from '../../domain/settingsSnapshot';
 import { readSettings } from '../../domain/settings';
 import { cancelShortcutRecord, onRecordClick, startShortcutRecord, useShortcutRecord } from '../../app/shortcutRecord';
+import { loadInitialSettingsLog } from '../../data/settingsReset';
 
 // 진짜 Firebase 앱을 띄우지 않는다 - 띄우면 시험이 끝난 뒤 Firebase가 IndexedDB를 열다 jsdom이 걷혀 '처리하지 않은 오류'가 가끔 남는다(PLAN 5장 'P3-1 테스트와 Firebase')
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
@@ -580,38 +581,33 @@ describe('바꾼 키 고르기', () => {
     savedReset.length = 0;
   });
 
-  it("앱: 초기화 (P33-3) - 👑 처음 설정은 관리자만 · 묻고 그 기기 종류 몫으로 저장 · 저장한 때·누가", async () => {
-    // 관리자가 아니면 단추가 없다
+  it("앱: 초기화 (P33-3 → P86) - 👑 처음 설정은 관리자에게 상태만 · 단추 없이 슈퍼 관리자 설정을 따른다 · 저장한 때·누가", async () => {
+    // 관리자가 아니면 처음 설정 줄이 없다
     useSession.setState({ loading: false, user: { uid: 'u1', email: 'teacher@example.com', displayName: '', photoURL: '' } });
     const view = openSettings('app');
-    expect(document.querySelector('[data-reset-admin-save]')).toBeNull();
+    expect(document.querySelector('[data-reset-admin]')).toBeNull();
     view.unmount();
 
+    // 슈퍼 관리자: 단추 없이 '이 계정 설정을 따른다'는 한 줄 (저장은 app/superInitialFollow가 저절로)
     useSession.setState({ loading: false, user: { uid: 'u2', email: 'admin.schoolplanner@gmail.com', displayName: '', photoURL: '' } });
-    useLayoutPrefs.setState({ fontSizes: { day: 90 } });
     openSettings('app');
     expect(q('[data-reset-admin-at]').textContent).toContain('처음 설정(새 사용자)이 없습니다');
-    const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-    await act(async () => {
-      fireEvent.click(q('[data-reset-admin-save]'));
-    });
+    expect(q('[data-reset-admin-follow]').dataset.resetAdminFollow).toBe('self');
+    expect(q('[data-reset-admin-follow]').textContent).toContain('몇 초 뒤 새 사용자 처음 설정도 같은 값');
+    expect(document.querySelector('[data-reset-admin-save]')).toBeNull();
     expect(savedInitial).toHaveLength(0);
-    ask.mockReturnValueOnce(true);
-    await act(async () => {
-      fireEvent.click(q('[data-reset-admin-save]'));
-    });
-    expect(ask.mock.calls[1][0]).toContain('새 사용자의 처음 설정(PC)');
-    expect(savedInitial).toHaveLength(1);
-    expect(savedInitial[0]).toMatchObject({ kind: 'pc', by: 'admin.schoolplanner@gmail.com', data: { common: {}, part: { prefs: { fontSizes: { day: 90 } } } } });
+
+    // 서버가 새 처음 설정을 돌려주면 (흉내) 저장한 때 + 누가 기록을 다시 읽어 붙인다 · 내 '↩️ 초기화'도 처음 설정으로
+    const at = Date.now();
+    vi.mocked(loadInitialSettingsLog).mockResolvedValue({ pc: { by: 'admin.schoolplanner@gmail.com', at } });
+    act(() => useResetSnapshots.setState({ admin: { common: {}, at, pc: { prefs: { fontSizes: { day: 90 } }, local: {}, at } } }));
+    await waitFor(() =>
+      expect(q('[data-reset-admin-at]').textContent).toMatch(/PC 처음 설정\(새 사용자\): \d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · admin\.schoolplanner@gmail\.com/),
+    );
+    expect(q('[data-reset-section]').dataset.resetSection).toBe('admin');
     // 내 초기화 값은 그대로 (따로 저장한다)
     expect(savedReset).toHaveLength(0);
-    expect(q('[data-toast]').textContent).toContain('새 사용자의 처음 설정으로 저장했습니다 (PC)');
-    // 서버가 돌려주면 (흉내) 저장한 때·누가 · 내 '↩️ 초기화'도 처음 설정으로
-    const { at, common, part } = savedInitial[0].data;
-    act(() => useResetSnapshots.setState({ admin: { common, at, pc: part as never } }));
-    expect(q('[data-reset-admin-at]').textContent).toMatch(/PC 처음 설정\(새 사용자\): \d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · admin\.schoolplanner@gmail\.com/);
-    expect(q('[data-reset-section]').dataset.resetSection).toBe('admin');
-    ask.mockRestore();
+    vi.mocked(loadInitialSettingsLog).mockResolvedValue({});
     act(() => useResetSnapshots.setState({ mine: null, admin: null, loaded: false }));
     savedInitial.length = 0;
   });

@@ -238,3 +238,28 @@ export function resolveResetValues(kind: DeviceSort, specs: SnapshotSpecs, mine:
     commonFrom: commonPart?.from ?? 'app',
   };
 }
+
+/** 칸 차례와 상관없이 같은 값이면 같은 글 (견주기용) */
+function stableText(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableText).join(',')}]`;
+  if (isObj(v)) {
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableText(v[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'undefined';
+}
+
+/**
+ * 두 묶음의 계정 몫과 그 기기 종류 몫(prefs·local)이 같은가 - 저장한 때(at)와 다른 기기 종류 몫은 보지 않는다
+ * (P86 슈퍼 관리자 설정 따르기 - 슈퍼의 지금 값과 처음 설정이 같으면 쓰지 않는다). 둘 다 읽기를 지난 묶음(기본과 다른 것만)이어야 한다.
+ */
+export function sameSnapshotPart(a: SettingsSnapshot | null, b: SettingsSnapshot | null, kind: DeviceSort): boolean {
+  if (!a || !b) return a === b;
+  if (stableText(a.common) !== stableText(b.common)) return false;
+  const pa = a[kind];
+  const pb = b[kind];
+  if (!pa || !pb) return !pa && !pb;
+  return stableText(pa.prefs) === stableText(pb.prefs) && stableText(pa.local) === stableText(pb.local);
+}

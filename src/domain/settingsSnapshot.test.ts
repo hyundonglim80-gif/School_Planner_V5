@@ -4,6 +4,7 @@ import {
   LOCAL_PREFS,
   readSnapshot,
   resolveResetValues,
+  sameSnapshotPart,
   saveIntoSnapshot,
   snapshotDoc,
   type CurrentValues,
@@ -150,5 +151,29 @@ describe('resolveResetValues - 초기화가 가는 값 (내 것 → 관리자 �
     expect(none.device).toEqual({ fontSizes: {}, popupStyle: 'side', showWeekend: true, shortcutOverrides: {} });
     expect(none.local).toEqual(LOCAL_DEFAULT);
     expect(none.local.theme).toBe('dark'); // 정하지 않은 밝기 = 어둡게 (#113)
+  });
+});
+
+describe('sameSnapshotPart - 슈퍼 관리자 설정 따르기 (P86): 계정 몫 + 그 기기 종류 몫이 같은가', () => {
+  it('저장한 때(at)·칸 차례는 보지 않는다', () => {
+    const a = saveIntoSnapshot(null, 'pc', specs, now({ device: { fontSizes: { day: 110, week: 90 } }, common: { forwardDays: 30 }, local: { boardMain: 40 } }), 1);
+    const doc = snapshotDoc(saveIntoSnapshot(null, 'pc', specs, now({ device: { fontSizes: { week: 90, day: 110 } }, common: { forwardDays: 30 }, local: { boardMain: 40 } }), 999));
+    expect(sameSnapshotPart(a, readSnapshot(doc, specs), 'pc')).toBe(true);
+  });
+
+  it('계정 몫·기기 몫·이 기기 값 가운데 하나라도 다르면 다르다', () => {
+    const base = saveIntoSnapshot(null, 'pc', specs, now({ common: { forwardDays: 30 } }), 1);
+    expect(sameSnapshotPart(base, saveIntoSnapshot(null, 'pc', specs, now({ common: { forwardDays: 31 } }), 1), 'pc')).toBe(false);
+    expect(sameSnapshotPart(base, saveIntoSnapshot(null, 'pc', specs, now({ common: { forwardDays: 30 }, device: { showWeekend: false } }), 1), 'pc')).toBe(false);
+    expect(sameSnapshotPart(base, saveIntoSnapshot(null, 'pc', specs, now({ common: { forwardDays: 30 }, local: { theme: 'light' } }), 1), 'pc')).toBe(false);
+  });
+
+  it('다른 기기 종류 몫은 보지 않는다 · 그 기기 종류 몫이 한쪽에만 있으면 다르다 · 처음 설정이 없으면 다르다', () => {
+    const pc = saveIntoSnapshot(null, 'pc', specs, now(), 1);
+    const both = saveIntoSnapshot(saveIntoSnapshot(null, 'mobile', specs, now({ device: { popupStyle: 'center' } }), 1), 'pc', specs, now(), 2);
+    expect(sameSnapshotPart(pc, both, 'pc')).toBe(true);
+    expect(sameSnapshotPart(pc, both, 'mobile')).toBe(false);
+    expect(sameSnapshotPart(pc, null, 'pc')).toBe(false);
+    expect(sameSnapshotPart(null, null, 'pc')).toBe(true);
   });
 });

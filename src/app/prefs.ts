@@ -179,13 +179,20 @@ export function readDevicePrefs(data: unknown): DevicePrefs {
   return readSettings(DEVICE_PREFS, d);
 }
 
+/** 기기 칸 값이 바뀌면 부른다 (계정 맞추기 · P86 슈퍼 관리자 설정 따르기) - 끊는 함수를 돌려준다 */
+export function subscribeDevicePrefs(onChange: () => void): () => void {
+  const subs = [useLayoutPrefs.subscribe(onChange), useNav.subscribe(onChange), useShortcutOverrides.subscribe(onChange), useScreenPrefs.subscribe(onChange)];
+  return () => subs.forEach((u) => u());
+}
+
+/** 이 기기 종류 설정(settings/pc|mobile)을 서버에서 한 번 받았나 (P86 - 받기 전 값을 슈퍼 관리자 설정으로 올리지 않게) */
+export const useDeviceLoaded = create<{ loaded: boolean }>(() => ({ loaded: false }));
+
 const deviceBinding: SettingsBinding = {
   local: () => sparseSettings(DEVICE_PREFS, currentDevicePrefs()),
   apply: (data) => applyDevicePrefs(readDevicePrefs(data)),
-  subscribe: (onChange) => {
-    const subs = [useLayoutPrefs.subscribe(onChange), useNav.subscribe(onChange), useShortcutOverrides.subscribe(onChange), useScreenPrefs.subscribe(onChange)];
-    return () => subs.forEach((u) => u());
-  },
+  subscribe: subscribeDevicePrefs,
+  ready: () => useDeviceLoaded.setState({ loaded: true }),
 };
 
 // ── 계정에 하나 (common) ──
@@ -369,6 +376,7 @@ let running: (() => Promise<void>) | null = null;
 export function startPrefsSync(uid: string): () => Promise<void> {
   claimLocalCopy(uid);
   useCommonLoaded.setState({ loaded: false });
+  useDeviceLoaded.setState({ loaded: false });
   const loadSeed = initialSeedLoader();
   let applyLocal: (() => void) | null = null;
   const stops = [

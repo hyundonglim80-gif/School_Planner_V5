@@ -1,16 +1,16 @@
 // 환경설정 '앱' 탭 맨 위 '초기화' 절 (P33-2 - 11-12 사용자 '각 유저는 초기화 설정 단추로 각자의 설정 값을 각자의 초기화로').
 //   💾 초기화 설정 = 지금 설정을 내 초기화 값으로(누르는 즉시 저장 - 이 기기 종류 몫 + 계정 몫, 다른 기기 종류 몫은 그대로).
 //   ↩️ 초기화     = 묻고 초기화 값으로(내 것 → 관리자가 정한 처음 설정 → 앱 처음 값) + 안내의 되돌리기 하나.
-//   👑 초기화 설정 - 새 사용자 기본값 = (관리자만 - P33-3) 지금 설정을 처음 쓰는 사람의 시작 값으로(이 기기 종류 몫 + 계정 몫 · 여러 관리자면 마지막 저장).
+//   👑 새 사용자 처음 설정 = 관리자에게 상태만 (P33-3 → 12-12 P86: 단추 없이 슈퍼 관리자 설정을 저절로 따른다 - app/superInitialFollow · 다른 관리자는 보기만).
 //   묶음에 드는 것·빠지는 것은 domain/settingsSnapshot. 글자 크기 초기화·단축키 기본값으로·경계선 두 번 누르기도 같은 값으로 간다.
 import { useEffect, useState } from 'react';
 import { showErrorToastOnce, showToast } from '../../app/toast';
 import { detectDeviceKind } from '../../app/prefs';
 import { useResetSnapshots } from '../../app/settingsReset';
 import { useResetTargets } from '../../app/resetTargets';
-import { resetToInitial, saveInitialSnapshot, saveMyResetSnapshot } from '../../app/settingsSnapshot';
+import { resetToInitial, saveMyResetSnapshot } from '../../app/settingsSnapshot';
 import { useSession } from '../../data/session';
-import { useIsAdmin } from '../../data/admins';
+import { useIsAdmin, useIsSuperAdmin } from '../../data/admins';
 import { loadInitialSettingsLog, type InitialSettingsLog } from '../../data/settingsReset';
 import { Section } from './parts';
 import { Glyph } from '../../ui/Icon';
@@ -28,8 +28,8 @@ function whenText(ms: number): string {
 
 export default function ResetSection() {
   const uid = useSession((s) => s.user?.uid);
-  const email = useSession((s) => s.user?.email ?? '');
   const admin = useIsAdmin();
+  const superAdmin = useIsSuperAdmin();
   const [log, setLog] = useState<InitialSettingsLog>({});
   const [kind] = useState(detectDeviceKind);
   const mine = useResetSnapshots((s) => s.mine);
@@ -38,7 +38,8 @@ export default function ResetSection() {
   const [busy, setBusy] = useState(false);
   const part = mine?.[kind];
 
-  // 관리자: 누가 마지막으로 저장했나 (관리자만 읽는 문서 - 못 읽으면 때만 보인다)
+  // 관리자: 누가 마지막으로 저장했나 (관리자만 읽는 문서 - 못 읽으면 때만 보인다 · 슈퍼 설정을 따라 새로 저장되면 다시 읽는다)
+  const adminAt = adminPart?.at ?? 0;
   useEffect(() => {
     if (!admin) return;
     let alive = true;
@@ -48,7 +49,7 @@ export default function ResetSection() {
     return () => {
       alive = false;
     };
-  }, [admin]);
+  }, [admin, adminAt]);
 
   const save = async () => {
     if (!uid) return;
@@ -58,27 +59,6 @@ export default function ResetSection() {
       showToast(`💾 지금 설정을 초기화 값으로 저장했습니다 (${KIND_LABEL[kind]})`, 4000);
     } catch (e) {
       showErrorToastOnce('초기화 설정을 저장하지 못했습니다.', e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveInitial = async () => {
-    if (!uid || !email) return;
-    if (
-      !window.confirm(
-        `지금 설정을 새 사용자의 처음 설정(${KIND_LABEL[kind]})으로 저장할까요?\n앞으로 V5를 처음 쓰는 사람이 이 값으로 시작합니다. 다른 관리자가 저장한 ${KIND_LABEL[kind]} 처음 설정은 이 값으로 바뀝니다(이미 쓰는 사람의 설정은 그대로).`,
-      )
-    )
-      return;
-    setBusy(true);
-    try {
-      const at = Date.now();
-      await saveInitialSnapshot(email, at);
-      setLog((l) => ({ ...l, [kind]: { by: email, at } }));
-      showToast(`👑 지금 설정을 새 사용자의 처음 설정으로 저장했습니다 (${KIND_LABEL[kind]})`, 4000);
-    } catch (e) {
-      showErrorToastOnce('처음 설정을 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.', e);
     } finally {
       setBusy(false);
     }
@@ -127,16 +107,10 @@ export default function ResetSection() {
                 ? `${KIND_LABEL[kind]} 처음 설정(새 사용자): ${adminPart.at ? `${whenText(adminPart.at)}에 저장` : '저장됨'}${log[kind] && log[kind].at === adminPart.at ? ` · ${log[kind].by}` : ''}`
                 : `${KIND_LABEL[kind]} 처음 설정(새 사용자)이 없습니다 - 처음 쓰는 사람은 앱 처음 값으로 시작합니다.`}
             </p>
-            <button
-              type="button"
-              data-reset-admin-save
-              disabled={!uid || !email || busy}
-              onClick={() => void saveInitial()}
-              title={`지금 설정을 V5를 처음 쓰는 사람의 시작 값으로 저장합니다 (${KIND_LABEL[kind]} 몫 - 여러 관리자면 마지막 저장)`}
-              className={BTN}
-            >
-              <Glyph e="👑" /> 초기화 설정 - 새 사용자 기본값
-            </button>
+            <p data-reset-admin-follow={superAdmin ? 'self' : 'super'} className="text-xs text-slate-500">
+              <Glyph e="👑" />{' '}
+              {superAdmin ? '이 계정 설정을 바꾸면 몇 초 뒤 새 사용자 처음 설정도 같은 값이 됩니다.' : '새 사용자 처음 설정은 슈퍼 관리자 설정을 저절로 따라갑니다.'}
+            </p>
           </div>
         )}
       </div>

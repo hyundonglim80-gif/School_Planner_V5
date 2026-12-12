@@ -644,6 +644,30 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await mustNot('더한 관리자가 관리자를 더한다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin@example.com', 'rc-admin2@example.com', 'rc-admin3@example.com'], 'rc-admin@example.com')));
   await mustNot('더한 관리자가 스스로 빠진다', () => setDoc(adminsDoc(E), adminsOf(['rc-admin2@example.com'], 'rc-admin@example.com')));
   await mustNot('더한 관리자가 목록 문서를 지운다', () => deleteDoc(adminsDoc(E)));
+  // P86: 새 사용자 처음 설정 = 슈퍼 관리자 설정을 따른다 - 처음 설정(sharedConfig/initialSettings)과 기록(admin/initialSettings) 쓰기·지우기는 슈퍼만
+  const initialDoc = (c) => doc(c.db, 'sharedConfig', 'initialSettings');
+  const initialLogDoc = (c) => doc(c.db, 'admin', 'initialSettings');
+  const initialBefore = (await getDoc(initialDoc(D))).data() ?? null;
+  const initialLogBefore = (await getDoc(initialLogDoc(D))).data() ?? null;
+  const RC_INITIAL = { common: { forwardDays: 21 }, at: Date.now(), pc: { prefs: {}, local: {}, at: Date.now() } };
+  await mustNot('더한 관리자가 새 사용자 처음 설정을 쓴다', () => setDoc(initialDoc(E), RC_INITIAL));
+  await mustNot('더한 관리자가 처음 설정 기록을 쓴다', () => setDoc(initialLogDoc(E), { pc: { by: 'rc-admin@example.com', at: Date.now() } }, { merge: true }));
+  await must('슈퍼가 새 사용자 처음 설정과 기록을 쓴다', async () => {
+    await setDoc(initialDoc(D), RC_INITIAL);
+    await setDoc(initialLogDoc(D), { pc: { by: 'admin.schoolplanner@gmail.com', at: RC_INITIAL.at } }, { merge: true });
+  });
+  await must('더한 관리자는 처음 설정과 기록을 읽는다', async () => {
+    if ((await getDoc(initialDoc(E))).data()?.common?.forwardDays !== 21) throw new Error('처음 설정을 못 읽었다');
+    await getDoc(initialLogDoc(E));
+  });
+  await must('아무 사용자나 처음 설정을 읽는다 (새 사용자가 깐다)', () => getDoc(initialDoc(X)));
+  await mustNot('더한 관리자가 처음 설정을 지운다', () => deleteDoc(initialDoc(E)));
+  await mustNot('더한 관리자가 처음 설정 기록을 지운다', () => deleteDoc(initialLogDoc(E)));
+  await mustNot('관리자가 아니면 처음 설정을 쓰지 못한다', () => setDoc(initialDoc(X), RC_INITIAL));
+  await must('슈퍼가 처음 설정을 점검 전으로 되돌린다', async () => {
+    await (initialBefore ? setDoc(initialDoc(D), initialBefore) : deleteDoc(initialDoc(D)));
+    await (initialLogBefore ? setDoc(initialLogDoc(D), initialLogBefore) : deleteDoc(initialLogDoc(D)));
+  });
   await must('더한 관리자는 다른 관리자 문서(admin/rc_other)를 쓰고 지운다 - 목록 밖은 그대로', async () => {
     await setDoc(doc(E.db, 'admin', 'rc_other'), { v: 1 });
     await deleteDoc(doc(E.db, 'admin', 'rc_other'));
