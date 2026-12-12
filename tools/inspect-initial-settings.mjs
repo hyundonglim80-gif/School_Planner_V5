@@ -1,8 +1,9 @@
-// tools/inspect-initial-settings.mjs - P33-3 관리자 '처음 설정'(새 사용자 기본값)을 크롬으로 본다.
-//   1) 관리자(?as=5)가 글자 크기·단축키·한눈에 경계선·색 테마를 바꾸고 환경설정 앱 탭 '👑 초기화 설정 - 새 사용자 기본값'(묻고)
+// tools/inspect-initial-settings.mjs - 새 사용자 '처음 설정'(P33-3 → P86 슈퍼 관리자 설정을 저절로 따른다)을 크롬으로 본다.
+//   1) 슈퍼 관리자(?as=5)가 글자 크기·단축키·한눈에 경계선·색 테마를 바꾸면 단추 없이 몇 초 뒤
 //      → sharedConfig/initialSettings의 PC 몫 + 계정 몫(휴대폰 몫은 그대로) · 누가는 관리자만 읽는 admin/initialSettings · 저장한 때·누가가 보인다
+//      · 다시 열어도 같으면 쓰지 않는다
 //   2) 그때 만든 새 계정(?as=new-…)이 그 값으로 시작 - 화면 글자 크기·단축키·경계선·색 테마 + 계정 문서(settings/pc·common)가 생긴다 · '↩️ 초기화'도 처음 설정
-//   3) 다른 관리자(그때 더한 관리자)가 다시 저장하면 그것이 이긴다 - 다음 새 계정은 그 값
+//   3) 더한 관리자는 보기만 - 그 계정 설정을 바꿔도 처음 설정은 그대로 · 슈퍼가 다시 바꾸면 다음 새 계정은 그 값
 //   4) 설정 문서가 있는 계정(?as=2)은 그대로
 //
 //   npm run emu · npm run seed(?as=5·?as=2) · npm run dev:emu (켜 둔다) → node tools/inspect-initial-settings.mjs
@@ -61,7 +62,6 @@ const appState = (p) =>
     return { boardMain: board.main, overrides: keys.overrides };
   });
 const K = { ctrl: true, alt: true, shift: false, key: 'K' };
-const toastHas = (page, text) => waitFor(async () => (await page.locator(sel('toast')).allTextContents()).some((t) => t.includes(text)), 8000);
 const openApp = async (page) => {
   await page.evaluate(() => window.sp5.openWindow('settings', { tab: 'app' }));
   await waitFor(page.locator(sel('reset-section')), 8000);
@@ -73,32 +73,28 @@ const commonLoaded = (page) =>
 
 const browser = await launch();
 try {
-  r.section('관리자가 지금 설정을 처음 설정으로 (👑)');
+  r.section('슈퍼 관리자 설정을 처음 설정이 저절로 따른다 (P86)');
   const a = await newPage(browser);
   await open(a.page, '#/day/2026-10-08', { as: 5 });
-  r.check(await commonLoaded(a.page), '관리자 계정 설정을 받았다');
+  r.check(await commonLoaded(a.page), '슈퍼 관리자 계정 설정을 받았다');
   // 글자 크기(하루 115%)는 단추로 · 단축키·경계선·색 테마는 앱 모듈로
   await a.page.evaluate(() => window.sp5.openWindow('settings', { tab: 'view' }));
   await waitFor(a.page.locator(sel('font-step', 'day:up')), 8000);
   for (let i = 0; i < 3; i++) await a.page.click(sel('font-step', 'day:up'));
-  r.check((await fontOf(a.page)) === '1.15', '관리자 하루 글자 115%');
+  r.check((await fontOf(a.page)) === '1.15', '슈퍼 관리자 하루 글자 115%');
   await a.page.evaluate(async (k) => {
     (await import(window.__appModule('/src/app/keys.ts'))).setShortcutOverrides({ scopeMemo: k });
     (await import(window.__appModule('/src/app/boardPrefs.ts'))).setBoardSplit('main', 40);
     (await import(window.__appModule('/src/app/prefs.ts'))).setCommonSetting('palette', 'forest');
   }, K);
   await a.page.click(sel('settings-tab', 'app'));
-  r.check(await waitFor(a.page.locator(sel('reset-admin-save')), 8000), "관리자에게 '👑 초기화 설정 - 새 사용자 기본값'");
-  r.check(((await adminAtText(a.page)) ?? '').includes('처음 설정(새 사용자)이 없습니다'), 'PC 처음 설정은 아직 없다 (휴대폰 몫만 있음)');
-  a.dialogs.answer = false;
-  await a.page.click(sel('reset-admin-save'));
-  await a.page.waitForTimeout(800);
-  r.check(a.dialogs.seen.some((m) => m.includes('새 사용자의 처음 설정(PC)')), '저장 전에 묻는다');
-  r.check((await read(initialRef))?.pc === undefined, "'아니오'면 저장하지 않는다");
-  a.dialogs.answer = true;
-  await a.page.click(sel('reset-admin-save'));
-  r.check(await toastHas(a.page, '새 사용자의 처음 설정으로 저장했습니다 (PC)'), '저장했다는 안내');
-  const saved = await serverUntil(() => read(initialRef), (d) => d?.pc?.prefs?.fontSizes?.day === 115);
+  r.check(await waitFor(a.page.locator(sel('reset-admin-follow', 'self')), 8000), "슈퍼 관리자에게 '이 계정 설정을 따른다' 한 줄");
+  r.check((await a.page.locator(sel('reset-admin-save')).count()) === 0, '👑 저장 단추는 없다 (누르지 않아도 따른다)');
+  r.check(a.dialogs.seen.length === 0, '묻지 않는다');
+  const saved = await serverUntil(
+    () => read(initialRef),
+    (d) => d?.pc?.prefs?.fontSizes?.day === 115 && d.pc.prefs.shortcutOverrides?.scopeMemo?.key === 'K' && d.pc.local?.boardMain === 40 && d.common?.palette === 'forest',
+  );
   r.check(
     saved?.pc?.prefs?.fontSizes?.day === 115 && saved.pc.prefs.shortcutOverrides?.scopeMemo?.key === 'K' && saved.pc.local?.boardMain === 40 && saved.common?.palette === 'forest',
     `sharedConfig/initialSettings PC 몫 + 계정 몫 (${JSON.stringify({ prefs: saved?.pc?.prefs, local: saved?.pc?.local, common: saved?.common })})`,
@@ -108,6 +104,12 @@ try {
   const log = await read(logRef);
   r.check(log?.pc?.by === ADMIN && log.pc.at === saved?.at, `누가 = 관리자만 읽는 admin/initialSettings (${log?.pc?.by})`);
   r.check(await waitFor(async () => /\d{4}-\d{2}-\d{2} \d{2}:\d{2}에 저장 · admin\.schoolplanner@gmail\.com/.test((await adminAtText(a.page)) ?? ''), 8000), '저장한 때·누가가 보인다');
+  // 다시 열어도 같으면 쓰지 않는다 (앱을 열 때마다 쓰지 않는다)
+  await a.page.reload();
+  await a.page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
+  r.check(await commonLoaded(a.page), '다시 열고 계정 설정을 받았다');
+  await a.page.waitForTimeout(5000);
+  r.check((await read(initialRef))?.at === saved?.at, '다시 열어도 같으면 처음 설정을 다시 쓰지 않는다');
 
   r.section('새 계정이 처음 설정으로 시작');
   const n1 = await makeAccount('p333a');
@@ -128,7 +130,7 @@ try {
   r.check(n1CommonData?.palette === 'forest', '새 계정 settings/common에 색 테마');
   await openApp(b.page);
   r.check((await b.page.getAttribute(sel('reset-section'), 'data-reset-section')) === 'admin', "새 계정의 '↩️ 초기화'도 처음 설정으로");
-  r.check((await b.page.locator(sel('reset-admin-save')).count()) === 0, '관리자가 아니면 👑 단추가 없다');
+  r.check((await b.page.locator(sel('reset-admin')).count()) === 0, '관리자가 아니면 처음 설정 줄이 없다');
   // 새로 열어도 그대로 (문서가 있어 다시 입히지 않는다 - 바꾼 값이 남는다)
   await b.page.evaluate(async () => (await import(window.__appModule('/src/app/layoutPrefs.ts'))).stepFontSize(-1, 'day'));
   await serverUntil(() => read(doc(emN.db, 'spaces', `u_${n1.uid}`, 'settings', 'pc')), (d) => d?.fontSizes?.day === 110);
@@ -136,7 +138,7 @@ try {
   await b.page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
   r.check(await waitFor(async () => (await fontOf(b.page)) === '1.1', 8000), `다시 열면 그 계정 값(110%) - 처음 설정을 다시 입히지 않는다 (${await fontOf(b.page)})`);
 
-  r.section('다른 관리자가 다시 저장하면 그것이 이긴다');
+  r.section('더한 관리자는 보기만 - 슈퍼가 다시 바꾸면 그 값');
   const a2 = await makeAccount('p333adm');
   await setDoc(adminsRef, { emails: [a2.email], updatedAt: Date.now(), updatedBy: ADMIN });
   const c = await newPage(browser);
@@ -144,24 +146,28 @@ try {
   // 더한 관리자도 처음 쓰는 계정이라 앞 관리자의 처음 설정으로 시작한다
   r.check(await waitFor(async () => (await fontOf(c.page)) === '1.15', 10000), `더한 관리자(새 계정)도 처음 설정 115%로 시작 (${await fontOf(c.page)})`);
   r.check(await commonLoaded(c.page), '더한 관리자 계정 설정을 받았다');
-  // 하루 90% · 단축키·경계선·색 테마는 앱 기본으로
-  await c.page.evaluate(async () => {
+  // 더한 관리자가 하루 80%로 바꿔도 처음 설정은 그대로 (따르는 것은 슈퍼 하나)
+  await c.page.evaluate(async () => (await import(window.__appModule('/src/app/layoutPrefs.ts'))).setFontSizes({ day: 80 }));
+  r.check((await fontOf(c.page)) === '0.8', '더한 관리자 하루 글자 80%');
+  await openApp(c.page);
+  r.check(await waitFor(c.page.locator(sel('reset-admin-follow', 'super')), 8000), "더한 관리자에게는 '슈퍼 관리자 설정을 따라간다' 한 줄");
+  r.check((await c.page.locator(sel('reset-admin-save')).count()) === 0, '더한 관리자에게도 저장 단추가 없다');
+  await c.page.waitForTimeout(5000);
+  const still = await read(initialRef);
+  r.check(still?.at === saved?.at && still?.pc?.prefs?.fontSizes?.day === 115, '더한 관리자 설정은 처음 설정이 되지 않는다');
+  // 슈퍼가 하루 90% · 단축키·경계선·색 테마는 앱 기본으로
+  await a.page.evaluate(async () => {
     (await import(window.__appModule('/src/app/layoutPrefs.ts'))).setFontSizes({ day: 90 });
     (await import(window.__appModule('/src/app/keys.ts'))).setShortcutOverrides({});
     (await import(window.__appModule('/src/app/boardPrefs.ts'))).setBoardSplit('main', null);
     (await import(window.__appModule('/src/app/prefs.ts'))).setCommonSetting('palette', 'default');
   });
-  r.check((await fontOf(c.page)) === '0.9', '다른 관리자 하루 글자 90%');
-  await openApp(c.page);
-  r.check(await waitFor(c.page.locator(sel('reset-admin-save')), 8000), '더한 관리자에게도 👑');
-  c.dialogs.answer = true;
-  await c.page.click(sel('reset-admin-save'));
-  r.check(await toastHas(c.page, '새 사용자의 처음 설정으로 저장했습니다'), '저장했다는 안내');
-  const saved2 = await serverUntil(() => read(initialRef), (d) => d?.pc?.prefs?.fontSizes?.day === 90);
-  r.check(saved2?.pc?.prefs?.fontSizes?.day === 90 && !saved2.pc.prefs.shortcutOverrides && saved2.common?.palette === undefined, '마지막 저장이 이긴다 (PC 몫·계정 몫 통째로)');
+  r.check((await fontOf(a.page)) === '0.9', '슈퍼 관리자 하루 글자 90%');
+  const saved2 = await serverUntil(() => read(initialRef), (d) => d?.pc?.prefs?.fontSizes?.day === 90 && !d.pc.prefs.shortcutOverrides && d.common?.palette === undefined);
+  r.check(saved2?.pc?.prefs?.fontSizes?.day === 90 && !saved2.pc.prefs.shortcutOverrides && saved2.common?.palette === undefined, '슈퍼가 다시 바꾸면 처음 설정도 (PC 몫·계정 몫 통째로)');
   r.check(JSON.stringify(saved2?.mobile) === JSON.stringify(MOBILE), '휴대폰 몫은 여전히 그대로');
-  r.check((await read(logRef))?.pc?.by === a2.email, '누가 = 다른 관리자');
-  r.check(await waitFor(async () => (await a.page.getAttribute(sel('reset-admin-at'), 'data-reset-admin-at')) === String(saved2?.at), 8000), '앞 관리자 화면도 새 저장 때를 받는다');
+  r.check((await read(logRef))?.pc?.by === ADMIN, '누가 = 슈퍼 관리자');
+  r.check(await waitFor(async () => (await c.page.getAttribute(sel('reset-admin-at'), 'data-reset-admin-at')) === String(saved2?.at), 8000), '더한 관리자 화면도 새 저장 때를 받는다');
   const n2 = await makeAccount('p333b');
   const d = await newPage(browser);
   await open(d.page, '#/day/2026-10-08', { as: n2.who });

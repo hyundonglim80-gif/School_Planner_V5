@@ -12,7 +12,7 @@ import Shell from './Shell';
 import { useFollowToday } from './nav';
 import { usePrefsSync } from './prefs';
 import { useScreenPrefs } from './screenPrefs';
-import { useResetSync } from './settingsReset';
+import { useResetSync, useSuperInitialFollow } from './settingsReset';
 import { lazyWithReload } from './lazyWithReload';
 import { showToast } from './toast';
 
@@ -37,6 +37,8 @@ export default function App() {
   usePrefsSync(user?.uid);
   // 내 '초기화 설정'(P33-2) - '초기화'가 가는 값
   useResetSync(user?.uid);
+  // 슈퍼 관리자 설정 = 새 사용자 처음 설정 (P86 - 슈퍼일 때만, 큰 창 하나)
+  useSuperInitialFollow(user?.email, !POPOUT);
   // 내가 든 공유 그룹 (P8-4 - 공간 고르기·기기 사본이 함께 본다)
   useMySpacesWatch(user?.uid);
   // 로그인한 동안 기기 사본(일정·메모·기록·라벨 …)을 서버와 맞춘다 - 화면은 data/select로 고른다

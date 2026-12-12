@@ -1,6 +1,6 @@
 // 내 '초기화 설정' 문서 (P33-2) - spaces/u_{uid}/settings/reset. 내 공간 아래라 새 규칙이 없다(공간 아래 자료 = 나만).
 //   모양은 domain/settingsSnapshot(묶음 - 계정 몫 + 기기 종류 몫). 읽기는 그 모양만 믿는다(readSnapshot).
-// 관리자 '처음 설정' = 새 사용자 기본값 (P33-3) - sharedConfig/initialSettings(같은 묶음 모양 - 로그인하면 읽기, 관리자만 쓰기 · 규칙 그대로).
+// 관리자 '처음 설정' = 새 사용자 기본값 (P33-3) - sharedConfig/initialSettings(같은 묶음 모양 - 로그인하면 읽기, 쓰기는 슈퍼만 - 12-12 P86 슈퍼 관리자 설정을 저절로 따른다 app/superInitialFollow).
 //   누가 저장했나는 관리자만 읽는 admin/initialSettings에 따로(모두가 읽는 문서에 관리자 메일을 두지 않는다 - P33 ②).
 import { doc, getDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
@@ -70,7 +70,7 @@ export async function loadInitialSettingsLog(): Promise<InitialSettingsLog> {
 const SAVE_WAIT_MS = 20_000;
 
 /**
- * 관리자 '처음 설정' 저장 - 그 기기 종류 몫 + 계정 몫만 바꾼다(다른 기기 종류 몫은 그대로 - mergeFields).
+ * 관리자 '처음 설정' 저장 (P86부터 슈퍼만 - 규칙) - 그 기기 종류 몫 + 계정 몫만 바꾼다(다른 기기 종류 몫은 그대로 - mergeFields).
  * 문서 하나를 덮으므로 여러 관리자면 마지막 저장이 이긴다. 누가·언제는 관리자 문서에. 실패·오래 걸리면 던진다(누른 저장 - 안내).
  */
 export async function saveInitialSettings(kind: 'pc' | 'mobile', data: { common: Record<string, unknown>; at: number; part: Record<string, unknown> }, by: string): Promise<void> {

@@ -129,11 +129,15 @@ service cloud.firestore {
     // config: 공공데이터 API 키가 들어 있다. 소스에 두면 빌드 결과물에 실려 누구나 꺼내 쓸 수 있으므로,
     // 읽기까지 관리자로 제한한다.
     // admins: 더한 관리자 목록 { emails: [소문자 메일], updatedAt, updatedBy } - 관리자만 읽는다(모두에게 메일이 보이지 않게).
-    //   더하고 빼는 것(쓰기·지우기)은 슈퍼만(P84-2) - 다른 관리자는 보기만. 그 밖의 문서(config·처음 설정 등)는 관리자 모두.
+    //   더하고 빼는 것(쓰기·지우기)은 슈퍼만(P84-2) - 다른 관리자는 보기만.
+    // initialSettings: 새 사용자 처음 설정을 누가·언제 올렸나 - 처음 설정은 슈퍼 관리자 설정을 따르므로(P86) 쓰기·지우기는 슈퍼만.
+    // 그 밖의 문서(config 등)는 관리자 모두.
     match /admin/{docId} {
       allow read: if isAdmin();
-      allow delete: if (docId == 'admins' && isSuper()) || (docId != 'admins' && isAdmin());
-      allow create, update: if (docId != 'admins' && isAdmin()) || (docId == 'admins' && isSuper() && (
+      allow delete: if (docId in ['admins', 'initialSettings'] && isSuper()) || (!(docId in ['admins', 'initialSettings']) && isAdmin());
+      allow create, update: if (!(docId in ['admins', 'initialSettings']) && isAdmin())
+        || (docId == 'initialSettings' && isSuper())
+        || (docId == 'admins' && isSuper() && (
         request.resource.data.keys().hasOnly(['emails', 'updatedAt', 'updatedBy'])
         && request.resource.data.emails is list
         && request.resource.data.emails.size() <= 50
@@ -150,9 +154,10 @@ service cloud.firestore {
     // 이 키로 open.neis.go.kr을 직접 부른다(src/data/neis.ts). 그래서 로그인한 사람은 읽는다 -
     // 네트워크 요청에도 보이므로 막히면 키를 새로 받아 여기만 바꾼다. 쓰기는 관리자만.
     // 키가 없거나 못 읽으면 앱이 키 없이(한 번에 5건씩 나눠) 부른다.
+    // initialSettings: 새 사용자 처음 설정(P33-3) = 슈퍼 관리자 설정을 저절로 따른다(P86 app/superInitialFollow) - 쓰기는 슈퍼만.
     match /sharedConfig/{doc} {
       allow read: if hasSp5();
-      allow write: if isAdmin();
+      allow write: if (doc == 'initialSettings' && isSuper()) || (doc != 'initialSettings' && isAdmin());
     }
 
     // ══════════════════════════════════════════════════════════════════

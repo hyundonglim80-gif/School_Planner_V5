@@ -57,10 +57,13 @@ describe('관리자 계정 (P33-1 · P84-2)', () => {
     expect(rules).toMatch(/function isAdmin\(\)/);
     expect(rules).toContain('/admin/admins');
     expect(rules).toContain(`request.resource.data.emails.size() <= ${MAX_EXTRA_ADMINS}`);
-    // isSuper를 쓰는 곳은 isAdmin 안 한 곳 + hasSp5 맨 앞(P65 - 서버 읽기 없이 곧바로) + 관리자 목록 쓰기·지우기 둘(P84-2)뿐 (공휴일·그 밖의 관리자 문서·나이스 키·오류 기록은 isAdmin)
-    expect(rules.match(/isSuper\(\)/g)).toHaveLength(5);
+    // isSuper를 쓰는 곳은 isAdmin 안 한 곳 + hasSp5 맨 앞(P65 - 서버 읽기 없이 곧바로) + 관리자 목록·처음 설정 기록 쓰기·지우기 셋(P84-2·P86)
+    //   + 새 사용자 처음 설정 쓰기(P86 - 슈퍼 관리자 설정을 따른다)뿐 (공휴일·그 밖의 관리자 문서·나이스 키·오류 기록은 isAdmin)
+    expect(rules.match(/isSuper\(\)/g)).toHaveLength(7);
     expect(rules).toMatch(/function hasSp5\(\) \{\s*return isSuper\(\)/);
-    expect(rules).toMatch(/allow delete: if \(docId == 'admins' && isSuper\(\)\)/);
+    expect(rules).toMatch(/allow delete: if \(docId in \['admins', 'initialSettings'\] && isSuper\(\)\)/);
     expect(rules).toMatch(/\(docId == 'admins' && isSuper\(\) && \(/);
+    expect(rules).toMatch(/\(docId == 'initialSettings' && isSuper\(\)\)/);
+    expect(rules).toMatch(/allow write: if \(doc == 'initialSettings' && isSuper\(\)\) \|\| \(doc != 'initialSettings' && isAdmin\(\)\)/);
   });
 });

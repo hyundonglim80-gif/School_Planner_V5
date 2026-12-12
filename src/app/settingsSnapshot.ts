@@ -1,7 +1,8 @@
 // 내 '초기화 설정' 저장·초기화 (P33-2 - 환경설정 앱 탭 '초기화' 절이 부른다).
 //   💾 초기화 설정 = 지금 값(기기 칸·계정 칸·이 기기 값)을 모아 내 settings/reset의 이 기기 종류 몫 + 계정 몫에.
 //   ↩️ 초기화     = 초기화 값(내 것 → 관리자 → 앱 기본 - app/resetTargets)을 같은 store 함수로 입힌다 → 계정 맞추기가 1초 뒤 올린다.
-//   👑 처음 설정  = (관리자만 - P33-3) 지금 값을 새 사용자 기본값 sharedConfig/initialSettings에. 새 사용자에 깔기는 app/prefs가 이 파일을 나눠 받아 부른다.
+//   👑 처음 설정  = 지금 값을 새 사용자 기본값 sharedConfig/initialSettings에(P33-3) - 12-12 P86부터 단추 없이 슈퍼 관리자 설정을 저절로(app/superInitialFollow).
+//                  새 사용자에 깔기는 app/prefs가 이 파일을 나눠 받아 부른다.
 //   사람마다 다른 자료(학교·교시·D-Day …)와 학기 칩은 묶음에 없어 건드리지 않는다(domain/settingsSnapshot).
 import {
   LOCAL_PREFS,
@@ -20,6 +21,7 @@ import {
   applyDevicePrefs,
   currentDevicePrefs,
   detectDeviceKind,
+  subscribeDevicePrefs,
   useCommonSettings,
   type CommonSettings,
   type DeviceKind,
@@ -31,8 +33,8 @@ import { useResetTargets } from './resetTargets';
 import { setBoardSplit, useBoardPrefs } from './boardPrefs';
 import { setPaneWidth, usePaneWidths } from './paneWidths';
 import { setRightPanelWidth, useLayoutPrefs } from './layoutPrefs';
-import { readThemeMode, setThemeMode } from './theme';
-import { readContrast, readDim, setContrast, setDim } from './viewAids';
+import { readThemeMode, setThemeMode, THEME_CHANGED_EVENT } from './theme';
+import { readContrast, readDim, setContrast, setDim, VIEW_AIDS_CHANGED_EVENT } from './viewAids';
 import { setHeaderFolded, useHeaderFold } from './headerFold';
 import { useMemoView } from '../features/memo/memoView';
 import { useMemoSort } from '../features/memo/memoSort';
@@ -72,6 +74,21 @@ export function currentLocalPrefs(): LocalPrefs {
     yearView: useYearView.getState().view,
     lastYear: useShowLastYear.getState().on,
   };
+}
+
+/**
+ * 묶음에 드는 값(기기 칸·계정 칸·이 기기 값 - collectCurrentValues)이 바뀔 수 있을 때 부른다 (P86 슈퍼 관리자 설정 따르기).
+ * 위 currentLocalPrefs가 읽는 store를 더하면 여기도 더한다. 끊는 함수를 돌려준다.
+ */
+export function subscribeCurrentValues(onChange: () => void): () => void {
+  const stores = [useCommonSettings, useBoardPrefs, usePaneWidths, useLayoutPrefs, useHeaderFold, useMemoView, useMemoSort, useCardCols, useYearView, useShowLastYear];
+  const subs = [subscribeDevicePrefs(onChange), ...stores.map((s) => (s as { subscribe: (f: () => void) => () => void }).subscribe(onChange))];
+  // 밝기·고대비·부드럽게는 store가 아니라 기기 저장소 + 알림
+  for (const ev of [THEME_CHANGED_EVENT, VIEW_AIDS_CHANGED_EVENT]) {
+    window.addEventListener(ev, onChange);
+    subs.push(() => window.removeEventListener(ev, onChange));
+  }
+  return () => subs.forEach((u) => u());
 }
 
 /** 이 기기에만 둔 값을 입힌다 (바뀐 것만) */
@@ -125,8 +142,8 @@ export async function saveMyResetSnapshot(uid: string, at = Date.now()): Promise
 }
 
 /**
- * 👑 관리자 '처음 설정' 저장 (P33-3) - 지금 값을 새 사용자 기본값으로(이 기기 종류 몫 + 계정 몫, 다른 기기 종류 몫은 그대로).
- * 여러 관리자면 마지막 저장이 이긴다. 저장한 묶음(이 기기 종류 몫이 든)을 돌려준다.
+ * 👑 '처음 설정' 저장 (P33-3) - 지금 값을 새 사용자 기본값으로(이 기기 종류 몫 + 계정 몫, 다른 기기 종류 몫은 그대로).
+ * 12-12 P86부터 슈퍼 관리자만(규칙) - app/superInitialFollow가 슈퍼의 설정이 바뀔 때 부른다. 저장한 묶음(이 기기 종류 몫이 든)을 돌려준다.
  */
 export async function saveInitialSnapshot(by: string, at = Date.now()): Promise<SettingsSnapshot> {
   const kind = detectDeviceKind();
