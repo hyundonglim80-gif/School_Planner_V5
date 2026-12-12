@@ -3,22 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../firebase', () => ({ auth: { currentUser: null }, GOOGLE_SCOPES: [] }));
 vi.mock('../lite', async (orig) => ({ ...(await orig<typeof import('../lite')>()), LITE: true }));
-const gis = vi.hoisted(() => ({ next: null as null | (() => Promise<{ token: string; scope: string }>), needs: [] as string[] }));
+const gis = vi.hoisted(() => ({ next: null as null | (() => Promise<{ token: string; scope: string }>), needs: [] as string[], picks: [] as boolean[] }));
 vi.mock('./gis', async (orig) => {
   const real = await orig<typeof import('./gis')>();
   return {
     ...real,
     loadGis: vi.fn(async () => {}),
     rememberGoogleEmail: vi.fn(),
-    requestGisToken: vi.fn(async (need: string) => {
+    requestGisToken: vi.fn(async (need: string, opts?: { pick?: boolean }) => {
       gis.needs.push(need);
+      gis.picks.push(!!opts?.pick);
       return gis.next ? gis.next() : { token: `gis-${need}`, scope: real.NEED_SCOPES[need as 'drive'] };
     }),
   };
 });
 
 const { finishGoogleLogin, registerGoogleLoginHost, useGoogleLoginPrompt } = await import('./prompt');
-const { forgetGoogleToken, getGoogleTokenQuietly, getValidGoogleToken, GoogleAuthError, GoogleLoginClosedError, GooglePopupBlockedError, keepGoogleToken, renewGoogleToken } = await import('./token');
+const { forgetGoogleToken, getGoogleTokenQuietly, getValidGoogleToken, GoogleAuthError, GoogleLoginClosedError, GooglePopupBlockedError, keepGoogleToken, pickLiteGoogleAccount, renewGoogleToken } = await import('./token');
+const { LITE_GOOGLE_EMAIL_KEY, liteGoogleEmail } = await import('./liteAccount');
 const { GisError, NEED_SCOPES, rememberGoogleEmail } = await import('./gis');
 
 const fetchMock = vi.fn();
@@ -27,6 +29,8 @@ beforeEach(() => {
   forgetGoogleToken();
   gis.next = null;
   gis.needs = [];
+  gis.picks = [];
+  localStorage.removeItem(LITE_GOOGLE_EMAIL_KEY);
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   active = true;
@@ -89,5 +93,40 @@ describe('라이트 쓸 수 있는 토큰 - 구글 토큰 창', () => {
     await expect(getValidGoogleToken()).rejects.toBeInstanceOf(GoogleLoginClosedError);
     expect(useGoogleLoginPrompt.getState().open).toBe(false);
     off();
+  });
+});
+
+describe('라이트 계정 칸 - 다른 계정으로 바꾸기 (P87)', () => {
+  it('계정 고르기 창(pick)으로 드라이브 토큰을 받고, 고른 계정 메일이 이 기기 계정이 된다', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    keepGoogleToken('old-token');
+    fetchMock.mockResolvedValue(info(NEED_SCOPES.drive, 'new@school.kr'));
+    expect(await pickLiteGoogleAccount()).toBe('new@school.kr');
+    expect(gis.needs).toEqual(['drive']);
+    expect(gis.picks).toEqual([true]);
+    expect(sessionStorage.getItem('sp5-google-token')).toBe('gis-drive');
+    expect(liteGoogleEmail()).toBe('new@school.kr');
+  });
+
+  it('창을 닫으면 앞 계정·토큰 그대로', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    keepGoogleToken('old-token');
+    gis.next = () => Promise.reject(new GisError('closed'));
+    await expect(pickLiteGoogleAccount()).rejects.toBeInstanceOf(GoogleLoginClosedError);
+    expect(liteGoogleEmail()).toBe('old@school.kr');
+    expect(sessionStorage.getItem('sp5-google-token')).toBe('old-token');
+  });
+
+  it('메일을 읽지 못하면 계정 칸은 로그인 안 함으로 (앞 계정 메일을 남기지 않는다)', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    fetchMock.mockRejectedValue(new Error('끊김'));
+    expect(await pickLiteGoogleAccount()).toBe('');
+    expect(liteGoogleEmail()).toBe('');
+  });
+
+  it('일반 구글 일의 창은 계정 고르기를 건너뛴다 (pick 아님)', async () => {
+    fetchMock.mockResolvedValue(info(''));
+    await getValidGoogleToken();
+    expect(gis.picks).toEqual([false]);
   });
 });
