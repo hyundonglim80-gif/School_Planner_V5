@@ -6,13 +6,45 @@
 //     이번에 처음 만들어진 로그인 기록이면 지운다(SPL5만 쓰는 사람의 메일을 서버에 남기지 않는다)
 //   - 이 기기 SP5에 다른 승인 계정이 이미 들어와 있으면 건드리지 않는다(그 계정의 쓰던 글·사본 - 로그아웃은 사람이) · 안내만
 //   - 들어가지 못하면(토큰 거절·연결 없음) SPL5로 돌아가 안내 - SP5 계정이면 계정 칸 'SP5 로그인'으로
-import { getAdditionalUserInfo, GoogleAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { auth } from '../../data/firebase';
 import { recallGate, useSession } from '../../data/session';
 import { keepGoogleToken } from '../../data/google/token';
 import { LITE_PATH, rememberApp } from '../../app/appRoute';
-import { pageNav, takeLiteHandoff } from '../../app/liteHandoff';
+import { HANDOFF_KEY } from '../../app/liteHandoff';
 import { showToast, showToastAfterReload } from '../../app/toast';
+
+/** 맡긴 지 이만큼 지나면 쓰지 않는다 (뒤로 가기로 다시 열린 SP5가 옛 토큰으로 들어가지 않게) */
+export const HANDOFF_TTL_MS = 2 * 60 * 1000;
+
+export interface LiteHandoff {
+  token: string;
+  email: string;
+  at: number;
+}
+
+/** 주소 옮기기 - 시험이 바꿔 끼운다(jsdom은 location을 바꿀 수 없다) */
+export const pageNav = { replace: (url: string) => window.location.replace(url) };
+
+/** 맡긴 것을 꺼낸다 - 한 번만(새로고침에 다시 넘기지 않는다) · 낡았거나 깨졌으면 null */
+export function takeLiteHandoff(now = Date.now()): LiteHandoff | null {
+  let raw: string | null = null;
+  try {
+    raw = sessionStorage.getItem(HANDOFF_KEY);
+    sessionStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    return null;
+  }
+  try {
+    const h = JSON.parse(raw ?? '') as Partial<LiteHandoff>;
+    if (typeof h.token !== 'string' || !h.token || typeof h.at !== 'number') return null;
+    if (now - h.at > HANDOFF_TTL_MS || h.at - now > HANDOFF_TTL_MS) return null;
+    return { token: h.token, email: typeof h.email === 'string' ? h.email : '', at: h.at };
+  } catch {
+    return null;
+  }
+}
 
 /** 문지기를 이만큼 기다린다 - 넘으면 넘기기만 끝내고 SP5가 하던 대로 둔다(문지기는 확인하지 못하면 기억대로 들인다) */
 const GATE_LIMIT_MS = 20000;
@@ -40,6 +72,15 @@ export function waitGate(uid: string, limitMs = GATE_LIMIT_MS): Promise<Gate> {
     if (!done) stop = useSession.subscribe(look);
   });
 }
+
+/**
+ * 이번 로그인으로 처음 만들어진 로그인 기록인가 - 만든 때 = 마지막 로그인 때.
+ * (getAdditionalUserInfo는 쓰지 않는다 - Firebase 묶음(vendor)은 첫 화면이라 그 함수가 첫 화면 JS를 0.4KB 늘렸다)
+ */
+export const isNewUser = (u: Pick<User, 'metadata'>): boolean => {
+  const { creationTime, lastSignInTime } = u.metadata;
+  return !!creationTime && creationTime === lastSignInTime;
+};
 
 const sameEmail = (a: string | null | undefined, b: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -75,7 +116,7 @@ export async function runLiteHandoff(): Promise<void> {
       await signOut(auth);
     }
     const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(null, h.token));
-    const fresh = !!getAdditionalUserInfo(cred)?.isNewUser;
+    const fresh = isNewUser(cred.user);
     const gate = await waitGate(cred.user.uid);
     if (gate !== 'blocked') {
       keepGoogleToken(h.token);

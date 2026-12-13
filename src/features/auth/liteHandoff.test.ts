@@ -13,7 +13,6 @@ vi.mock('firebase/auth', () => ({
   GoogleAuthProvider: { credential: f.credential },
   signInWithCredential: f.signIn,
   signOut: f.signOut,
-  getAdditionalUserInfo: () => ({ isNewUser: f.isNew }),
 }));
 vi.mock('../../data/firebase', () => ({
   auth: {
@@ -38,9 +37,9 @@ vi.mock('../../data/google/token', () => ({ keepGoogleToken: t.keep }));
 vi.mock('../../app/toast', () => ({ showToast: t.toast, showToastAfterReload: t.later }));
 vi.mock('../../app/appRoute', () => ({ LITE_PATH: '/lite/', rememberApp: t.remember }));
 
-const { runLiteHandoff, waitGate } = await import('./liteHandoff');
+const { pageNav, runLiteHandoff, waitGate, isNewUser } = await import('./liteHandoff');
 const { useSession } = await import('../../data/session');
-const { HANDOFF_KEY, pageNav } = await import('../../app/liteHandoff');
+const { HANDOFF_KEY } = await import('../../app/liteHandoff');
 
 let replaced: string | null = null;
 const su = (uid: string) => ({ uid, email: 'sp5@school.kr', displayName: '', photoURL: '' });
@@ -54,7 +53,8 @@ const gateWill = (result: 'ok' | 'blocked', uid = 'u-new') => {
     setTimeout(() =>
       useSession.setState(result === 'ok' ? { user: su(uid) } : { pending: su(uid), gate: 'blocked' }),
     );
-    return { user: { uid, email: 'sp5@school.kr', delete: del } };
+    const made = 'Sun, 13 Dec 2026 10:00:00 GMT';
+    return { user: { uid, email: 'sp5@school.kr', delete: del, metadata: { creationTime: made, lastSignInTime: f.isNew ? made : 'Sun, 13 Dec 2026 12:00:00 GMT' } } };
   });
   return del;
 };
@@ -149,6 +149,12 @@ describe('SPL5에서 넘긴 계정으로 SP5에', () => {
     await runLiteHandoff();
     expect(useSession.getState().handoff).toBe(false);
     expect(replaced).toBeNull();
+  });
+
+  it('처음 만든 로그인 기록 = 만든 때와 마지막 로그인 때가 같다 · 모르면 아니다', () => {
+    expect(isNewUser({ metadata: { creationTime: 'a', lastSignInTime: 'a' } })).toBe(true);
+    expect(isNewUser({ metadata: { creationTime: 'a', lastSignInTime: 'b' } })).toBe(false);
+    expect(isNewUser({ metadata: {} })).toBe(false);
   });
 
   it('문지기가 늦으면 넘기기만 끝낸다 (SP5가 하던 대로)', async () => {

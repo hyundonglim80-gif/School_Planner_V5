@@ -1,6 +1,7 @@
-// SPL5 → SP5 넘기기 맡김 (P87 고침 3 - app/liteHandoff): SPL5가 맡기고 SP5 로그인 주소로 · SP5는 한 번만 꺼낸다 · 낡거나 깨진 것은 버린다
+// SPL5 → SP5 넘기기 맡김 (P87 고침 3 - app/liteHandoff): SPL5가 맡기고 SP5 로그인 주소로 · SP5는 한 번만 꺼낸다(features/auth/liteHandoff) · 낡거나 깨진 것은 버린다
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canHandOff, handOffToSp5, hasLiteHandoff, HANDOFF_KEY, HANDOFF_TTL_MS, pageNav, takeLiteHandoff } from './liteHandoff';
+import { canHandOff, handOffToSp5, hasLiteHandoff, HANDOFF_KEY, pageNav } from './liteHandoff';
+import { HANDOFF_TTL_MS, takeLiteHandoff } from '../features/auth/liteHandoff';
 
 afterEach(() => {
   vi.restoreAllMocks();
