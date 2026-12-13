@@ -9,7 +9,7 @@
 
 @docs/WORK-RULES.md
 
-마지막 합침: 2026-12-01 영-전-3-현동림 PC - 기기 기억에 #204·#206·작업 규칙·P61~P65를 옮김(이 파일은 그대로) (처음 씀 10-08 영-전-3-현동림 PC)
+마지막 합침: 2026-12-14 영-전-3-현동림 PC - 기기 기억의 올리기 계정(12-10)을 2장에 · 기기 기억에 P70~P87을 옮김 (처음 씀 10-08 영-전-3-현동림 PC)
 
 ---
 
@@ -145,6 +145,7 @@
 - **운영을 지우는 명령(`functions:delete`, `git push --delete`)은 Claude 자동 권한이 막는다**(10-14) - 사용자에게 한 줄 명령을 주고 VS Code 터미널에서 돌리게 한 뒤, 결과는 사용자가 보낸 화면으로 확인한다.
   **운영 Firestore·Auth를 읽기만 하는 스크립트도 자동 권한이 막는다**(11-11 #149 - '운영 자료 읽기'): 무엇을 읽는지(어느 문서의 어느 칸, 쓰기 없음) 한 줄로 묻고 허락을 받은 뒤 다시 돌린다. 읽은 개인 자료는 문서·커밋에 옮기지 않는다.
   VS Code 터미널(PowerShell)은 `npx`가 실행 정책에 막힌다(`npx.ps1` 보안 오류) → **`npx.cmd`**로. **사용자에게 주는 명령은 `cd D:\gody5\Git\School_Planner_V5`부터**(12-10 - 터미널이 위 폴더에 열려 있으면 package.json이 없어 npx가 'could not determine executable to run'), 환경 값은 PowerShell 꼴 `$env:FUNCTIONS_DISCOVERY_TIMEOUT=60;`. `firebase login`은 `!`로는 안 된다(브라우저·질문) - 터미널에서.
+  **영-전-3-현동림 PC는 이 저장소 원격 주소에 `hyundonglim80-gif@`를 넣어 올린다**(12-10 - PC 기본 GitHub 계정이 aiedujeju-droid가 되어 올리기가 403. 전체 계정을 바꾸지 않고 이 저장소만 · `gh`는 여전히 aiedujeju-droid - `gh auth switch`는 묻고). 다른 저장소가 같은 403이면 같은 길(올리기를 뒤에서 돌리고 '로그인 창이 뜬다'고 알린다).
 - **함수를 고치면 `node tools/claude-hand-run.mjs`처럼 `func.run`으로 돌린다**(P23-1 - 함수 에뮬레이터 없이 트랜잭션은 진짜, 밖의 API만 `globalThis.fetch`로 흉내 - 운영 코드에 시험용 길을 넣지 않는다). 처음에 다 통과하면 코드를 일부러 망가뜨려 잡는지 본다(같은 쓰기 막기를 빼면 이슈가 는다).
   FCM은 fetch를 지나지 않는다 - `getMessaging().sendEachForMulticast`를 바꾼다(앱마다 하나라 함수가 같은 것을 부른다). **실패를 삼키는 코드를 시험하려면 바깥에 받아 주는 곳이 없는 갈래로**(P23-3 - catch를 빼도 시험이 통과했다. 트리거는 `.catch`, 매분 확인은 바깥 try가 받았고, '이슈 없이 10분' 갈래만 그 밖이었다).
 - **`firebase functions:log` 일반 출력은 뒤처지거나 '목록 실패'로 끝날 수 있다**(P23-1 - 배포 뒤 목록이 17분 전에서 끝나 매분 함수가 멈춘 줄 알았다. 돌고 있었다). `--debug`를 파일로 받아 `entries:list` 응답의 `timestamp`·`httpRequest.status`·`revision_name`으로 본다.
