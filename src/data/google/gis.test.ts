@@ -7,6 +7,7 @@ import { GisError, NEED_SCOPES, requestGisToken } from './gis';
 import { LITE_GOOGLE_EMAIL_KEY } from './liteAccount';
 
 type Cfg = {
+  scope: string;
   login_hint?: string;
   callback: (r: { access_token?: string; scope?: string; error?: string }) => void;
   error_callback?: (e: { type?: string }) => void;
@@ -42,16 +43,18 @@ describe('구글 토큰 창에 넘기는 값', () => {
     await opened();
     expect(cfg.login_hint).toBe('me@school.kr');
     expect(asked).toEqual({ prompt: '', login_hint: 'me@school.kr' });
+    expect(cfg.scope.split(' ')).not.toContain('profile');
     cfg.callback({ access_token: 't', scope: NEED_SCOPES.drive });
     await expect(got).resolves.toEqual({ token: 't', scope: NEED_SCOPES.drive });
   });
 
-  it('계정 고르기(pick) = login_hint 없이 계정 고르기 창', async () => {
+  it('계정 고르기(pick) = login_hint 없이 계정 고르기 창 · 이름·사진(profile)도 묻는다 (SP5 승인 계정이면 그 토큰으로 SP5에 들어간다)', async () => {
     localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'me@school.kr');
     const got = requestGisToken('drive', { pick: true });
     await opened();
     expect(cfg.login_hint).toBeUndefined();
     expect(asked).toEqual({ prompt: 'select_account', login_hint: undefined });
+    expect(cfg.scope.split(' ')).toEqual(expect.arrayContaining([NEED_SCOPES.drive, 'email', 'profile']));
     cfg.callback({ access_token: 't', scope: NEED_SCOPES.drive });
     await got;
   });

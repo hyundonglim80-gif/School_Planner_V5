@@ -9,6 +9,7 @@
 //     (include_granted_scopes - 받은 토큰이 전에 허락한 권한도 담는다). 캘린더·시트는 구글이 '민감'으로 보는 권한이라 처음부터 묻지 않는다.
 //   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고(login_hint)·머리줄 계정 칸에 보이려고(P87) 이 기기에 둔다(./liteAccount).
 //     계정 칸 '다른 계정으로 바꾸기'는 login_hint 없이 계정 고르기 창(pick)을 늘 띄운다 - 메일만 받으면 바뀐다(드라이브 권한은 쓸 때).
+//     고른 계정 토큰으로 SP5에 들어가 보므로(app/liteHandoff - SP5 승인 계정이면 SP5로) pick은 이름·사진(profile)도 묻는다.
 //   - 로그인 도구(accounts.google.com/gsi/client)는 처음 구글 일을 할 때 받는다 - 라이트는 열 때 밖으로 나가지 않는다.
 
 import { hasScope, NEED_SCOPES, type GoogleNeed } from './scopes';
@@ -99,7 +100,8 @@ export async function requestGisToken(
   await loadGis();
   const oauth2 = gis()!.accounts!.oauth2;
   return new Promise((resolve, reject) => {
-    const scope = [...new Set([...BASE_SCOPES, NEED_SCOPES[need]])].join(' ');
+    // 계정 고르기(pick)는 이름·사진(profile)도 - 고른 계정이 SP5 승인 계정이면 그 토큰으로 SP5에 들어간다(app/liteHandoff · SP5 로그인 창도 묻는 것)
+    const scope = [...new Set([...BASE_SCOPES, ...(opts.pick ? ['profile'] : []), NEED_SCOPES[need]])].join(' ');
     // login_hint (옛 이름 hint는 구글이 그만 쓰라고 한다)
     const login_hint = opts.pick ? undefined : liteGoogleEmail() || undefined;
     // 한 번 끝낸 뒤 오는 대답 (12-13 사용자 '다른 계정으로 바꾸기가 안 됨'): 구글이 '창 닫힘'을 먼저 알린 뒤에

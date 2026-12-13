@@ -6,11 +6,14 @@ import LiteAccountMenu from './LiteAccountMenu';
 import { LITE_GOOGLE_EMAIL_KEY, setLiteGoogleEmail } from '../data/google/liteAccount';
 
 const g = vi.hoisted(() => ({ pick: vi.fn(), forget: vi.fn(), wipe: vi.fn(async () => {}), toast: vi.fn(), err: vi.fn() }));
+// SP5로 넘기기 (app/liteHandoff) - 운영 사이트 안 SPL5에서만 켜진다 (시험은 기본 꺼짐)
+const h = vi.hoisted(() => ({ can: vi.fn(() => false), hand: vi.fn(() => true) }));
 vi.mock('../data/google/token', () => {
   class GoogleAuthError extends Error {}
   class GoogleLoginClosedError extends GoogleAuthError {}
-  return { pickLiteGoogleAccount: g.pick, forgetGoogleToken: g.forget, GoogleAuthError, GoogleLoginClosedError };
+  return { pickLiteGoogleAccount: g.pick, forgetGoogleToken: g.forget, storedGoogleToken: () => 'tok-new', GoogleAuthError, GoogleLoginClosedError };
 });
+vi.mock('./liteHandoff', () => ({ canHandOff: h.can, handOffToSp5: h.hand }));
 vi.mock('../data/gcalOverlayStore', () => ({ wipeGcalCache: g.wipe }));
 vi.mock('./toast', () => ({ showToast: g.toast, showErrorToast: g.err }));
 
@@ -27,6 +30,8 @@ afterEach(() => {
   localStorage.clear();
   for (const f of Object.values(g)) f.mockClear();
   g.pick.mockReset();
+  h.can.mockReset().mockReturnValue(false);
+  h.hand.mockReset().mockReturnValue(true);
 });
 
 describe('SPL5 계정 칸', () => {
@@ -75,6 +80,35 @@ describe('SPL5 계정 칸', () => {
     expect(g.wipe).toHaveBeenCalledWith('lite');
     expect(q('[data-account]')?.title).toContain('new@school.kr');
     expect(g.toast.mock.calls[0][0]).toContain('new@school.kr');
+  });
+
+  it('운영 사이트 안 SPL5: 고른 계정을 SP5로 넘긴다 (승인 계정이면 SP5 · 아니면 SPL5로 돌아와 백업 계정만) · 맡기지 못하면 SPL5에 남는다', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    h.can.mockReturnValue(true);
+    g.pick.mockImplementation(async () => {
+      setLiteGoogleEmail('sp5@school.kr');
+      return 'sp5@school.kr';
+    });
+    render(<LiteAccountMenu />);
+    openPanel();
+    fireEvent.click(q('[data-account-switch]')!);
+    await waitFor(() => expect(h.hand).toHaveBeenCalledWith('tok-new', 'sp5@school.kr'));
+    expect(g.toast.mock.calls[0][0]).toContain('SP5 계정인지 확인');
+    // 사생활 보호 창 등으로 맡기지 못했다 - 넘어가지 않고 SPL5 안내
+    h.hand.mockReturnValue(false);
+    vi.setSystemTime(Date.now() + 1000);
+    openPanel();
+    fireEvent.click(q('[data-account-switch]')!);
+    await waitFor(() => expect(g.toast).toHaveBeenCalledTimes(2));
+    expect(g.toast.mock.calls[1][0]).toContain('sp5@school.kr 계정으로 로그인');
+    // 메일을 읽지 못한 계정은 넘기지 않는다
+    h.hand.mockClear();
+    g.pick.mockResolvedValueOnce('');
+    vi.setSystemTime(Date.now() + 1000);
+    openPanel();
+    fireEvent.click(q('[data-account-switch]')!);
+    await waitFor(() => expect(g.toast).toHaveBeenCalledTimes(3));
+    expect(h.hand).not.toHaveBeenCalled();
   });
 
   it('창을 닫으면 아무것도 바뀌지 않고 그렇다고 안내한다 (말없이 끝나지 않는다) · 막힘은 그 까닭을 안내', async () => {

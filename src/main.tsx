@@ -10,7 +10,9 @@ import { startInstall } from './app/install'
 import { flushPendingToast } from './app/toast'
 import { auth } from './data/firebase'
 import { autoSignIn } from './data/emulator'
-import { watchSession } from './data/session'
+import { useSession, watchSession } from './data/session'
+import { LITE } from './data/lite'
+import { hasLiteHandoff } from './app/liteHandoff'
 import { setMyHolidays, startHolidays } from './data/holidays'
 import { undoLast, watchUndoOwner } from './data/undo'
 import { setShortcutAction } from './app/keys'
@@ -32,6 +34,14 @@ setMyHolidays(useCommonSettings.getState().myHolidays)
 useCommonSettings.subscribe((s) => setMyHolidays(s.myHolidays))
 // 팝업이 막혀 리디렉션으로 돌아온 로그인을 마무리한다(구글 토큰을 챙긴다).
 finishRedirectLogin()
+// SPL5 계정 칸에서 고른 구글 계정으로 들어가 본다 - 승인 계정이면 SP5, 아니면 SPL5로 (P87 - app/liteHandoff, 맡긴 것이 있을 때만 받는다)
+if (!LITE && hasLiteHandoff()) {
+  useSession.setState({ handoff: true })
+  import('./features/auth/liteHandoff').then(
+    (m) => m.runLiteHandoff(),
+    () => useSession.setState({ handoff: false }),
+  )
+}
 // 점검용 에뮬레이터에서만 seed 계정으로 들어간다(운영 빌드에서는 통째로 빠진다).
 autoSignIn(auth)
 // 화면 밝기 (index.html이 먼저 붙인 것을 이어받고, '시스템 따라'면 기기 설정을 따라간다)

@@ -30,6 +30,8 @@ interface SessionState {
   pending?: SessionUser | null;
   gate?: 'checking' | 'blocked' | null;
   access?: Sp5Access | null;
+  /** SPL5 계정 칸에서 고른 구글 계정으로 들어가 보는 중(P87 - features/auth/liteHandoff) - 그동안 화면은 '확인하는 중' */
+  handoff?: boolean;
 }
 
 export const useSession = create<SessionState>(() => ({ loading: true, user: null, pending: null, gate: null, access: null }));
@@ -71,7 +73,7 @@ export function usePersonalSpaceId(): string | null {
 // ── SP5 사용 권한 문지기 (P65 - PLAN 5장 'P65·P66 정한 것' ⑥) ─────────────
 // 이 기기에서 들어온 적 있는 계정은 곧바로 들이고 뒤에서 다시 본다(첫 화면이 늦지 않게·끊겨도 쓰게). 빠졌으면 그때 권한 화면으로.
 const GATE_KEY = (uid: string) => `sp5-access:${uid}`;
-function recallGate(uid: string): 'ok' | 'blocked' | null {
+export function recallGate(uid: string): 'ok' | 'blocked' | null {
   try {
     const v = localStorage.getItem(GATE_KEY(uid));
     return v === 'ok' || v === 'blocked' ? v : null;
