@@ -1,4 +1,4 @@
-// SPL5 머리줄 계정 칸 (P87): 로그인 전 = '구글 계정으로 로그인'·SP5 로그인만 · 로그인 뒤 = 메일·다른 계정으로 바꾸기·로그아웃
+// SPL5 머리줄 계정 칸 (P87): 맨 위 SP5 계정으로 바꾸기 · 백업용 구글 계정 - 로그인 전 = '백업 계정 로그인' · 로그인 뒤 = 메일·백업 계정 바꾸기·백업 계정 로그아웃
 //   로그아웃 = 토큰·메일·받아 둔 구글 캘린더 일정만 잊는다 · 바꾸기 = 계정 고르기 창 · 다른 탭이 바꾸면 이 탭 토큰도 잊는다
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -30,19 +30,22 @@ afterEach(() => {
 });
 
 describe('SPL5 계정 칸', () => {
-  it('로그인 전: 사람 그림 · 구글 로그인 안 함 · 구글 계정으로 로그인 · SP5 로그인 · 로그아웃 없음', () => {
+  it('로그인 전: 사람 그림 · 맨 위 SP5 계정으로 바꾸기 · 백업용 구글 계정 · 백업 계정 로그인 · 로그아웃 없음', () => {
     render(<LiteAccountMenu />);
     expect(q('[data-account]')?.dataset.accountGoogle).toBe('off');
     expect(q('[data-account-panel]')).toBeNull();
     openPanel();
-    expect(q('[data-account-name]')).toHaveTextContent('구글 로그인 안 함');
-    expect(q('[data-account-switch]')).toHaveTextContent('구글 계정으로 로그인');
-    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 로그인 · 사용 신청');
+    expect(q('[data-account-name]')).toHaveTextContent('백업용 구글 계정');
+    expect(q('[data-account-email]')).toHaveTextContent('백업·첨부를 쓸 때 로그인합니다');
+    expect(q('[data-account-switch]')).toHaveTextContent('백업 계정 로그인');
+    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 계정으로 바꾸기');
+    // SP5 계정 자료를 보려는 사람이 먼저 보게 - 판 맨 위 (12-13 사용자 'SP5 계정으로 바꿨는데 그 계정 일정이 안 나온다')
+    expect(q('[data-account-panel]')?.firstElementChild).toBe(q('[data-account-sp5]'));
     expect(q('[data-account-sp5]')?.getAttribute('href')).toBe('/?sp5');
     expect(q('[data-logout]')).toBeNull();
   });
 
-  it('로그인 뒤: 메일 첫 글자 · 메일 · 다른 계정으로 바꾸기 · 로그아웃 → 이 기기 구글 계정만 잊는다', () => {
+  it('로그인 뒤: 메일 첫 글자 · 메일 · 백업 계정 바꾸기 · 백업 계정 로그아웃 → 이 기기 구글 계정만 잊는다', () => {
     localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'teacher@school.kr');
     localStorage.setItem('sp5-mirror-keep', '그대로');
     render(<LiteAccountMenu />);
@@ -50,7 +53,8 @@ describe('SPL5 계정 칸', () => {
     expect(q('[data-account]')?.title).toContain('teacher@school.kr');
     openPanel();
     expect(q('[data-account-email]')).toHaveTextContent('teacher@school.kr');
-    expect(q('[data-account-switch]')).toHaveTextContent('다른 계정으로 바꾸기');
+    expect(q('[data-account-switch]')).toHaveTextContent('백업 계정 바꾸기');
+    expect(q('[data-logout]')).toHaveTextContent('백업 계정 로그아웃');
     fireEvent.click(q('[data-logout]')!);
     expect(g.forget).toHaveBeenCalled();
     expect(g.wipe).toHaveBeenCalledWith('lite');
@@ -75,6 +79,7 @@ describe('SPL5 계정 칸', () => {
     expect(g.wipe).toHaveBeenCalledWith('lite');
     expect(q('[data-account]')?.title).toContain('new@school.kr');
     expect(g.toast.mock.calls[0][0]).toContain('new@school.kr');
+    expect(g.toast.mock.calls[0][0]).toContain('이 기기 자료는 그대로');
   });
 
   it('창을 닫으면 아무것도 바뀌지 않고 그렇다고 안내한다 (말없이 끝나지 않는다) · 막힘은 그 까닭을 안내', async () => {
