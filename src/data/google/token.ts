@@ -166,12 +166,24 @@ async function scopeOfToken(token: string): Promise<string | null> {
   }
 }
 
-/** 라이트: 구글 토큰 창 (GIS) - 실패는 앱의 구글 오류로 */
-async function renewLiteToken(need: GoogleNeed): Promise<string> {
+/** 토큰의 계정 메일 (물어보지 못했으면 '') */
+async function emailOfToken(token: string): Promise<string> {
+  try {
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`);
+    if (!res.ok) return '';
+    const email = ((await res.json()) as { email?: string }).email;
+    return typeof email === 'string' && email.includes('@') ? email : '';
+  } catch {
+    return '';
+  }
+}
+
+/** 라이트: 구글 토큰 창 (GIS) - 실패는 앱의 구글 오류로. pick = 계정 고르기 창을 늘 (계정 칸 - P87) */
+async function renewLiteToken(need: GoogleNeed, pick = false): Promise<string> {
   const g = await import('./gis');
   let token: string;
   try {
-    token = (await g.requestGisToken(need)).token;
+    token = (await g.requestGisToken(need, { pick })).token;
   } catch (e) {
     const fail = e instanceof g.GisError ? e.fail : 'unknown';
     if (fail === 'blocked') throw new GooglePopupBlockedError();
@@ -184,12 +196,21 @@ async function renewLiteToken(need: GoogleNeed): Promise<string> {
   }
   keepGoogleToken(token);
   // 다음 창에서 계정 고르기를 건너뛰려고 메일만 - 기다리지 않고, 실패해도 받은 토큰은 그대로
-  void Promise.resolve()
-    .then(() => fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`))
-    .then((r) => (r?.ok ? (r.json() as Promise<{ email?: string }>) : null))
-    .then((info) => g.rememberGoogleEmail(info?.email))
-    .catch(() => {});
+  if (!pick) void emailOfToken(token).then((email) => g.rememberGoogleEmail(email));
   return token;
+}
+
+/**
+ * 라이트 계정 칸 '다른 계정으로 바꾸기'·'구글 계정으로 로그인' (P87): 계정 고르기 창을 늘 띄워 드라이브 토큰을 받는다 → 이 기기 구글 계정이 그 계정이 된다.
+ * ⚠️ 누른 자리에서 곧바로 부른다. 돌려주는 것 = 고른 계정 메일(읽지 못했으면 '' - 계정 칸은 로그인 안 함으로 보이고 다음 구글 일에서 다시 읽는다).
+ * 창을 닫거나 막히면 GoogleAuthError - 앞 계정·토큰은 그대로다.
+ */
+export async function pickLiteGoogleAccount(): Promise<string> {
+  const token = await renewLiteToken('drive', true);
+  const email = await emailOfToken(token);
+  const { setLiteGoogleEmail } = await import('./liteAccount');
+  setLiteGoogleEmail(email);
+  return email;
 }
 
 /** 로그인 창을 띄워 토큰을 받는다. ⚠️ 누른 자리에서 곧바로 부른다(앞에 await를 두면 브라우저가 막는다). need = 물을 권한(드라이브는 늘 함께) */

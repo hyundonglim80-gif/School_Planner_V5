@@ -7,10 +7,12 @@
 //     그 번호의 '승인된 자바스크립트 원본'에 라이트 주소가 있어야 창이 열린다(구글 클라우드 콘솔 - 개발자).
 //   - 권한은 쓸 때 더한다: 드라이브(앱이 만든 파일)·메일 주소 먼저, 캘린더·시트는 그 기능을 처음 쓸 때
 //     (include_granted_scopes - 받은 토큰이 전에 허락한 권한도 담는다). 캘린더·시트는 구글이 '민감'으로 보는 권한이라 처음부터 묻지 않는다.
-//   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고만 이 기기에 둔다(hint).
+//   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고(hint)·머리줄 계정 칸에 보이려고(P87) 이 기기에 둔다(./liteAccount).
+//     계정 칸 '다른 계정으로 바꾸기'는 hint 없이 계정 고르기 창(pick)을 늘 띄운다.
 //   - 로그인 도구(accounts.google.com/gsi/client)는 처음 구글 일을 할 때 받는다 - 라이트는 열 때 밖으로 나가지 않는다.
 
 import { hasScope, NEED_SCOPES, type GoogleNeed } from './scopes';
+import { liteGoogleEmail, setLiteGoogleEmail } from './liteAccount';
 
 export const LITE_GOOGLE_CLIENT_ID = '906471951519-dbfvjplt9ule9gaau27mnqmkhqag3j4n.apps.googleusercontent.com';
 
@@ -79,36 +81,23 @@ export function loadGis(): Promise<void> {
   return loading;
 }
 
-const HINT_KEY = 'sp5-lite-google-email';
-
-function storedHint(): string | undefined {
-  try {
-    return localStorage.getItem(HINT_KEY) || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** 다음 창에서 이 계정을 먼저 (토큰 정보의 메일) */
+/** 다음 창에서 이 계정을 먼저 (토큰 정보의 메일 - 계정 칸에도 보인다) */
 export function rememberGoogleEmail(email: unknown) {
-  if (typeof email !== 'string' || !email.includes('@')) return;
-  try {
-    localStorage.setItem(HINT_KEY, email);
-  } catch {
-    /* 시크릿 모드 등 - 다음 창에서 계정을 다시 고른다 */
-  }
+  // 메일을 읽지 못했으면 그대로 둔다 (지우기는 계정 칸 로그아웃만)
+  if (typeof email === 'string' && email.includes('@')) setLiteGoogleEmail(email);
 }
 
 /**
  * 토큰 창을 연다 - ⚠️ 사용자가 방금 누른 때만(브라우저가 창을 막는다). 도구가 아직 없으면 받고 연다(크롬은 누른 뒤 몇 초까지 창을 연다).
  * 돌려준 토큰은 그 일의 권한을 담았다 - 사용자가 권한 칸을 빼면 GisError 'scope'.
+ * pick = 계정 칸 '다른 계정으로 바꾸기'·'구글 계정으로 로그인'(P87): 기억한 계정을 건너뛰지 않고 계정 고르기 창을 늘 띄운다.
  */
-export async function requestGisToken(need: GoogleNeed): Promise<{ token: string; scope: string }> {
+export async function requestGisToken(need: GoogleNeed, opts: { pick?: boolean } = {}): Promise<{ token: string; scope: string }> {
   await loadGis();
   const oauth2 = gis()!.accounts!.oauth2;
   return new Promise((resolve, reject) => {
     const scope = [...new Set([...BASE_SCOPES, NEED_SCOPES[need]])].join(' ');
-    const hint = storedHint();
+    const hint = opts.pick ? undefined : liteGoogleEmail() || undefined;
     const client = oauth2.initTokenClient({
       client_id: LITE_GOOGLE_CLIENT_ID,
       scope,
@@ -124,6 +113,6 @@ export async function requestGisToken(need: GoogleNeed): Promise<{ token: string
         reject(new GisError(type === 'popup_failed_to_open' ? 'blocked' : type === 'popup_closed' ? 'closed' : 'unknown', e?.message || type));
       },
     });
-    client.requestAccessToken({ prompt: '', hint });
+    client.requestAccessToken({ prompt: opts.pick ? 'select_account' : '', hint });
   });
 }
