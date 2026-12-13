@@ -37,7 +37,7 @@ vi.mock('../../data/google/token', () => ({ keepGoogleToken: t.keep }));
 vi.mock('../../app/toast', () => ({ showToast: t.toast, showToastAfterReload: t.later }));
 vi.mock('../../app/appRoute', () => ({ LITE_PATH: '/lite/', rememberApp: t.remember }));
 
-const { pageNav, runLiteHandoff, waitGate, isNewUser } = await import('./liteHandoff');
+const { pageNav, runLiteHandoff, waitGate, isNewUser, takeLiteHandoff, HANDOFF_TTL_MS } = await import('./liteHandoff');
 const { useSession } = await import('../../data/session');
 const { HANDOFF_KEY } = await import('../../app/liteHandoff');
 
@@ -149,6 +149,23 @@ describe('SPL5에서 넘긴 계정으로 SP5에', () => {
     await runLiteHandoff();
     expect(useSession.getState().handoff).toBe(false);
     expect(replaced).toBeNull();
+  });
+
+  it('맡긴 것은 한 번만 꺼낸다 (새로고침에 다시 넘기지 않는다) · 오래된 것(뒤로 가기로 다시 연 SP5)·깨진 것은 버린다', () => {
+    const at = Date.parse('2026-12-13T10:00:00');
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ token: 'tok', email: 'a@b.kr', at }));
+    expect(takeLiteHandoff(at + 1000)).toEqual({ token: 'tok', email: 'a@b.kr', at });
+    expect(sessionStorage.getItem(HANDOFF_KEY)).toBeNull();
+    expect(takeLiteHandoff(at + 1000)).toBeNull();
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ token: 'tok', email: 'a@b.kr', at }));
+    expect(takeLiteHandoff(at + HANDOFF_TTL_MS + 1)).toBeNull();
+    expect(sessionStorage.getItem(HANDOFF_KEY)).toBeNull();
+    sessionStorage.setItem(HANDOFF_KEY, '{망가진');
+    expect(takeLiteHandoff(at)).toBeNull();
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ email: 'a@b.kr', at }));
+    expect(takeLiteHandoff(at)).toBeNull();
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ token: 'tok', at }));
+    expect(takeLiteHandoff(at + 1000)).toEqual({ token: 'tok', email: '', at });
   });
 
   it('처음 만든 로그인 기록 = 만든 때와 마지막 로그인 때가 같다 · 모르면 아니다', () => {
