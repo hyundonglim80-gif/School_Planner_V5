@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../firebase', () => ({ auth: { currentUser: null }, GOOGLE_SCOPES: [] }));
 vi.mock('../lite', async (orig) => ({ ...(await orig<typeof import('../lite')>()), LITE: true }));
-const gis = vi.hoisted(() => ({ next: null as null | (() => Promise<{ token: string; scope: string }>), needs: [] as string[], picks: [] as boolean[] }));
+const gis = vi.hoisted(() => ({ next: null as null | (() => Promise<{ token: string; scope: string }>), needs: [] as string[], picks: [] as boolean[], late: undefined as undefined | ((got: { token: string; scope: string }) => void) }));
 vi.mock('./gis', async (orig) => {
   const real = await orig<typeof import('./gis')>();
   return {
     ...real,
     loadGis: vi.fn(async () => {}),
     rememberGoogleEmail: vi.fn(),
-    requestGisToken: vi.fn(async (need: string, opts?: { pick?: boolean }) => {
+    requestGisToken: vi.fn(async (need: string, opts?: { pick?: boolean; late?: (got: { token: string; scope: string }) => void }) => {
       gis.needs.push(need);
+      gis.late = opts?.late;
       gis.picks.push(!!opts?.pick);
       return gis.next ? gis.next() : { token: `gis-${need}`, scope: real.NEED_SCOPES[need as 'drive'] };
     }),
@@ -30,6 +31,7 @@ beforeEach(() => {
   gis.next = null;
   gis.needs = [];
   gis.picks = [];
+  gis.late = undefined;
   localStorage.removeItem(LITE_GOOGLE_EMAIL_KEY);
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
@@ -115,6 +117,29 @@ describe('라이트 계정 칸 - 다른 계정으로 바꾸기 (P87)', () => {
     await expect(pickLiteGoogleAccount()).rejects.toBeInstanceOf(GoogleLoginClosedError);
     expect(liteGoogleEmail()).toBe('old@school.kr');
     expect(sessionStorage.getItem('sp5-google-token')).toBe('old-token');
+  });
+
+  it('구글이 창 닫힘을 먼저 알린 뒤 고른 계정 토큰이 오면 그 계정으로 바꾸고 알린다 (12-13)', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    keepGoogleToken('old-token');
+    gis.next = () => Promise.reject(new GisError('closed'));
+    const onLate = vi.fn();
+    await expect(pickLiteGoogleAccount(onLate)).rejects.toBeInstanceOf(GoogleLoginClosedError);
+    expect(liteGoogleEmail()).toBe('old@school.kr');
+    fetchMock.mockResolvedValue(info('email', 'new@school.kr'));
+    gis.late!({ token: 'late-token', scope: 'email' });
+    await vi.waitFor(() => expect(onLate).toHaveBeenCalledWith('new@school.kr'));
+    expect(sessionStorage.getItem('sp5-google-token')).toBe('late-token');
+    expect(liteGoogleEmail()).toBe('new@school.kr');
+  });
+
+  it('일반 구글 일에서 늦게 온 토큰도 챙긴다 (다음 일은 창 없이 - 계정 칸 메일은 기억만)', async () => {
+    gis.next = () => Promise.reject(new GisError('closed'));
+    await expect(renewGoogleToken('drive')).rejects.toBeInstanceOf(GoogleLoginClosedError);
+    fetchMock.mockResolvedValue(info(NEED_SCOPES.drive, 'me@school.kr'));
+    gis.late!({ token: 'late-drive', scope: NEED_SCOPES.drive });
+    expect(sessionStorage.getItem('sp5-google-token')).toBe('late-drive');
+    await vi.waitFor(() => expect(rememberGoogleEmail).toHaveBeenCalledWith('me@school.kr'));
   });
 
   it('메일을 읽지 못하면 계정 칸은 로그인 안 함으로 (앞 계정 메일을 남기지 않는다)', async () => {
