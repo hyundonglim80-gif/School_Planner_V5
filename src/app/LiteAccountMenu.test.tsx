@@ -1,6 +1,6 @@
 // SPL5 머리줄 계정 칸 (P87): 로그인 전 = '구글 계정으로 로그인'·SP5 로그인만 · 로그인 뒤 = 메일·다른 계정으로 바꾸기·로그아웃
 //   로그아웃 = 토큰·메일·받아 둔 구글 캘린더 일정만 잊는다 · 바꾸기 = 계정 고르기 창 · 다른 탭이 바꾸면 이 탭 토큰도 잊는다
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import LiteAccountMenu from './LiteAccountMenu';
 import { LITE_GOOGLE_EMAIL_KEY, setLiteGoogleEmail } from '../data/google/liteAccount';
@@ -17,7 +17,12 @@ vi.mock('./toast', () => ({ showToast: g.toast, showErrorToast: g.err }));
 const q = (s: string) => document.querySelector<HTMLElement>(s);
 const openPanel = () => fireEvent.click(q('[data-account]')!);
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-13T10:00:00'));
+});
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   localStorage.clear();
   for (const f of Object.values(g)) f.mockClear();
@@ -79,14 +84,48 @@ describe('SPL5 계정 칸', () => {
     render(<LiteAccountMenu />);
     openPanel();
     fireEvent.click(q('[data-account-switch]')!);
-    await waitFor(() => expect(q('[data-account-switch]')?.getAttribute('aria-busy')).toBe('false'));
+    await waitFor(() => expect(g.toast).toHaveBeenCalled());
     expect(g.err).not.toHaveBeenCalled();
     expect(g.toast.mock.calls[0][0]).toContain('계정을 바꾸지 않았습니다');
     expect(g.wipe).not.toHaveBeenCalled();
     expect(q('[data-account-email]')).toHaveTextContent('old@school.kr');
     g.pick.mockRejectedValueOnce(new GoogleAuthError('팝업이 차단되었습니다.'));
+    vi.setSystemTime(Date.now() + 1000);
     fireEvent.click(q('[data-account-switch]')!);
     await waitFor(() => expect(g.err).toHaveBeenCalledWith('팝업이 차단되었습니다.'));
+  });
+
+  it('두 번 누르기는 0.8초만 막는다 - 구글 창이 끝을 알리지 않아도 다시 누를 수 있다', async () => {
+    g.pick.mockImplementation(() => new Promise(() => {})); // 대답이 오지 않는 창
+    render(<LiteAccountMenu />);
+    openPanel();
+    fireEvent.click(q('[data-account-switch]')!);
+    fireEvent.click(q('[data-account-switch]')!);
+    expect(g.pick).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 1000);
+    fireEvent.click(q('[data-account-switch]')!);
+    expect(g.pick).toHaveBeenCalledTimes(2);
+  });
+
+  it('구글이 창 닫힘을 먼저 알린 뒤 고른 계정이 오면 그때 그 계정으로 바꾼다', async () => {
+    localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
+    const { GoogleLoginClosedError } = await import('../data/google/token');
+    let late: (email: string) => void = () => {};
+    g.pick.mockImplementation(async (onLate: (email: string) => void) => {
+      late = onLate;
+      throw new GoogleLoginClosedError();
+    });
+    render(<LiteAccountMenu />);
+    openPanel();
+    fireEvent.click(q('[data-account-switch]')!);
+    await waitFor(() => expect(g.toast).toHaveBeenCalledTimes(1));
+    act(() => {
+      setLiteGoogleEmail('new@school.kr');
+      late('new@school.kr');
+    });
+    expect(g.toast.mock.calls[1][0]).toContain('new@school.kr');
+    expect(g.wipe).toHaveBeenCalledWith('lite');
+    expect(q('[data-account]')?.title).toContain('new@school.kr');
   });
 
   it('다른 탭이 로그아웃하거나 계정을 바꾸면 이 탭 토큰도 잊고 계정 칸이 따라 바뀐다', () => {

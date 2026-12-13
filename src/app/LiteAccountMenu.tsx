@@ -5,7 +5,7 @@
 //   - SP5 로그인 · 사용 신청 = 환경설정 앱 탭 'SP5로 옮기기'와 같은 주소(app/appRoute SP5_LOGIN_URL)
 //   - 로그아웃 = 이 기기에서 구글 계정 연결만 끊는다(토큰·메일·받아 둔 구글 캘린더 일정) - 이 기기 자료(일정·메모…)는 그대로(본 저장소다 - CLAUDE.md 3장)
 // Header가 라이트에서만 나눠 받는다 - SP5 앱 파일에서는 받지 않는다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { SP5_LOGIN_URL } from './appRoute';
 import { showErrorToast, showToast } from './toast';
 import { LITE_PAGES, LITE_UID } from '../data/lite';
@@ -32,7 +32,8 @@ function forgetGoogleAccount() {
 export default function LiteAccountMenu() {
   const { open, setOpen, ref } = useDropdown();
   const email = useLiteGoogleEmail();
-  const [busy, setBusy] = useState(false);
+  // 두 번 누르기는 때(0.8초)로 막는다 - 구글 창이 끝을 알리지 않으면 대답을 기다리는 잠금은 영영 풀리지 않는다(CLAUDE.md 2장)
+  const lastPick = useRef(0);
   // 다른 탭이 로그아웃하거나 계정을 바꾸면 이 탭의 토큰도 잊는다 (토큰은 탭마다 - 다음 구글 일에서 바뀐 계정으로 다시 받는다)
   useEffect(() => onOtherTabGoogleAccount(forgetGoogleToken), []);
   // 구글 로그인 도구는 판을 열 때 미리 받지 않는다 - 라이트는 구글 일을 누르기 전에는 밖으로 나가지 않는다(inspect-lite).
@@ -40,28 +41,30 @@ export default function LiteAccountMenu() {
 
   const title = email ? `구글 계정: ${email}` : '구글 계정 (로그인하지 않음)';
 
+  /** 고른 계정이 이 기기 계정이 됐다 - 다른 계정이면 앞 계정에서 받아 둔 구글 캘린더 일정은 지운다 (다음에 볼 때 새 계정으로 받는다) */
+  const picked = (before: string, now: string) => {
+    if (before && now !== before) void wipeGcalCache(LITE_UID);
+    setOpen(false);
+    showToast(now ? `${now} 계정으로 로그인했습니다.` : '구글 계정으로 로그인했습니다.');
+  };
+
   // 계정 고르기 창 - ⚠️ 누른 자리에서 곧바로 (앞에 await를 두면 브라우저가 창을 막는다)
   const pick = async () => {
-    if (busy) return;
-    setBusy(true);
+    const at = Date.now();
+    if (at - lastPick.current < 800) return;
+    lastPick.current = at;
     const before = liteGoogleEmail();
     try {
-      const now = await pickLiteGoogleAccount();
-      // 다른 계정이면 앞 계정에서 받아 둔 구글 캘린더 일정은 지운다 (다음에 볼 때 새 계정으로 받는다)
-      if (before && now !== before) void wipeGcalCache(LITE_UID);
-      setOpen(false);
-      showToast(now ? `${now} 계정으로 로그인했습니다.` : '구글 계정으로 로그인했습니다.');
+      // 구글이 '창 닫힘'을 먼저 알린 뒤 고른 계정이 오면 그때 바꾼다 (12-13 사용자 '다른 계정으로 바꾸기가 안 됨')
+      picked(before, await pickLiteGoogleAccount((late) => picked(before, late)));
     } catch (e) {
-      // 창을 닫았다 - 앞 계정 그대로. 말없이 끝내지 않는다(12-13 사용자 '계정 변경이 안 됨': 구글이 주소를 막으면(400 origin_mismatch)
-      // 그 창을 닫는 것밖에 없어, 앱이 아무것도 하지 않은 것처럼 보였다 - PLAN 5장 'P87 정한 것')
+      // 창을 닫았다 - 앞 계정 그대로. 말없이 끝내지 않는다(12-13 사용자 '계정 변경이 안 됨' - 앱이 아무것도 하지 않은 것처럼 보였다 - PLAN 5장 'P87 정한 것')
       if (e instanceof GoogleLoginClosedError) {
         showToast('구글 창이 닫혀 계정을 바꾸지 않았습니다.', 3500);
         return;
       }
       if (e instanceof GoogleAuthError) showErrorToast(e.message);
       else showErrorToast('구글 로그인을 하지 못했습니다. 다시 해 주세요.', e);
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -105,10 +108,9 @@ export default function LiteAccountMenu() {
             <button
               type="button"
               data-account-switch
-              aria-busy={busy}
               onClick={() => void pick()}
               title="구글 계정 고르기 창이 뜹니다 - 고른 계정으로 드라이브 백업·첨부를 씁니다"
-              className={`${ITEM} hover:text-primary ${busy ? 'opacity-60' : ''}`}
+              className={`${ITEM} hover:text-primary`}
             >
               <Icon name="refresh-cw" /> {email ? '다른 계정으로 바꾸기' : '구글 계정으로 로그인'}
             </button>

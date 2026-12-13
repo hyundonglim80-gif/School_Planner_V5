@@ -7,8 +7,8 @@
 //     그 번호의 '승인된 자바스크립트 원본'에 라이트 주소가 있어야 창이 열린다(구글 클라우드 콘솔 - 개발자).
 //   - 권한은 쓸 때 더한다: 드라이브(앱이 만든 파일)·메일 주소 먼저, 캘린더·시트는 그 기능을 처음 쓸 때
 //     (include_granted_scopes - 받은 토큰이 전에 허락한 권한도 담는다). 캘린더·시트는 구글이 '민감'으로 보는 권한이라 처음부터 묻지 않는다.
-//   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고(hint)·머리줄 계정 칸에 보이려고(P87) 이 기기에 둔다(./liteAccount).
-//     계정 칸 '다른 계정으로 바꾸기'는 hint 없이 계정 고르기 창(pick)을 늘 띄운다.
+//   - 메일 주소는 다음 창의 계정 고르기를 건너뛰려고(login_hint)·머리줄 계정 칸에 보이려고(P87) 이 기기에 둔다(./liteAccount).
+//     계정 칸 '다른 계정으로 바꾸기'는 login_hint 없이 계정 고르기 창(pick)을 늘 띄운다 - 메일만 받으면 바뀐다(드라이브 권한은 쓸 때).
 //   - 로그인 도구(accounts.google.com/gsi/client)는 처음 구글 일을 할 때 받는다 - 라이트는 열 때 밖으로 나가지 않는다.
 
 import { hasScope, NEED_SCOPES, type GoogleNeed } from './scopes';
@@ -43,7 +43,7 @@ interface TokenResponse {
   error_description?: string;
 }
 interface TokenClient {
-  requestAccessToken(opts?: { prompt?: string; hint?: string }): void;
+  requestAccessToken(opts?: { prompt?: string; login_hint?: string }): void;
 }
 interface Gis {
   accounts: {
@@ -52,7 +52,7 @@ interface Gis {
         client_id: string;
         scope: string;
         include_granted_scopes?: boolean;
-        hint?: string;
+        login_hint?: string;
         callback: (r: TokenResponse) => void;
         error_callback?: (e: { type?: string; message?: string }) => void;
       }): TokenClient;
@@ -92,27 +92,44 @@ export function rememberGoogleEmail(email: unknown) {
  * 돌려준 토큰은 그 일의 권한을 담았다 - 사용자가 권한 칸을 빼면 GisError 'scope'.
  * pick = 계정 칸 '다른 계정으로 바꾸기'·'구글 계정으로 로그인'(P87): 기억한 계정을 건너뛰지 않고 계정 고르기 창을 늘 띄운다.
  */
-export async function requestGisToken(need: GoogleNeed, opts: { pick?: boolean } = {}): Promise<{ token: string; scope: string }> {
+export async function requestGisToken(
+  need: GoogleNeed,
+  opts: { pick?: boolean; late?: (got: { token: string; scope: string }) => void } = {},
+): Promise<{ token: string; scope: string }> {
   await loadGis();
   const oauth2 = gis()!.accounts!.oauth2;
   return new Promise((resolve, reject) => {
     const scope = [...new Set([...BASE_SCOPES, NEED_SCOPES[need]])].join(' ');
-    const hint = opts.pick ? undefined : liteGoogleEmail() || undefined;
+    // login_hint (옛 이름 hint는 구글이 그만 쓰라고 한다)
+    const login_hint = opts.pick ? undefined : liteGoogleEmail() || undefined;
+    // 한 번 끝낸 뒤 오는 대답 (12-13 사용자 '다른 계정으로 바꾸기가 안 됨'): 구글이 '창 닫힘'을 먼저 알린 뒤에
+    // 고른 계정의 토큰이 올 수 있다(다른 계정 로그인 단계로 넘어가는 동안 창이 닫힌 것처럼 보인다) - 그 토큰을 버리지 않고 late로
+    let settled = false;
     const client = oauth2.initTokenClient({
       client_id: LITE_GOOGLE_CLIENT_ID,
       scope,
       include_granted_scopes: true,
-      hint,
+      login_hint,
       callback: (r) => {
-        if (r.error || !r.access_token) return reject(new GisError(r.error === 'access_denied' ? 'denied' : 'unknown', r.error_description || r.error));
-        if (!hasScope(r.scope, need)) return reject(new GisError('scope', r.scope));
-        resolve({ token: r.access_token, scope: r.scope ?? '' });
+        const token = r.error ? undefined : r.access_token;
+        // 계정 고르기(pick)는 메일만 있으면 된다 - 새 계정 동의 창에서 드라이브 칸을 체크하지 않아도 계정은 바뀌고, 드라이브는 쓸 때 다시 묻는다
+        const usable = !!token && (opts.pick || hasScope(r.scope, need));
+        if (settled) {
+          if (usable) opts.late?.({ token: token!, scope: r.scope ?? '' });
+          return;
+        }
+        settled = true;
+        if (!token) return reject(new GisError(r.error === 'access_denied' ? 'denied' : 'unknown', r.error_description || r.error));
+        if (!usable) return reject(new GisError('scope', r.scope));
+        resolve({ token, scope: r.scope ?? '' });
       },
       error_callback: (e) => {
+        if (settled) return;
+        settled = true;
         const type = e?.type ?? '';
         reject(new GisError(type === 'popup_failed_to_open' ? 'blocked' : type === 'popup_closed' ? 'closed' : 'unknown', e?.message || type));
       },
     });
-    client.requestAccessToken({ prompt: opts.pick ? 'select_account' : '', hint });
+    client.requestAccessToken({ prompt: opts.pick ? 'select_account' : '', login_hint });
   });
 }
