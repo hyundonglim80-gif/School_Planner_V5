@@ -72,7 +72,7 @@ describe('SPL5 계정 칸', () => {
     expect(g.toast.mock.calls[0][0]).toContain('new@school.kr');
   });
 
-  it('창을 닫으면 아무것도 바뀌지 않는다 (안내도 없다) · 막힘은 그 까닭을 안내', async () => {
+  it('창을 닫으면 아무것도 바뀌지 않고 그렇다고 안내한다 (말없이 끝나지 않는다) · 막힘은 그 까닭을 안내', async () => {
     localStorage.setItem(LITE_GOOGLE_EMAIL_KEY, 'old@school.kr');
     const { GoogleLoginClosedError, GoogleAuthError } = await import('../data/google/token');
     g.pick.mockRejectedValueOnce(new GoogleLoginClosedError());
@@ -81,6 +81,7 @@ describe('SPL5 계정 칸', () => {
     fireEvent.click(q('[data-account-switch]')!);
     await waitFor(() => expect(q('[data-account-switch]')?.getAttribute('aria-busy')).toBe('false'));
     expect(g.err).not.toHaveBeenCalled();
+    expect(g.toast.mock.calls[0][0]).toContain('계정을 바꾸지 않았습니다');
     expect(g.wipe).not.toHaveBeenCalled();
     expect(q('[data-account-email]')).toHaveTextContent('old@school.kr');
     g.pick.mockRejectedValueOnce(new GoogleAuthError('팝업이 차단되었습니다.'));

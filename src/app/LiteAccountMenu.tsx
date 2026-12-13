@@ -52,7 +52,12 @@ export default function LiteAccountMenu() {
       setOpen(false);
       showToast(now ? `${now} 계정으로 로그인했습니다.` : '구글 계정으로 로그인했습니다.');
     } catch (e) {
-      if (e instanceof GoogleLoginClosedError) return; // 창을 닫았다 - 앞 계정 그대로
+      // 창을 닫았다 - 앞 계정 그대로. 말없이 끝내지 않는다(12-13 사용자 '계정 변경이 안 됨': 구글이 주소를 막으면(400 origin_mismatch)
+      // 그 창을 닫는 것밖에 없어, 앱이 아무것도 하지 않은 것처럼 보였다 - PLAN 5장 'P87 정한 것')
+      if (e instanceof GoogleLoginClosedError) {
+        showToast('구글 창이 닫혀 계정을 바꾸지 않았습니다.', 3500);
+        return;
+      }
       if (e instanceof GoogleAuthError) showErrorToast(e.message);
       else showErrorToast('구글 로그인을 하지 못했습니다. 다시 해 주세요.', e);
     } finally {
