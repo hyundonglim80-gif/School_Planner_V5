@@ -53,6 +53,9 @@ function storedToken(): string {
   }
 }
 
+/** 이 탭에 챙겨 둔 토큰 (없으면 '') - SPL5 계정 칸이 고른 계정을 SP5로 넘길 때(app/liteHandoff) */
+export const storedGoogleToken = (): string => storedToken();
+
 /** 구글 로그인을 받지 못했다 (닫았거나 창이 열리지 못했다). 메시지를 그대로 사용자에게 보여 줘도 된다. */
 export class GoogleAuthError extends Error {
   constructor(message: string) {

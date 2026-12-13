@@ -28,6 +28,9 @@ export class GoogleAuthProvider {
   static credentialFromResult(): null {
     return null;
   }
+  static credential(): null {
+    return null;
+  }
 }
 
 export const onAuthStateChanged = (): (() => void) => {
@@ -40,3 +43,6 @@ export const signInWithRedirect = () => rejectNoServer('signInWithRedirect');
 export const reauthenticateWithPopup = () => rejectNoServer('reauthenticateWithPopup');
 export const signInWithEmailAndPassword = () => rejectNoServer('signInWithEmailAndPassword');
 export const signOut = (): Promise<void> => Promise.resolve();
+// SPL5가 넘긴 계정으로 SP5에 들어가기(features/auth/liteHandoff - P87)는 SP5 앱 파일에서만 돈다
+export const signInWithCredential = () => rejectNoServer('signInWithCredential');
+export const getAdditionalUserInfo = (): null => null;

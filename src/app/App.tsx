@@ -25,6 +25,8 @@ const WAIT = <p className="p-6 text-slate-500">불러오는 중…</p>;
 
 export default function App() {
   const loading = useSession((s) => s.loading);
+  // SPL5 계정 칸에서 고른 계정으로 들어가 보는 중 (P87 - features/auth/liteHandoff) - 로그인·권한 화면이 잠깐 비치지 않게
+  const handoff = useSession((s) => s.handoff);
   // 화면 구석 빌드 번호 (P59-3 - 환경설정 앱 탭에서 끈다)
   const buildId = useScreenPrefs((s) => s.buildId);
   const user = useSession((s) => s.user);
@@ -48,9 +50,9 @@ export default function App() {
 
   return (
     <>
-      {loading ? (
+      {loading || handoff ? (
         <p data-session="loading" className="p-6 text-slate-500">
-          불러오는 중…
+          {handoff ? 'SP5 계정인지 확인하는 중…' : '불러오는 중…'}
         </p>
       ) : !user ? (
         pending ? (
