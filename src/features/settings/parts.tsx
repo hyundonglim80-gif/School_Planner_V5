@@ -40,7 +40,7 @@ const joinTips = (...tips: Array<string | undefined>): string | undefined => tip
 export function Section({ title, desc, tip, children, id, saved }: { title: string; desc?: ReactNode; tip?: string; children: ReactNode; id?: string; saved?: Saved }) {
   const hover = tip ?? (typeof desc === 'string' ? desc : undefined);
   return (
-    <div data-settings-section={id} title={hover} className="px-5 py-4 border-b border-slate-100 last:border-b-0">
+    <div data-settings-section={id} title={hover} className="px-5 py-4 border-b border-slate-100 last:border-b-0 scroll-mt-12">
       <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-black text-slate-800">
         <span>{glyphText(title)}</span>
         {saved && <SavedBadge saved={saved} />}
