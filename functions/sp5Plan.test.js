@@ -1,7 +1,7 @@
-// node --test functions/sp5Plan.test.js (npm run test:functions) - SP5 사용 신청 관리자 알림 셈 (P89-8)
+// node --test functions/sp5Plan.test.js (npm run test:functions) - SP5 사용 신청 관리자 알림 셈 (P89-8) · 승인 거둠 알림 셈 (P90)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewSp5Request, requestAtMs, sp5AdminRecipients, sp5RequestPushData } from './sp5Plan.js';
+import { isNewSp5Request, isSp5Revoke, requestAtMs, sp5AdminRecipients, sp5RequestPushData, sp5RevokedPushData } from './sp5Plan.js';
 import { isReservedDataKey } from './pushPlan.js';
 import { SUPER_ADMIN_EMAIL } from './accountPlan.js';
 
@@ -39,4 +39,25 @@ test('알림 data - 글자만 · 이름·메일 없음 · 기다리는 수는 1 
   assert.ok(Object.keys(d).every((k) => !isReservedDataKey(k)));
   assert.equal(sp5RequestPushData(0).count, '1');
   assert.equal(sp5RequestPushData(undefined).count, '1');
+});
+
+test('승인 거둠 (P90) - 승인 → 뺌·거절만', () => {
+  assert.equal(isSp5Revoke({ status: 'approved' }, { status: 'revoked' }), true);
+  assert.equal(isSp5Revoke({ status: 'approved' }, { status: 'denied' }), true);
+  assert.equal(isSp5Revoke({ status: 'approved', via: 'existing' }, { status: 'revoked', via: 'existing' }), true);
+});
+
+test('승인 거둠이 아닌 것 - 신청 거절·탈퇴(지움)·새 문서·다시 승인', () => {
+  assert.equal(isSp5Revoke({ status: 'requested' }, { status: 'denied' }), false);
+  assert.equal(isSp5Revoke({ status: 'approved' }, undefined), false);
+  assert.equal(isSp5Revoke(undefined, { status: 'revoked' }), false);
+  assert.equal(isSp5Revoke({ status: 'revoked' }, { status: 'approved' }), false);
+  assert.equal(isSp5Revoke({ status: 'revoked' }, { status: 'revoked' }), false);
+  assert.equal(isSp5Revoke({ status: 'approved' }, { status: 'approved' }), false);
+});
+
+test('승인 거둠 알림 data - 종류만 (메일·누가 뺐는지 없음)', () => {
+  const d = sp5RevokedPushData();
+  assert.deepEqual(d, { type: 'sp5-revoked' });
+  assert.ok(Object.keys(d).every((k) => !isReservedDataKey(k)));
 });

@@ -1,5 +1,5 @@
 // P65 SP5 사용 권한 흐름을 크롬으로: 승인 없는 새 계정 = 권한 화면 → 신청 → 관리자(?as=5) 안내·탭 점·승인 → 새 계정 화면이 저절로 열림 →
-//   빼기 → 다시 열면 '빠짐' 권한 화면 · seed 계정은 그대로 · 기다리는 동안 이 기기에 신청 메일(P89-8 'sp5-asked' - SPL5 계정 칸 '승인됐는지 확인'), 들어오면 걷음. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
+//   빼기 → 쓰던 화면이 곧바로 '⛔ SP5 사용 승인이 거절되었습니다' 권한 화면(P90) · 다시 열어도 '빠짐' · seed 계정은 그대로 · 기다리는 동안 이 기기에 신청 메일(P89-8 'sp5-asked' - SPL5 계정 칸 '승인됐는지 확인'), 들어오면 걷음. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
 //   npm run emu · npm run seed · npm run dev:emu 뒤에 node tools/inspect-sp5-access.mjs
 import { launch, newPage, open, report, SITE, sel, waitFor } from './lib/probe.mjs';
 
@@ -64,10 +64,16 @@ try {
   await n.page.waitForTimeout(2500);
   r.check(n.errors.length === 0, `화면 오류 없음 ${n.errors.join(' | ')}`);
 
-  r.section('빼면 다음에 열 때 막힌다');
+  r.section('빼면 쓰던 화면이 곧바로 권한 화면으로 (P90)');
   d.dialogs.answer = true;
   await d.page.locator(sel('sp5-revoke', email)).click();
   r.check(await waitFor(d.page.locator(sel('sp5-closed-toggle')), 8000), '거절·뺀 사람 줄');
+  r.check(await waitFor(n.page.locator(sel('sp5-gate', 'revoked')), 15000), "새로 열지 않아도 '빠짐' 권한 화면으로 바뀐다");
+  r.check(((await n.page.locator(sel('sp5-gate-head')).textContent()) ?? '').includes('SP5 사용 승인이 거절되었습니다'), "'⛔ SP5 사용 승인이 거절되었습니다' 제목");
+  r.check((await n.page.locator(sel('sp5-gate-status')).getAttribute('role')) === 'alert', '붉은 알림 상자 (role=alert)');
+  r.check((await n.page.locator(sel('session', 'signed-in')).count()) === 0, '껍데기는 닫힌다');
+  r.check(await waitFor(n.page.locator(sel('sp5-request')), 3000), '다시 신청할 수 있다');
+  await shot(n.page, 'sp5-gate-revoked.png');
   await n.page.reload();
   r.check(await waitFor(n.page.locator(sel('sp5-gate', 'revoked')), 20000), "다시 열면 '빠짐' 권한 화면");
   r.check(d.errors.length === 0, `관리자 화면 오류 없음 ${d.errors.join(' | ')}`);

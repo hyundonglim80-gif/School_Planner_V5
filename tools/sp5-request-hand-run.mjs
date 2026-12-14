@@ -4,7 +4,8 @@
 //   node tools/sp5-request-hand-run.mjs        (에뮬레이터 8080·9099가 켜져 있어야 한다 · functions/node_modules가 있어야 한다 - cd functions && npm ci)
 //
 // 관리자 둘(슈퍼 + 목록의 sp5-hand-admin)의 기기 토큰과 신청 문서를 심고: 새 신청 → 둘에게 한 번 · 같은 신청 다시 = 없음 · 승인 = 없음 ·
-// 거절 뒤 다시 신청 = 또 한 번 · 관리자 기기 토큰이 없으면 보내지 않음 · 신청한 사람이 관리자면 그 사람은 뺀다. 심은 것은 끝에 걷는다.
+// 거절 뒤 다시 신청 = 또 한 번 · 관리자 기기 토큰이 없으면 보내지 않음 · 신청한 사람이 관리자면 그 사람은 뺀다.
+// 승인 거둠(P90): 승인 → 뺌 = 그 사람 기기에만 한 번 · 같은 쓰기 다시 = 없음 · 승인 → 거절 = 또 한 번 · 신청 거절·탈퇴(지움) = 없음. 심은 것은 끝에 걷는다.
 import { createRequire } from 'node:module';
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -17,6 +18,7 @@ const SUPER = 'admin.schoolplanner@gmail.com';
 const ADMIN = 'sp5-hand-admin@example.test';
 const ADMIN_UID = 'sp5-hand-admin';
 const REQ = 'sp5-hand-req@example.test';
+const REQ_UID = 'sp5-hand-req';
 const SUPER_TOKEN_DOC = 'sp5-hand-super';
 
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -65,6 +67,8 @@ async function cleanup() {
   await db.recursiveDelete(doc(`spaces/u_${ADMIN_UID}`));
   if (superUid) await doc(`spaces/u_${superUid}/pushTokens/${SUPER_TOKEN_DOC}`).delete();
   await getAuth().deleteUser(ADMIN_UID).catch(() => {});
+  await db.recursiveDelete(doc(`spaces/u_${REQ_UID}`));
+  await getAuth().deleteUser(REQ_UID).catch(() => {});
 }
 
 // 슈퍼 계정은 seed가 만든다(없으면 만들고 끝에 그대로 둔다 - 다른 점검도 쓴다)
@@ -117,6 +121,39 @@ try {
   await write(REQ, { ...request(REQ, t2), status: 'revoked' }, request(REQ, t2 + 60_000));
   if (others === 0) eq('토큰 없음 = 보내지 않음', sent.length, 3);
   else out(`  (슈퍼 계정에 다른 기기 토큰 ${others}개가 있어 이 확인은 건너뜀)`);
+
+  part('승인을 거두면 그 사람 기기에만 한 번 (P90)');
+  await getAuth().createUser({ uid: REQ_UID, email: REQ, emailVerified: true });
+  await doc(`spaces/u_${REQ_UID}/pushTokens/t1`).set({ token: 'tok-req' });
+  const approved = { ...request(REQ, t2), status: 'approved', decidedBy: SUPER, decidedAt: Timestamp.fromMillis(t2 + 1000) };
+  const base = sent.length;
+  const revoked = { ...approved, status: 'revoked', decidedAt: Timestamp.fromMillis(t2 + 2000) };
+  await write(REQ, approved, revoked);
+  eq('한 번 보냄', sent.length, base + 1);
+  eq('그 사람 기기에만', sent[base]?.tokens, ['tok-req']);
+  eq('data = 종류만', sent[base]?.data, { type: 'sp5-revoked' });
+  check('보낸 표시 = 정한 때', (await doc(`v5sp5Push/${REQ}`).get()).data()?.revokedAtMs === t2 + 2000);
+
+  part('같은 쓰기가 다시 와도(트리거 두 번) 보내지 않는다');
+  await v5Sp5RequestPush.run({ params: { id: REQ }, data: { before: { exists: true, data: () => approved }, after: { exists: true, data: () => revoked } } });
+  eq('그대로', sent.length, base + 1);
+
+  part('다시 승인 = 없음 · 그 뒤 거절 = 또 한 번');
+  const again = { ...approved, decidedAt: Timestamp.fromMillis(t2 + 3000) };
+  await write(REQ, revoked, again);
+  eq('다시 승인 = 없음', sent.length, base + 1);
+  await write(REQ, again, { ...again, status: 'denied', decidedAt: Timestamp.fromMillis(t2 + 4000) });
+  eq('승인 → 거절 = 또 한 번', sent.length, base + 2);
+  eq('그 사람 기기에만', sent[base + 1]?.tokens, ['tok-req']);
+
+  part('신청 거절·탈퇴(지움)는 이 알림이 아니다');
+  await write(REQ, { ...again, status: 'denied' }, request(REQ, t2 + 5000));
+  const afterAsk = sent.length;
+  await write(REQ, request(REQ, t2 + 5000), { ...request(REQ, t2 + 5000), status: 'denied', decidedBy: SUPER, decidedAt: Timestamp.fromMillis(t2 + 6000) });
+  check('신청 거절 = 그 사람 기기에 없음', sent.slice(afterAsk).every((x) => !x.tokens.includes('tok-req')), sent.slice(afterAsk));
+  const beforeLeave = sent.length;
+  await write(REQ, { ...approved, decidedAt: Timestamp.fromMillis(t2 + 7000) }, undefined);
+  eq('탈퇴(지움) = 없음', sent.length, beforeLeave);
 } catch (e) {
   fails++;
   out(`  ✗ 손 실행 중 오류: ${e?.stack || e}`);

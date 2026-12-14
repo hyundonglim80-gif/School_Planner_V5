@@ -56,7 +56,7 @@ export default function Sp5AccessSection() {
     void run(() => decideSp5(a.email, 'denied', me), `${a.email}의 신청을 거절했습니다.`, '거절하지 못했습니다');
   };
   const revoke = (a: Sp5Access) => {
-    if (!window.confirm(`${a.email}의 SP5 사용 권한을 뺄까요?\n그 계정은 서버 자료를 쓰지 못하고, 다음에 앱을 열면 권한 화면이 뜹니다(자료는 지우지 않습니다).`)) return;
+    if (!window.confirm(`${a.email}의 SP5 사용 권한을 뺄까요?\n그 계정은 서버 자료를 쓰지 못하고, 곧바로 권한 화면이 뜹니다(알림을 켠 기기에는 알림 · 자료는 지우지 않습니다).`)) return;
     void run(() => decideSp5(a.email, 'revoked', me), `${a.email}의 SP5 사용 권한을 뺐습니다.`, '빼지 못했습니다');
   };
   const grant = () => {
@@ -78,7 +78,7 @@ export default function Sp5AccessSection() {
     <Section
       id="sp5-access"
       title="🙋 SP5 사용 권한"
-      desc="승인한 계정만 SP5 서버를 씁니다(빼도 자료는 그대로). 새 신청은 알림을 켠 관리자 기기에 알립니다."
+      desc="승인한 계정만 SP5 서버를 씁니다(빼도 자료는 그대로). 새 신청은 관리자 기기에, 뺀 것은 그 사람 기기에 알립니다(알림을 켠 기기)."
     >
       <div data-sp5-access-section>
         {list === null && !failed && <p className="text-xs text-slate-500">읽는 중…</p>}

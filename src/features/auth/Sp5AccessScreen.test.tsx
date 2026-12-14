@@ -55,6 +55,32 @@ describe('SP5 사용 권한 화면 (P65)', () => {
     }
   });
 
+  it("승인을 거두면 붉은 상자 '⛔ SP5 사용 승인이 거절되었습니다' + 정한 때 (P90) · 신청 거절도 같은 꼴", () => {
+    useSession.setState({
+      loading: false,
+      user: null,
+      pending: who,
+      gate: 'blocked',
+      access: { email: who.email, status: 'revoked', via: 'request', decidedAt: new Date(2026, 11, 15, 9, 5).getTime() },
+    });
+    const { container, unmount } = render(<Sp5AccessScreen />);
+    const box = container.querySelector('[data-sp5-gate-status]')!;
+    expect(box).toHaveAttribute('role', 'alert');
+    expect(container.querySelector('[data-sp5-gate-head]')).toHaveTextContent('⛔ SP5 사용 승인이 거절되었습니다 (12-15 09:05)');
+    expect(box).toHaveTextContent('자료는 지우지 않았고, 다시 신청할 수 있습니다');
+    unmount();
+    useSession.setState({ access: { email: who.email, status: 'denied', via: 'request' } });
+    const r = render(<Sp5AccessScreen />);
+    expect(r.container.querySelector('[data-sp5-gate-head]')).toHaveTextContent('⛔ SP5 사용 신청이 거절되었습니다');
+    expect(r.container.querySelector('[data-sp5-gate-status]')).toHaveTextContent('관리자가 신청을 받지 않았습니다');
+    r.unmount();
+    // 기다림은 붉은 상자가 아니다
+    useSession.setState({ access: { email: who.email, status: 'requested', via: 'request', at: 1 } });
+    const w = render(<Sp5AccessScreen />);
+    expect(w.container.querySelector('[data-sp5-gate-head]')).toBeNull();
+    expect(w.container.querySelector('[data-sp5-gate-status]')).not.toHaveAttribute('role');
+  });
+
   it('다른 계정으로 로그인 = 로그아웃', () => {
     useSession.setState({ loading: false, user: null, pending: who, gate: 'blocked', access: null });
     render(<Sp5AccessScreen />);
