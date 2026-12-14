@@ -1,4 +1,4 @@
-// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호 · ⚠️ 위험 구역(P88 전체 초기화).
+// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호 · ⚠️ 위험 구역(P88 전체 초기화·탈퇴).
 import { lazy, Suspense, useState } from 'react';
 import ResetSection from './ResetSection';
 import { installApp, useInstall } from '../../app/install';
@@ -60,7 +60,7 @@ function MirrorSection() {
 
 /**
  * ⚠️ 위험 구역 (P88 - 앱 탭 맨 아래, 붉은 테). 계정 칸(머리줄 사진) 메뉴에는 넣지 않는다 - 실수로 누르지 않게.
- * 🧹 전체 초기화(P88-1) - SPL5는 이 기기 자료만, 서버 계정이 없어 탈퇴할 것이 없다.
+ * 🧹 전체 초기화(P88-1) · 🚪 탈퇴(P88-2 - SP5만) - SPL5는 이 기기 자료만, 서버 계정이 없어 탈퇴할 것이 없다.
  */
 function DangerSection() {
   return (
@@ -77,6 +77,16 @@ function DangerSection() {
       >
         <Glyph e="🧹" /> 전체 초기화
       </button>
+      {!LITE && (
+        <button
+          type="button"
+          data-open-leave
+          onClick={() => openWindow('leaveAccount')}
+          className={`ml-2 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${BTN_DANGER}`}
+        >
+          <Glyph e="🚪" /> 탈퇴
+        </button>
+      )}
       {LITE && <p className="mt-2 text-xs text-slate-500">SPL5는 서버에 계정이 없어 탈퇴할 것이 없습니다 - 전체 초기화로 이 기기 자료를 지웁니다.</p>}
     </div>
   );

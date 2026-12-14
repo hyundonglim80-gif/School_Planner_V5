@@ -907,6 +907,11 @@ try {
     r.check(await has(sel('full-reset')), '🧹 전체 초기화 창 (흐름은 inspect-reset)');
     r.check(await q(sel('full-reset-go')).isDisabled(), "'초기화'를 적기 전에는 단추가 꺼져 있다");
     r.check((await count(sel('full-reset-backup'))) === 1 && (await count(sel('full-reset-google'))) === 1, '백업 파일 받기 · 구글 자료는 지우지 않는다는 안내');
+    // 🚪 탈퇴 (P88-2) - 같은 위험 구역, 창만 연다(지우는 흐름은 inspect-reset)
+    await win('settings', { tab: 'app' });
+    await q(sel('open-leave')).click();
+    r.check(await has(sel('leave-account')), '🚪 탈퇴 창 (흐름은 inspect-reset)');
+    r.check(await q(sel('leave-go')).isDisabled(), "'탈퇴'를 적기 전에는 단추가 꺼져 있다");
   });
 
   await topic('shortcuts', async () => {

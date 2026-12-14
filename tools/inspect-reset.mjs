@@ -4,12 +4,19 @@
 //      → 전체 초기화 → 다시 열림 + 안내 · 서버의 개인 공간 아래가 모두 비고(Claude 요청의 턴까지) 알림 기기·공간 문서(표시)·공유 그룹은 남는다
 //      · 설정은 처음 설정으로 · 이 기기 칸 설정은 지워지고 이어 주는 값은 남는다 · 같은 기기 다른 탭은 다시 열림 · 다른 기기는 비우고 다시 열림 + 안내
 //      · 그 뒤 처음 들어온 기기는 비우지 않는다
-//   2) SPL5 - 이 기기 자료(본 저장소)를 지우고 다시 연다 · 구글 연결 기억은 남는다 · 같은 기기 다른 탭도 · '탈퇴할 것이 없다' 한 줄
+//   2) SP5 🚪 탈퇴(P88-2) - 새 계정 + 친구 계정 · 내가 만든 그룹(친구가 구성원)·친구 그룹(내가 구성원, 내 글·친구 글)을 심고
+//      창에 내 그룹·사람 수 · '탈퇴'를 적어야 켜짐 · 함수가 '로그인 5분 지남'으로 거절하면 '구글 로그인 다시 하고 탈퇴' → 다시 로그인 → 탈퇴
+//      → 로그인 화면 + '탈퇴했습니다' · 서버에 내 것 0(개인 공간·내 그룹·친구 그룹의 내 칸·내 글·승인 기록·로그인 계정), 친구 것 그대로
+//      · 친구 화면에서 내 그룹이 사라진다 · 같은 메일로 다시 오면 SP5 승인 화면
+//      함수는 함수 에뮬레이터 없이 - 앱이 부르는 함수 주소를 가로채 이 점검이 functions/index.js v5DeleteAccount.run을 돌린다(로그인 표는 Auth 에뮬레이터로 확인).
+//      functions/node_modules가 있어야 한다(npm ci --prefix functions) · SKIP_LEAVE=1이면 건너뛴다
+//   3) SPL5 - 이 기기 자료(본 저장소)를 지우고 다시 연다 · 구글 연결 기억은 남는다 · 같은 기기 다른 탭도 · '탈퇴할 것이 없다' 한 줄
 //      (LITE_SITE가 없으면 라이트 개발 서버 5176을 스스로 띄우고 끝에 끈다 - inspect-lite와 같게 · SKIP_LITE=1이면 건너뛴다)
 //
 //   npm run emu · npm run seed · npm run dev:emu (켜 둔다) → node tools/inspect-reset.mjs
 // ⚠️ 에뮬레이터만. 계정은 그때 만든 새 계정이라 되돌릴 자료가 없다(심은 그룹은 끝에 지운다).
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
 import { approveNewAccount } from './lib/sp5Emu.mjs';
@@ -182,6 +189,7 @@ try {
   for (const x of [d1, d2, d3]) r.check(x.errors.length === 0, `화면 오류 0 (${x.errors.slice(0, 2).join(' / ')})`);
   await Promise.all([d1.ctx.close(), d2.ctx.close(), d3.ctx.close()]);
 
+  if (process.env.SKIP_LEAVE !== '1') await leaveSection();
   if (process.env.SKIP_LITE !== '1') await liteSection();
 } catch (e) {
   r.bad(`점검이 멈췄다: ${e?.stack ?? e}`);
@@ -190,6 +198,140 @@ try {
   await browser.close();
   r.done();
   process.exit();
+}
+
+// ── 🚪 탈퇴 (P88-2) ──
+async function leaveSection() {
+  r.section('SP5 - 🚪 탈퇴');
+  process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
+  process.env.GCLOUD_PROJECT ||= 'schoolplannerv3';
+  process.env.CLAUDE_GITHUB_TOKEN ||= 'fake';
+  process.env.CLAUDE_OWNER_EMAILS ||= 'nobody@example.test';
+  const { v5DeleteAccount } = await import('../functions/index.js');
+  const need = createRequire(new URL('../functions/package.json', import.meta.url));
+  const adminDb = need('firebase-admin/firestore').getFirestore();
+  const adminAuth = need('firebase-admin/auth').getAuth();
+  const FieldValue = need('firebase-admin/firestore').FieldValue;
+  const FN_URL = 'http://127.0.0.1:5001/schoolplannerv3/asia-northeast3/v5DeleteAccount';
+
+  const me = await makeAccount('leave');
+  const friend = await makeAccount('leavefr');
+  r.check(me.ok && friend.ok, '새 계정 둘 (나·친구)');
+  const sid = `u_${me.uid}`;
+  const stamp = Date.now().toString(36);
+  const myGroup = `g_leave${stamp}`;
+  const frGroup = `g_leavefr${stamp}`;
+  const tracked = (i) => ({ kind: 'note', date: DAY, text: `탈퇴 점검 메모 ${i}`, labelIds: [], order: `a${i}`, createdAt: Date.now(), authorId: me.uid, deletedAt: null, v: 1, updatedAt: FieldValue.serverTimestamp() });
+  await adminDb.doc(`spaces/${sid}`).set({ kind: 'personal', ownerId: me.uid, members: { [me.uid]: 'owner' }, updatedAt: FieldValue.serverTimestamp() });
+  for (let i = 0; i < 3; i++) await adminDb.doc(`spaces/${sid}/items/ln${i}`).set(tracked(i));
+  await adminDb.doc(`spaces/u_${friend.uid}`).set({ kind: 'personal', ownerId: friend.uid, members: { [friend.uid]: 'owner' }, updatedAt: FieldValue.serverTimestamp() });
+  const group = (name, owner, member) => ({ kind: 'group', name, ownerId: owner, members: { [owner]: 'owner', [member]: 'member' }, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), v: 1 });
+  await adminDb.doc(`spaces/${myGroup}`).set(group('탈퇴 점검 내 그룹', me.uid, friend.uid));
+  await adminDb.doc(`spaces/${myGroup}/items/g1`).set({ ...tracked(9), text: '내 그룹 메모' });
+  await adminDb.doc(`spaces/${frGroup}`).set(group('탈퇴 점검 친구 그룹', friend.uid, me.uid));
+  await adminDb.doc(`spaces/${frGroup}/people/${me.uid}`).set({ name: '나' });
+  const year = new Date(Date.now() + 365 * 24 * 3600_000);
+  await adminDb.doc(`v5Chat/${frGroup}/chatRooms/all`).set({ kind: 'all', lastId: 'm2', lastFrom: friend.uid, lastText: '친구 글', lastFromName: '친구', expireAt: year, v: 1 });
+  await adminDb.doc(`v5Chat/${frGroup}/chatRooms/all/chatMsgs/m1`).set({ from: me.uid, fromName: '나', text: '내 글', at: new Date(), expireAt: year, v: 1 });
+  await adminDb.doc(`v5Chat/${frGroup}/chatRooms/all/chatMsgs/m2`).set({ from: friend.uid, fromName: '친구', text: '친구 글', at: new Date(), expireAt: year, v: 1 });
+  undo.add(async () => {
+    for (const path of [`spaces/${sid}`, `spaces/u_${friend.uid}`, `spaces/${myGroup}`, `spaces/${frGroup}`, `v5Chat/${myGroup}`, `v5Chat/${frGroup}`]) await adminDb.recursiveDelete(adminDb.doc(path));
+    for (const email of [me.email, friend.email]) await adminDb.doc(`sp5Access/${email}`).delete();
+    for (const uid of [me.uid, friend.uid]) await adminAuth.deleteUser(uid).catch(() => {});
+    await adminAuth.getUserByEmail(me.email).then((u) => adminAuth.deleteUser(u.uid)).catch(() => {});
+  });
+
+  // 함수 가로채기 - 첫 번째는 '로그인 5분 지남'으로 거절(창의 다시 로그인 길), 그다음은 진짜 함수
+  const calls = [];
+  const route = async (rt) => {
+    const req = rt.request();
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+    if (req.method() === 'OPTIONS') return rt.fulfill({ status: 204, headers: cors });
+    calls.push(req.method());
+    const reply = (status, body) => rt.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (calls.length === 1) return reply(400, { error: { status: 'FAILED_PRECONDITION', message: '로그인한 지 5분이 지났습니다. 구글 로그인을 한 번 더 한 뒤 탈퇴해 주세요.', details: { reason: 'recent-login' } } });
+    try {
+      const token = (req.headers().authorization ?? '').replace(/^Bearer /, '');
+      const decoded = await adminAuth.verifyIdToken(token);
+      const result = await v5DeleteAccount.run({ auth: { uid: decoded.uid, token: decoded }, data: JSON.parse(req.postData() ?? '{}').data ?? {}, rawRequest: { headers: req.headers() } });
+      return reply(200, { result });
+    } catch (e) {
+      const err = e?.toJSON?.() ?? { status: 'INTERNAL', message: String(e?.message ?? e) };
+      return reply(e?.httpErrorCode?.status ?? 500, { error: err });
+    }
+  };
+
+  const fr = await newPage(browser);
+  await open(fr.page, `#/day/${DAY}`, { as: friend.who });
+  const frHas = (g) => fr.page.evaluate(async (x) => (await import(window.__appModule('/src/data/spaceChoice.ts'))).useMySpaces.getState().groups.some((y) => y.id === x), g);
+  r.check(await waitFor(() => frHas(myGroup), 10000), '친구 화면에 내 그룹이 보인다 (탈퇴 전)');
+
+  const m = await newPage(browser);
+  await m.page.route(FN_URL, route);
+  await open(m.page, `#/day/${DAY}`, { as: me.who });
+  r.check(await waitFor(async () => (await mirrorCount(m.page, sid)) >= 3, 15000), `내 자료를 받았다 (${await mirrorCount(m.page, sid)})`);
+  await m.page.evaluate(() => window.sp5.openWindow('settings', { tab: 'app' }));
+  await m.page.locator(sel('open-leave')).click();
+  r.check(await waitFor(m.page.locator(sel('leave-account'))), '🚪 탈퇴 창');
+  r.check(await waitFor(m.page.locator(`[data-leave-group="${myGroup}"]`), 8000), '내가 만든 그룹이 창에 보인다');
+  r.check(((await m.page.locator(`[data-leave-group="${myGroup}"]`).textContent()) ?? '').includes('나 말고 1명'), "그 그룹을 함께 쓰는 사람 수 ('나 말고 1명')");
+  r.check((await m.page.locator(`[data-leave-group="${frGroup}"]`).count()) === 0, '들어간 그룹은 그 목록에 없다');
+  r.check(await m.page.locator(sel('leave-go')).isDisabled(), "'탈퇴'를 적기 전에는 단추가 꺼져 있다");
+  await m.page.locator(sel('leave-word')).fill('탈퇴');
+  r.check(!(await m.page.locator(sel('leave-go')).isDisabled()), "'탈퇴'를 적으면 켜진다");
+  await m.page.locator(sel('leave-go')).click();
+  r.check(await waitFor(m.page.locator(sel('leave-reauth')), 15000), "함수가 '로그인 5분 지남'이면 '구글 로그인 다시 하고 탈퇴'");
+  r.check(((await m.page.locator(sel('full-reset-error')).textContent()) ?? '').includes('5분'), '까닭 한 줄 (5분)');
+  r.check((await adminDb.doc(`spaces/${sid}/items/ln0`).get()).exists, '거절된 동안 아무것도 지우지 않았다');
+  await markPage(m.page);
+  await m.page.locator(sel('leave-reauth')).click();
+  const gone = await waitFor(async () => {
+    try {
+      return (await m.page.evaluate(() => window.__beforeReset)) === undefined;
+    } catch {
+      return false;
+    }
+  }, 60000);
+  r.check(gone && calls.length === 2, `다시 로그인 → 탈퇴 → 다시 열림 (함수 부름 ${calls.length}번)`);
+  r.check(await waitFor(m.page.locator('[data-login-google]'), 20000), '로그인 화면');
+  r.check(await waitFor(toast(m.page, '탈퇴했습니다'), 8000), '안내: 탈퇴했습니다');
+  const leftKeys = await m.page.evaluate((u) => Object.keys(localStorage).filter((k) => /^sp5[-_]/.test(k) && (k.includes(u) || (k === 'sp5-settings-owner' && localStorage.getItem(k) === u))), me.uid);
+  r.check(leftKeys.length === 0, `이 기기에 그 계정 열쇠가 남지 않았다 (${leftKeys.join(', ')})`);
+
+  // 서버
+  r.check(!(await adminDb.doc(`spaces/${sid}`).get()).exists && (await adminDb.collection(`spaces/${sid}/items`).get()).empty, '서버: 내 개인 공간 문서·자료 0');
+  r.check(!(await adminDb.doc(`spaces/${myGroup}`).get()).exists && (await adminDb.collection(`spaces/${myGroup}/items`).get()).empty, '서버: 내가 만든 그룹 통째');
+  const frg = (await adminDb.doc(`spaces/${frGroup}`).get()).data();
+  r.check(frg && !(me.uid in frg.members) && frg.members[friend.uid] === 'owner', '서버: 친구 그룹에서 나만 빠짐');
+  const msgs = (await adminDb.collection(`v5Chat/${frGroup}/chatRooms/all/chatMsgs`).get()).docs.map((d) => d.id);
+  r.check(msgs.length === 1 && msgs[0] === 'm2', `서버: 친구 방의 내 글만 지움 (${msgs.join(',')})`);
+  r.check(!(await adminDb.doc(`sp5Access/${me.email}`).get()).exists && (await adminDb.doc(`sp5Access/${friend.email}`).get()).exists, '서버: 내 SP5 승인 기록만 지움');
+  r.check(!(await adminAuth.getUser(me.uid).catch(() => null)), '서버: 내 로그인 계정 없음');
+  r.check(await waitFor(async () => !(await frHas(myGroup)), 15000), '친구 화면에서 내 그룹이 사라진다');
+  r.check(fr.errors.length === 0 && m.errors.length === 0, `화면 오류 0 (${[...m.errors, ...fr.errors].slice(0, 2).join(' / ')})`);
+
+  // 같은 메일로 다시 - 새 사용자처럼 승인 화면
+  const again = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: me.email, password: 'test1234', returnSecureToken: true }),
+  });
+  r.check(again.ok, '같은 메일로 계정을 다시 만든다');
+  // 구글 로그인처럼 '메일 확인됨'만 (승인은 하지 않는다 - 승인 기록이 지워졌는지 보려고)
+  const newUid = (await again.json()).localId;
+  await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/schoolplannerv3/accounts:update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+    body: JSON.stringify({ localId: newUid, emailVerified: true }),
+  });
+  // 탈퇴 뒤 다시 열린 화면은 지워진 계정으로 자동 로그인하다 실패한 로그인 화면이다 - 주소가 같아 goto는 다시 열지 않으므로 reload
+  await m.page.reload();
+  const blocked = await waitFor(m.page.locator('[data-session="blocked"]'), 20000);
+  const sessionNow = blocked ? 'blocked' : await m.page.evaluate(() => [...document.querySelectorAll('[data-session]')].map((e) => e.getAttribute('data-session')).join(',') || '없음');
+  r.check(blocked, `같은 메일로 다시 오면 SP5 승인 화면 (새 사용자처럼 - ${sessionNow})`);
+  await adminAuth.deleteUser(newUid).catch(() => {});
+  await Promise.all([m.ctx.close(), fr.ctx.close()]);
 }
 
 // ── SPL5 ──

@@ -10,6 +10,7 @@
 //   5) v5ChatPush       - 그룹 대화 글(v5Chat/{sid}/chatRooms/{all | r_…}/chatMsgs/{id})이 생기면 방 사람 기기에 '💬 보낸 사람 · 방 이름'을 알린다(P19 - chatPlan.js).
 //   6) v5DmPush         - 1:1 글(v5Dm/{pairId}/chatMsgs/{id})이 생기면 상대 기기에. 둘 다 🔕인 사람은 빼고, 방의 마지막 글만 알린다(잇단 글은 뒤 글이).
 //                         같은 방 새 글은 앱 sw.js가 알림 하나를 소리 없이 바꾼다. 대화 쓰기는 앱이 규칙을 지나 한 묶음으로 한다 - 이 함수가 꺼져도 글은 간다.
+//   7) v5DeleteAccount  - 🚪 탈퇴(P88-2): 앱이 부른다. 내 자료(개인 공간·내 그룹·대화의 내 글·승인 기록 …)를 모두 지우고 로그인 계정까지(accountPlan.js).
 //   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다. 💬 대화가 같은 일을 한다)
 // 계산은 alarmPlan.js(순수 함수, alarmPlan.test.js). v5alarms는 규칙상 앱이 못 읽고 못 쓴다(이 함수들만, 관리자 권한).
 //
@@ -20,7 +21,9 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { getStorage } from 'firebase-admin/storage';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
@@ -48,6 +51,7 @@ import {
 } from './claudePlan.js';
 import { chunks, isDeadPushToken } from './pushPlan.js';
 import { chatPushData, chatRecipients, chatTitle, isLastMsg } from './chatPlan.js';
+import { isSuperEmail, ownStorageObjects, recentLoginProblem, roomCleanup } from './accountPlan.js';
 
 // Firestore 위치와 같은 지역 (V4와 같다)
 const REGION = 'asia-northeast3';
@@ -522,3 +526,145 @@ async function ensureClaudeLabels(now) {
   }
   await metaRef.set({ emails, checkedAt: now });
 }
+
+// ───────────────────────── 🚪 탈퇴 (P88-2 - PLAN 5장 'P88 정한 것' ⓒ·ⓓ·ⓙ) ─────────────────────────
+// 앱이 부르는 함수(onCall - 로그인 표를 함수 틀이 확인한다). 계정까지 지우므로 막는 것 셋: 로그인 없음 · 슈퍼 관리자 · 로그인한 지 5분이 지남.
+// 지우는 차례(중간에 끊겨도 다시 부르면 남은 것부터 - 단계마다 '지금 남은 것'을 찾아 지운다):
+//   ① 옛 저장소(Firebase Storage)의 내 파일 - 개인 공간 자료가 가리키는 것이라 공간보다 먼저
+//   ② 함수 칸(알림 큐 v5alarms · Claude 요청 v5claude) ③ 개인 공간 통째 ④ 내가 주인인 그룹 통째(그룹 대화째) + 내 초대 코드
+//   ⑤ 구성원인 그룹: 사람 칸·이름 문서·방 사람에서 나를 빼고, 그 방에 남긴 내 글을 지운다 ⑥ 1:1 방: 내 글을 지우고 내 칸(이름·🔕·읽음)을 걷는다
+//   ⑦ 내 읽음 · 내 오류 보고 ⑧ SP5 승인 기록·관리자 목록의 내 메일 ⑨ 마지막에 로그인 계정
+// 앞서 나간 그룹(지금 구성원이 아닌 그룹)의 내 글은 찾을 길이 없어 남는다 - 1년 뒤 TTL이 지운다(설명서에 적었다).
+// 시험: tools/account-hand-run.mjs(연습용 서버에 v5DeleteAccount.run).
+const APP_ORIGINS = ['https://schoolplanner-v5.web.app', 'https://schoolplanner-v5.firebaseapp.com'];
+
+/** 쿼리에 걸린 문서를 모두 지운다(한 번에 400개씩) - 지운 수 */
+async function deleteQuery(query) {
+  let n = 0;
+  for (;;) {
+    const snap = await query.limit(400).get();
+    if (snap.empty) return n;
+    const batch = db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    n += snap.size;
+    if (snap.size < 400) return n;
+  }
+}
+
+/** 문서와 그 아래 모두 - 지운 수 */
+async function deleteTree(ref) {
+  let n = 0;
+  const writer = db.bulkWriter();
+  writer.onWriteResult(() => n++);
+  await db.recursiveDelete(ref, writer);
+  await writer.close();
+  return n;
+}
+
+/** ① 개인 공간 자료가 가리키는 옛 저장소 파일 가운데 내 것(경로에 내 uid) - 지운 수·못 지운 수. 파일 하나가 막혀도 탈퇴는 이어 간다 */
+async function deleteStorageFiles(uid, sid) {
+  const values = [];
+  for (const coll of await db.collection('spaces').doc(sid).listCollections()) {
+    (await coll.get()).docs.forEach((d) => values.push(d.data()));
+  }
+  const files = ownStorageObjects(values, uid);
+  let deleted = 0;
+  let failed = 0;
+  for (const { bucket, path } of files) {
+    try {
+      await getStorage().bucket(bucket).file(path).delete({ ignoreNotFound: true });
+      deleted++;
+    } catch (err) {
+      failed++;
+      logger.warn('탈퇴 - 옛 저장소 파일을 지우지 못함', { uid, error: String(err?.message || err) });
+    }
+  }
+  return { deleted, failed };
+}
+
+/** 남는 방 문서에서 내 칸을 걷는다 (accountPlan roomCleanup) */
+async function cleanRoom(uid, ref, data, dm) {
+  const plan = roomCleanup(uid, data, { dm });
+  if (!plan) return;
+  const update = { ...plan.set };
+  for (const field of plan.drop) update[field] = FieldValue.delete();
+  await ref.update(update);
+}
+
+/** 방 하나에 남긴 내 글을 지우고 방 문서에서 내 칸을 걷는다 - 지운 글 수 */
+async function leaveRoom(uid, roomRef, dm) {
+  const n = await deleteQuery(roomRef.collection('chatMsgs').where('from', '==', uid));
+  const room = await roomRef.get();
+  if (room.exists) await cleanRoom(uid, roomRef, room.data(), dm);
+  return n;
+}
+
+/** 탈퇴 - 서버의 내 자료를 모두 지운다(로그인 계정은 부른 쪽이 마지막에). 지운 수를 돌려준다 */
+async function deleteAccountData(uid, email) {
+  const sid = `u_${uid}`;
+  const counts = {};
+  counts.files = await deleteStorageFiles(uid, sid);
+  counts.alarms = await deleteQuery(db.collection(ALARMS).where('sid', '==', sid));
+  counts.claude = await deleteQuery(db.collection(CLAUDE).where('sid', '==', sid));
+  counts.personal = await deleteTree(db.collection('spaces').doc(sid));
+
+  // ④ 내가 주인인 그룹 - 그룹 자료·대화째
+  const owned = (await db.collection('spaces').where('ownerId', '==', uid).get()).docs.filter((d) => d.data().kind === 'group');
+  counts.groups = 0;
+  for (const g of owned) {
+    counts.groups += await deleteTree(db.collection('v5Chat').doc(g.id));
+    counts.groups += await deleteTree(g.ref);
+  }
+  counts.invites = await deleteQuery(db.collection('spaceInvites').where('ownerId', '==', uid));
+
+  // ⑤ 구성원인 그룹 - 나를 빼고 내 글을 지운다
+  const joined = await db.collection('spaces').where(`members.${uid}`, '==', 'member').get();
+  counts.left = joined.size;
+  counts.messages = 0;
+  for (const g of joined.docs) {
+    for (const room of (await db.collection('v5Chat').doc(g.id).collection('chatRooms').get()).docs) {
+      counts.messages += await leaveRoom(uid, room.ref, false);
+    }
+    await g.ref.collection('people').doc(uid).delete();
+    await g.ref.update({ [`members.${uid}`]: FieldValue.delete(), [`joinCodes.${uid}`]: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+  }
+
+  // ⑥ 1:1 방 - 상대 글은 남긴다(상대 자료)
+  const dms = await db.collection('v5Dm').where(`members.${uid}`, '==', true).get();
+  for (const room of dms.docs) counts.messages += await leaveRoom(uid, room.ref, true);
+
+  // ⑦ 내 읽음 · 내 오류 보고
+  await db.collection('v5ChatReads').doc(uid).delete();
+  counts.errors = await deleteQuery(db.collection('v5Errors').where('uid', '==', uid));
+
+  // ⑧ SP5 승인 기록(지우면 다시 와도 새 사용자 - 승인을 다시 받는다) · 관리자 목록
+  if (typeof email === 'string' && email) {
+    const key = email.trim().toLowerCase();
+    await db.collection('sp5Access').doc(key).delete();
+    const admins = db.collection('admin').doc('admins');
+    const list = (await admins.get()).data()?.emails;
+    if (Array.isArray(list) && list.some((e) => String(e).trim().toLowerCase() === key)) {
+      await admins.update({ emails: list.filter((e) => String(e).trim().toLowerCase() !== key) });
+    }
+  }
+  return counts;
+}
+
+export const v5DeleteAccount = onCall({ cors: APP_ORIGINS, timeoutSeconds: 300, memory: '512MiB', maxInstances: 2 }, async (request) => {
+  const uid = request.auth?.uid;
+  const token = request.auth?.token ?? {};
+  if (!uid) throw new HttpsError('unauthenticated', '로그인한 뒤 다시 해 주세요.');
+  if (isSuperEmail(token.email)) throw new HttpsError('permission-denied', '슈퍼 관리자 계정은 탈퇴할 수 없습니다.', { reason: 'super' });
+  if (recentLoginProblem(token.auth_time, Date.now())) {
+    throw new HttpsError('failed-precondition', '로그인한 지 5분이 지났습니다. 구글 로그인을 한 번 더 한 뒤 탈퇴해 주세요.', { reason: 'recent-login' });
+  }
+  const counts = await deleteAccountData(uid, token.email);
+  await getAuth()
+    .deleteUser(uid)
+    .catch((err) => {
+      if (err?.code !== 'auth/user-not-found') throw err;
+    });
+  logger.info('탈퇴', { uid, ...counts });
+  return { ok: true, counts };
+});
