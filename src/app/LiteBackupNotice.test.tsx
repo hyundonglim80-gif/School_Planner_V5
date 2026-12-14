@@ -1,9 +1,10 @@
 // SPL5 첫 화면 '자료 백업' 안내 창 (P68): 처음 = 뜬다 · 확인 = 다음에 또 뜬다 · 다시 보지 않기 = 안 뜬다 · 설치했으면 📱 없음 · 백업 켜기 = 백업 창 자동 백업 칸
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { LiteRunners } from './LiteRunners';
 import { useInstall } from './install';
 
+vi.mock('../data/firebase', () => ({ auth: {}, db: {} }));
 vi.mock('../data/storageKeep', () => ({ requestStorageKeep: vi.fn() }));
 const backup = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock('../features/backup/open', () => ({ openBackup: backup.open }));
@@ -14,6 +15,8 @@ const LOAD = { timeout: 5000 };
 const shown = () => waitFor(() => expect(q('[data-lite-notice]')).not.toBeNull(), LOAD);
 
 describe('SPL5 자료 백업 안내 창', () => {
+  // 처음 여는 기기 '어떻게 시작할까요?'(P89-1)는 이미 고른 기기 - LiteWelcome.test
+  beforeEach(() => localStorage.setItem('sp5-lite-welcome', '1'));
   afterEach(() => {
     cleanup();
     localStorage.clear();
