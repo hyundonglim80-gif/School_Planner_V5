@@ -139,6 +139,16 @@ describe('환경설정 창', () => {
     expect(q('[data-settings-tab="app"]')).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('구역을 정해 열면 그 탭의 그 구역을 짚는다 (검색 기능 묶음 - P89-7) · 다시 열어도 또', async () => {
+    const { rerender } = render(<SettingsWindow params={{ tab: 'layout', section: 'popupStyle' }} close={vi.fn()} raise={0} setParams={vi.fn()} />);
+    expect(q('[data-settings-panel="layout"]')).toBeVisible();
+    await waitFor(() => expect(q('[data-settings-panel="layout"] [data-settings-section="popupStyle"]')).toHaveAttribute('data-settings-focus', '1'));
+    expect(qa('[data-settings-focus]')).toHaveLength(1);
+    rerender(<SettingsWindow params={{ tab: 'view', section: 'theme' }} close={vi.fn()} raise={1} setParams={vi.fn()} />);
+    expect(q('[data-settings-panel="view"]')).toBeVisible();
+    await waitFor(() => expect(q('[data-settings-section="theme"]')).toHaveAttribute('data-settings-focus', '1'));
+  });
+
   it('같은 탭으로 다시 열어도 그새 다른 탭을 눌렀으면 그 탭으로 (창 안 탭 단축키 P18-2 - 열 때마다 새 params)', () => {
     const { rerender } = render(<SettingsWindow params={{ tab: 'notify' }} close={vi.fn()} raise={0} setParams={vi.fn()} />);
     fireEvent.click(q('[data-settings-tab="view"]'));

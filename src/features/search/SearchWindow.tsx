@@ -6,6 +6,7 @@
 //   - 수업·비고(준비물)(P6-1)는 계산한 수업 칸에서 찾는다(domain/search searchLessons) - 누르면 그날 하루 화면의 그 교시, ✏️는 'N교시 수정' 칸.
 //     라벨로 거르면 수업은 빠진다(라벨이 없다). 조사표(P7-4)는 제목·교과로 - 누르면 그날 하루 화면과 그 조사표 창.
 //   - 그날 '📢 알림장'·'📋 출결' 카드(P7-2 - 계산, domain/dayCards)는 '기록'으로 나온다 - 누르면 그날 하루 화면과 원본 칸.
+//   - 맨 위 '⚙️ 기능' 묶음(P89-7 FeatureHits)은 자료가 아니라 기능·환경설정·설명서를 찾는다 - 갈래·기간·라벨 거르개와 상관없다.
 import { useDeferredValue, useMemo, useState } from 'react';
 import { setDate, setScope, useNav } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
@@ -37,6 +38,7 @@ import DecorSpot from '../../ui/DecorSpot';
 import { pressKeys } from '../../ui/pressKeys';
 import { Glyph } from '../../ui/Icon';
 import { PICK_ON } from '../../ui/buttons';
+import FeatureHits from './FeatureHits';
 
 const PAGE_SIZE = 50;
 
@@ -184,6 +186,9 @@ export default function SearchWindow({ close, raise }: WindowProps) {
           autoFocus
           className="w-full px-3 py-2.5 text-sm font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
+
+        {/* 기능·환경설정·설명서도 (P89-7) - 휴대폰은 검색 창이 화면을 덮어 닫고 연다 */}
+        <FeatureHits term={term} onPicked={() => isMobile && close()} />
 
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">

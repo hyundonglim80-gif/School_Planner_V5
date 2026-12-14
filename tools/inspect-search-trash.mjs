@@ -119,6 +119,47 @@ try {
   r.check(await waitFor(page.locator(sel('event-panel', 'edit'))), '✏️ = 그 일정 칸');
   await page.keyboard.press('Escape');
 
+  r.section("검색 '⚙️ 기능 · 설정 · 설명서' (P89-7)");
+  const feature = (key) => page.locator(sel('search-feature', key));
+  const featureKeys = async () => page.locator(sel('search-feature')).evaluateAll((els) => els.map((e) => e.dataset.searchFeature));
+  await page.locator(sel('header-search')).click();
+  await waitFor(page.locator(sel('search-window')));
+  await page.locator(sel('search-input')).fill('점검찾기');
+  await waitFor(hit('insp_se1'), 8000);
+  r.check((await page.locator(sel('search-features')).count()) === 0, '자료만 찾힌 말에는 기능 묶음이 서지 않는다');
+  await page.locator(sel('search-input')).fill('다크');
+  r.check(await waitFor(feature('setting:view:theme'), 5000), "'다크' = 환경설정 보기 탭 화면 밝기 (찾는 말)");
+  await feature('setting:view:theme').click();
+  r.check(await waitFor(page.locator(`${sel('settings-panel', 'view')} [data-settings-section="theme"][data-settings-focus="1"]`), 6000), '누르면 환경설정 보기 탭의 그 구역을 짚는다');
+  r.check((await page.locator(sel('search-window')).count()) === 1, '검색 창은 오른쪽 칸 숨은 탭으로 남는다');
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await waitFor(async () => (await page.locator(sel('search-window')).count()) === 0);
+  await page.locator(sel('header-search')).click();
+  await waitFor(page.locator(sel('search-window')));
+  await page.locator(sel('search-input')).fill('주말');
+  r.check(await waitFor(async () => (await featureKeys())[0] === 'run:toggleWeekend', 5000), `'주말' = 단축키 '주말 보이기 / 숨기기'가 맨 앞 (${(await featureKeys()).join(', ')})`);
+  await page.locator(sel('search-input')).fill('시간표');
+  r.check(await waitFor(async () => (await featureKeys())[0] === 'run:timetable', 5000), "'시간표' = 기능(창 열기)이 맨 앞");
+  const total = Number(await page.locator(sel('search-features')).getAttribute('data-search-features'));
+  r.check((await featureKeys()).length === Math.min(3, total), `앞 세 줄만 (모두 ${total})`);
+  if (total > 3) {
+    await page.locator(sel('search-features-more')).click();
+    r.check(await waitFor(async () => (await featureKeys()).length === total), '더 보기 = 모두');
+  }
+  r.check(await waitFor(feature('help:timetable'), 5000), '설명서 시간표 항목도 (처음 칠 때 받는다)');
+  await feature('help:timetable').click();
+  r.check(await waitFor(page.locator(`#side-column ${sel('help-detail', 'timetable')}`), 6000), '설명서 줄 = 설명서가 그 항목으로');
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await waitFor(async () => (await page.locator(sel('search-window')).count()) === 0);
+  await page.locator(sel('header-search')).click();
+  await waitFor(page.locator(sel('search-window')));
+  await page.locator(sel('search-input')).fill('주간학습');
+  await waitFor(feature('run:weeklyGuide'), 5000);
+  await feature('run:weeklyGuide').click();
+  r.check(await waitFor(page.locator('#side-column [data-weekly-guide-window]'), 6000), "기능 줄 = 곧바로 그 창 ('주간학습' → 주간학습안내)");
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await waitFor(async () => (await page.locator('#side-column > *').count()) === 0);
+
   r.section('휴지통');
   await page.goto(page.url().replace(/#.*$/, '#/day/2026-09-10'));
   await page.locator(sel('header-trash')).click();

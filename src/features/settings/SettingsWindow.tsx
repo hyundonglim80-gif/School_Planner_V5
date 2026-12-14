@@ -1,7 +1,7 @@
 // ⚙️ 환경설정 창 (MENU 3-6, V4 components/SettingsModal.tsx). 탭: 보기 · 화면 배치(P59-1) · 알림 · 학교 · 단축키 · 앱 (+ 관리자 - 관리자 계정에만, P14-2 '개발자' → P33-1). 가져오기는 백업 창 탭(P8-3).
 // 그 기능이 V5로 옮겨 오기 전에는 탭·칸을 숨긴다(빈 탭을 보이지 않는다) - 기능을 옮기는 세션이 아래 표의 ready를 켜고 칸을 더한다.
 // 계정에 PC·휴대폰 따로 올라가는 값이 대부분이다(app/prefs). 휴지통 자동 비우기·드라이브 백업·교시 이름은 그 기능 창 안으로 옮겼다(MENU 3-7).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAskClose, type WindowProps } from '../../app/windows';
 import { useIsAdmin } from '../../data/admins';
 import { useSp5Pending } from '../../data/sp5Access';
@@ -16,24 +16,19 @@ import type { AnyShortcutId } from '../../domain/shortcuts';
 import ViewTab from './ViewTab';
 import LayoutTab from './LayoutTab';
 import { useTabTarget } from '../../app/keys';
+import { SETTINGS_TABS as TABS, type SettingsTabId } from './tabs';
+import { useFocusSection } from './focusSection';
 
-export type SettingsTabId = 'view' | 'layout' | 'notify' | 'school' | 'shortcuts' | 'app' | 'dev';
+export type { SettingsTabId };
 
-const TABS: ReadonlyArray<{ id: SettingsTabId; label: string; ready: boolean; dev?: true }> = [
-  { id: 'view', label: '보기', ready: true },
-  { id: 'layout', label: '화면 배치', ready: true },
-  // 일정 알림(앱을 닫아도) - P8-2 서버 푸시
-  { id: 'notify', label: '알림', ready: true },
-  // 이월 기간(P3-3) · 교사 유형 → 시간표 창 P6-1 · 우리 학교 P6-3
-  { id: 'school', label: '학교', ready: true },
-  { id: 'shortcuts', label: '단축키', ready: true },
-  { id: 'app', label: '앱', ready: true },
-  // 관리자 계정만(P14-2 '개발자' → P33-1 '관리자', 탭 id는 그대로 - 단축키·점검이 쓴다) - 관리자 계정 P33-1 · - 공휴일 받기 P14-3 · 오류 기록 P14-2 ■5 (나이스 키·공유 그룹 점검은 V4 그대로. 라벨 상태는 '앱' 탭 '이 기기 사본'이 맡는다 - P2-3,
-  // V4 labelDiagnostics는 라벨 문서를 못 읽어 기본값으로 때웠는지를 가리던 것 - V5는 라벨이 문서마다라 그런 때우기가 없다)
-  { id: 'dev', label: '관리자', ready: true, dev: true },
-];
+/** section = 그 탭의 구역(`data-settings-section`)으로 굴리고 짚는다 (검색 '⚙️ 기능' - P89-7) */
+export interface SettingsParams {
+  tab?: SettingsTabId;
+  focus?: AnyShortcutId;
+  section?: string;
+}
 
-export default function SettingsWindow({ params, close, raise }: WindowProps<{ tab?: SettingsTabId; focus?: AnyShortcutId } | undefined>) {
+export default function SettingsWindow({ params, close, raise }: WindowProps<SettingsParams | undefined>) {
   // 창 안 탭 단축키(P18-2) - 단축키 설정이 고르는 표시 + 키가 있으면 툴팁
   const tabTarget = useTabTarget();
   const developer = useIsAdmin();
@@ -50,6 +45,8 @@ export default function SettingsWindow({ params, close, raise }: WindowProps<{ t
     if (shownTabs.some((t) => t.id === params?.tab)) setTab(params!.tab!);
   }
   const askClose = useAskClose(close);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFocusSection(rootRef, tab, params?.section, params);
 
   return (
     <ModalShell
@@ -62,7 +59,7 @@ export default function SettingsWindow({ params, close, raise }: WindowProps<{ t
       // 모든 탭이 누르는 즉시 바뀐다(단축키도 P28-1부터) - 저장 단추가 없다
       footer={<ModalCloseButton onClose={askClose} />}
     >
-      <div data-settings-window>
+      <div data-settings-window ref={rootRef}>
         <div role="tablist" className="flex gap-1 px-4 pt-3 border-b border-slate-100 sticky top-0 bg-white z-10">
           {shownTabs.map((t) => (
             <button

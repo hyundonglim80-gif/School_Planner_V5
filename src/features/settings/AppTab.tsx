@@ -64,7 +64,7 @@ function MirrorSection() {
  */
 function DangerSection() {
   return (
-    <div data-settings-section="danger" className="mx-5 my-4 rounded-xl border-2 border-red-200 px-4 py-3">
+    <div data-settings-section="danger" className="mx-5 my-4 rounded-xl border-2 border-red-200 px-4 py-3 scroll-mt-12">
       <h3 className="text-sm font-black text-red-700">
         <Glyph e="⚠️" /> 위험 구역
       </h3>
