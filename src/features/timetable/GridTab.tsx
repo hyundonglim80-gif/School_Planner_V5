@@ -342,7 +342,7 @@ function ApplyBox({ range, onRange, quick, mode, onMode, onApply, applying, appl
         <p className="text-2xs font-black text-slate-500">적용된 시간표</p>
         {applied.length === 0 ? (
           <p className="text-xs font-semibold text-slate-500" data-timetable-applied-empty>
-            아직 적용한 날이 없습니다 - 수업 칸이 비어 있습니다.
+            아직 적용한 날이 없습니다 - 처음 저장하면 위 기간에 곧바로 적용합니다.
           </p>
         ) : (
           applied.map((row) => (

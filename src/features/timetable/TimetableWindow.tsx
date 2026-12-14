@@ -4,6 +4,8 @@
 //   **저장과 적용은 따로다**(P37 11-16 사용자 요청 - 저장된 시간표를 지우니 적용된 수업 칸이 지워졌다): 💾 저장 = 저장된 시간표(이름·표만),
 //   ✅ 적용 = 고른 기간의 수업 칸에 지금 표를(곧바로 쓴다, 되돌리기). 저장된 시간표를 지워도 적용한 날은 그대로다(domain/timetableApply).
 //   P37 전 자료(한 장이 저장·적용을 함께 맡았다)는 창을 열면 저장된 시간표로 한 번 베낀다(savedCopyOps - 같은 id라 그 전에도 칩에 보인다).
+//   **처음 저장 = 적용까지**(P89-3 12-14 - 저장만 하고 하루 화면이 '과목 미등록' 그대로라 처음 쓰는 사람이 막혔다): 이 학년도부터 적용된 시간표가 하나도 없으면
+//   💾 저장이 지금 표를 적용 칸의 기간(기본 오늘 ~ 학년도 끝)에도 넣는다 - 한 번에 쓰고 되돌리기 하나. 그 뒤 저장은 P37 그대로(저장과 적용 따로).
 //   적용 방식(P39 11-16 사용자 요청): 🖌️ 덮어쓰기(기본) / 🧩 빈 칸만 채우기(앞 표의 과목은 그대로 - applyOps mode 'fill', 채울 칸이 없으면 쓰지 않고 안내).
 // 저장하지 않고 닫으면(ESC·✕) 먼저 묻는다(창 목록 useUnsavedCheck).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -240,11 +242,21 @@ export default function TimetableWindow({ params, close, raise }: WindowProps<Ti
       showToast(problem);
       return;
     }
+    // 처음 저장 = 적용까지 (P89-3): 이 학년도부터 적용된 날이 없고 지금 표를 저장할 때 - 적용 칸의 기간에 덮어쓰기로
+    const grid = cleanGrid(current.grid, periods.length);
+    const first =
+      ttStatus === 'live' && appliedRows.length === 0 && ops.some((op) => op.at.id === current.id) && !gridIsEmpty(grid) && !!range.from && !!range.to && range.from <= range.to;
+    const name = current.name.trim() || '시간표';
+    const applyWrites = first ? applyOps(sid, docs, range, { name, grid, saveId: current.id }, periods.length, undefined, 'replace') : [];
     setSaving(true);
     try {
       if (ops.length) {
-        const undo = await batch(ops, { fail: '시간표를 저장하지 못했습니다. 고친 것은 그대로 두었으니 다시 저장해 주세요.' });
-        recordUndo(sid, '✅ 시간표를 저장했습니다. 수업 칸은 ✅ 적용한 날만 바뀝니다.', undo, { what: '시간표 저장' });
+        const undo = await batch([...ops, ...applyWrites], { fail: '시간표를 저장하지 못했습니다. 고친 것은 그대로 두었으니 다시 저장해 주세요.' });
+        if (applyWrites.length) {
+          recordUndo(sid, `✅ 시간표를 저장하고 ${md(range.from)} ~ ${md(range.to)}의 수업 칸에 넣었습니다. 다음부터 표를 고치면 ✅ 적용을 눌러야 수업 칸이 바뀝니다.`, undo, {
+            what: '시간표 저장·적용',
+          });
+        } else recordUndo(sid, '✅ 시간표를 저장했습니다. 수업 칸은 ✅ 적용한 날만 바뀝니다.', undo, { what: '시간표 저장' });
       }
       // 교시·방학은 계정 설정 (1초 뒤 올라간다)
       if (periodsDirty) setCommonSetting('periods', periods.map((p, i) => ({ ...p, n: i + 1, name: p.name.trim() || `${i + 1}교시` })));
