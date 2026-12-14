@@ -10,7 +10,7 @@ import { useContext, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackLayer, useModalLayer } from '../app/history';
 import { useWindowSave } from '../app/windows';
-import { PopoutTargetContext, WindowSlotContext } from './popout';
+import { PopoutTargetContext, WindowHelpContext, WindowSlotContext } from './popout';
 import { getSideColumn, SideOwnerContext, sideSlotProps, useDocked, useFillRight, useSideSlot } from './sideColumn';
 import { useBackdropClose } from './useBackdropClose';
 import { useBodyScrollLock } from './useBodyScrollLock';
@@ -50,10 +50,12 @@ export default function SidePanelFrame({ onClose, onBackdropClose, onSave, ariaL
   useBackLayer(docked, onClose);
   const slot = useSideSlot(docked, raise);
   const backdrop = useBackdropClose(onBackdropClose);
-  // 안쪽: 창 안에서 띄운 작은 창은 '그 창'이 아니다(null) · 머리 ↗는 오른쪽 줄에 붙은 창의 맨 바깥 틀에서만
+  // 안쪽: 창 안에서 띄운 작은 창은 '그 창'이 아니다(null) · 머리 ↗는 오른쪽 줄에 붙은 창의 맨 바깥 틀에서만 · 머리 ?는 맨 바깥 틀이면 어디서나(P89-6)
   const inner = (
     <WindowSlotContext.Provider value={null}>
-      <PopoutTargetContext.Provider value={docked && win ? win.key : null}>{children}</PopoutTargetContext.Provider>
+      <PopoutTargetContext.Provider value={docked && win ? win.key : null}>
+        <WindowHelpContext.Provider value={win?.help ?? null}>{children}</WindowHelpContext.Provider>
+      </PopoutTargetContext.Provider>
     </WindowSlotContext.Provider>
   );
 

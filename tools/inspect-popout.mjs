@@ -1,4 +1,4 @@
-// tools/inspect-popout.mjs - 오른쪽 칸을 새 창으로 옮기기(10-28 사용자 요청)·휴대폰 새 메모 🔗 링크 추가(10-28 보고)를 실제 크롬에서 본다.
+// tools/inspect-popout.mjs - 오른쪽 칸을 새 창으로 옮기기(10-28 사용자 요청)·휴대폰 새 메모 🔗 링크 추가(10-28 보고)·창 머리 ?(P89-6)를 실제 크롬에서 본다.
 //   1) 쓰는 칸: 머리 ✕ 왼쪽에 ↗ → 누르면 새 창(팝업). 저장 안 한 새 메모는 먼저 저장하고 그 수정 칸으로 옮긴다 · 오른쪽 칸에서는 탭이 빠진다 ·
 //      새 창은 창 가득 · 그 안에서 연 연결 창은 오른쪽 분할 칸(P43 - 새 창이 옆으로 넓어지고 처음 칸은 가려지지 않는다) ·
 //      분할 칸 ↗ = 또 새 창(분할 칸이 비면 새 창은 제 폭으로) · ESC = 분할 칸만, 한 번 더 = 모두 닫고 새 창도 닫힌다.
@@ -121,10 +121,37 @@ try {
   r.check(await waitFor(sPopup.locator(sel('popout', 'search')), 10000), '새 창 = 검색 창');
   r.check(await waitFor(sPopup.locator(sel('popup-frame', 'window')), 10000), '창 가득');
   r.check(await waitFor(async () => (await page.locator('#side-column > *').count()) === 0), '오른쪽 칸에서 빠진다');
+  // P89-6 - 새 창 가득 그린 창에도 머리 ? → 설명서는 새 창 오른쪽 분할 칸에 그 주제로
+  const sHelp = sPopup.locator(`${sel('popup-frame', 'window')} ${sel('window-help', 'search')}`);
+  r.check(await waitFor(sHelp), '새 창(검색) 머리에도 ? (P89-6)');
+  await sHelp.click();
+  r.check(await waitFor(sPopup.locator(`#side-column ${sel('help-detail', 'search')}`), 8000), '새 창의 ? = 분할 칸에 설명서 검색 항목');
+  await sPopup.keyboard.press('Escape');
+  r.check(await waitFor(async () => (await sPopup.locator('#side-column > *').count()) === 0), 'ESC = 설명서 분할 칸만 닫힘');
   await sPopup.locator(sel('search-input')).fill('회의').catch(() => {});
   const sGone = closed(sPopup);
   await sPopup.locator(sel('close')).first().click().catch(() => {});
   r.check(await sGone, '✕ = 새 창이 닫힌다');
+
+  r.section('창 머리 ? = 그 창 설명서 (P89-6)');
+  await page.evaluate(() => window.sp5.openWindow('timetable'));
+  const tHelp = page.locator(`#side-column ${sel('window-help', 'timetable')}`);
+  r.check(await waitFor(tHelp, 8000), '오른쪽 칸 창(시간표) 머리에 ?');
+  const tPop = await page.locator(`#side-column ${sel('popout-open')}`).boundingBox();
+  const tQ = await tHelp.boundingBox();
+  r.check(tQ && tPop && tQ.x + tQ.width <= tPop.x + 1 && Math.abs(tQ.y - tPop.y) < 4, `? 는 ↗ 바로 왼쪽 같은 줄 (? ${Math.round(tQ?.x)} · ↗ ${Math.round(tPop?.x)})`);
+  await tHelp.click();
+  r.check(await waitFor(page.locator(`#side-column ${sel('help-detail', 'timetable')}`), 8000), '누르면 설명서가 시간표 항목으로 (오른쪽 칸 탭)');
+  r.check((await page.locator(`#side-column ${sel('window-help')}`).count()) === 1, '설명서 창 자신에는 ? 없음 (숨은 시간표 탭의 ? 하나뿐)');
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await waitFor(async () => (await page.locator('#side-column > *').count()) === 0);
+  await page.evaluate((d) => window.sp5.openWindow('event', { sid: d.sid, date: d.day }), { sid, day: DAY });
+  const eHelp = page.locator(`#side-column ${sel('window-help', 'event-add')}`);
+  r.check(await waitFor(eHelp, 8000), '쓰는 칸(새 일정) 머리에도 ?');
+  await eHelp.click();
+  r.check(await waitFor(page.locator(`#side-column ${sel('help-detail', 'event-add')}`), 8000), '누르면 설명서가 일정 항목으로');
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await waitFor(async () => (await page.locator('#side-column > *').count()) === 0);
 
   r.section("단축키 '보고 있는 칸 새 창으로 빼기' (#125)");
   await page.evaluate(() => window.sp5.openWindow('search'));
@@ -149,6 +176,9 @@ try {
   const mPanel = m.page.locator(sel('note-panel', 'new'));
   r.check(await waitFor(mPanel), '새 메모 칸 (배너)');
   r.check((await m.page.locator(sel('popout-open')).count()) === 0, '휴대폰에는 ↗ 없음');
+  const mQ = await m.page.locator(sel('window-help', 'journal')).boundingBox();
+  const mX = await mPanel.locator(sel('close')).first().boundingBox();
+  r.check(mQ && mX && mQ.x + mQ.width <= mX.x + 1 && mX.x + mX.width <= 390, `휴대폰 메모 칸 머리 ? = ✕ 바로 왼쪽, 화면 안 (P89-6 · ? ${Math.round(mQ?.x)} · ✕ ${Math.round(mX?.x)})`);
   await m.page.locator(sel('note-link-add')).tap();
   await m.page.waitForTimeout(400);
   r.check((await mPanel.count()) === 1, '빈 새 메모에서 🔗 = 칸이 닫히지 않는다 (보고된 증상)');

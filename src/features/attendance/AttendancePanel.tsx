@@ -34,6 +34,7 @@ import { describeClass, isActive } from '../../domain/roster';
 import { normalizeSlotText } from '../../domain/teachingSlot';
 import { printNode } from '../../ui/print';
 import PopoutButton from '../../ui/PopoutButton';
+import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
 import { rememberHubClass, useClasses, useHubClassId } from '../class/classes';
 import { useTeaching } from '../lessons/teaching';
@@ -188,7 +189,10 @@ export default function AttendancePanel({ params, close, raise }: WindowProps<At
               {shortDateLabel(date)} 출결{cls ? ` · ${cls.grade}학년 ${cls.num}반` : ''} · <Glyph e="🔒" /> 개인
             </p>
           </div>
-          <PopoutButton className="ml-auto w-8 h-8 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100" />
+          <div className="ml-auto flex items-center shrink-0">
+            <WindowHelpButton />
+            <PopoutButton />
+          </div>
           <button type="button" data-close title="닫기" onClick={askClose} className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0">
             ✕
           </button>

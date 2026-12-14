@@ -61,10 +61,16 @@ export const isPopoutRoot = (key: number) => POPOUT !== null && key === rootKey;
  * 창 목록이 그린 창의 맨 바깥 틀에만 있는 것 (app/WindowHost가 건다, 틀이 제 안쪽에서는 null로 지운다 -
  * 창 안에서 띄운 작은 창이 '그 창'으로 셈되지 않게). fill = 새 창에서 창 가득 그린다.
  */
-export const WindowSlotContext = createContext<{ key: number; fill: boolean } | null>(null);
+export const WindowSlotContext = createContext<{ key: number; fill: boolean; help?: string } | null>(null);
 
 /** 머리 ↗가 옮길 창 key - 오른쪽 줄에 붙은 틀이 제 안쪽에 건다(아니면 null = ↗를 그리지 않는다) */
 export const PopoutTargetContext = createContext<number | null>(null);
+
+/**
+ * 머리 ?가 열 설명서 주제 (P89-6 - 창 목록의 `help`). 창 목록이 그린 창의 맨 바깥 틀이 제 안쪽에 건다 -
+ * 오른쪽 칸·가운데 창·휴대폰 배너·새 창 모두. 창 안에서 띄운 작은 창·창 목록 밖의 창은 null = ?를 그리지 않는다.
+ */
+export const WindowHelpContext = createContext<string | null>(null);
 
 // ── 새 창 안 분할 칸 (P43 11-17 사용자 요청) ──
 // 새 창 안에서 연 창(링크 보기·링크 연결 …)은 가운데가 아니라 새 창 오른쪽에 나눠 붙는다(ui/sideColumn useDocked).

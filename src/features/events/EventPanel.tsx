@@ -31,6 +31,7 @@ import { spaceTone } from '../../domain/spaceColor';
 import AutoTextarea from '../../ui/AutoTextarea';
 import DraftOffer from '../../ui/DraftOffer';
 import PopoutButton from '../../ui/PopoutButton';
+import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
 import LabelPicker from '../labels/LabelPicker';
 import { createEvent, createSeriesEvents, deleteEvent, saveEvent, saveSeriesEvents } from './actions';
@@ -491,7 +492,10 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
               )}
             </p>
           </div>
-          <PopoutButton className="ml-auto w-8 h-8 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100" />
+          <div className="ml-auto flex items-center shrink-0">
+            <WindowHelpButton />
+            <PopoutButton />
+          </div>
           <button
             type="button"
             data-close
