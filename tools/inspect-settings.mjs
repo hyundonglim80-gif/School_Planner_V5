@@ -293,6 +293,8 @@ try {
   r.check(decorOff.decor === undefined, '끄면(기본) 문서에서 빠진다');
   await twin.close();
   await a.page.keyboard.press('Escape');
+  // 오른쪽 칸이 정말 닫힌 뒤에 누른다 (12-14 자동 검사에서 한 번 계정 칸이 뜨지 않았다 - 닫히는 동안 누른 것으로 본다, PROBES '닫기 뒤에는 정말 닫혔나')
+  await waitFor(async () => (await a.page.locator('[data-panel-frame="side"]').count()) === 0, 5000);
 
   r.section('계정 칸');
   await a.page.click(sel('account'));
