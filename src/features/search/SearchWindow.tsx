@@ -3,10 +3,11 @@
 //   - 갈래(여러 개)·기간(보고 있는 날 기준)·라벨로 거른다. 결과는 50개씩(더 보기).
 //   - 결과를 누르면 그 자리(그날 하루 화면·메모 화면)로 가서 찾은 카드를 짚는다(features/search/focus). 오른쪽 칸이라 검색 창은 그대로 -
 //     휴대폰은 화면을 덮으므로 닫는다. ✏️는 그 항목의 쓰는 칸, 📎는 그 파일을 연다.
-//   - 수업·비고(준비물)(P6-1)는 계산한 수업 칸에서 찾는다(domain/search searchLessons) - 누르면 그날 하루 화면의 그 교시, ✏️는 'N교시 수정' 칸.
+//   - 수업·비고(준비물)(P6-1)는 계산한 수업 칸에서 찾는다(domain/search searchLessons) - 누르면 그날 하루 화면의 그 교시, ✏️는 'N교시 수정' 칸. 검색 항목은 '수업' 하나(P90 - 결과 배지는 '수업'·'비고').
 //     라벨로 거르면 수업은 빠진다(라벨이 없다). 조사표(P7-4)는 제목·교과로 - 누르면 그날 하루 화면과 그 조사표 창.
 //   - 그날 '📢 알림장'·'📋 출결' 카드(P7-2 - 계산, domain/dayCards)는 '기록'으로 나온다 - 누르면 그날 하루 화면과 원본 칸.
-//   - 맨 위 '⚙️ 기능' 묶음(P89-7 FeatureHits)은 자료가 아니라 기능·환경설정·설명서를 찾는다 - 갈래·기간·라벨 거르개와 상관없다.
+//   - 맨 위 '⚙️ 기능' 묶음(P89-7 FeatureHits)은 자료가 아니라 기능·환경설정·설명서를 찾는다 - 기간·라벨과 상관없다.
+//     검색 항목(P90): '전체'면 셋 모두, 고르면 '설명서' 칩을 고른 때만 설명서 줄(기능·환경설정은 칩이 없어 빠진다). 설명서만 고르면 그 묶음이 결과 전부 - 아래 자료 결과 칸은 서지 않는다.
 import { useDeferredValue, useMemo, useState } from 'react';
 import { setDate, setScope, useNav } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
@@ -15,7 +16,7 @@ import { isEmptyFilter, matchLabels } from '../../domain/labelTree';
 import { labelColor } from '../../domain/labels';
 import { ownTitle } from '../../domain/noteTitle';
 import { academicYearOf } from '../../domain/dateUtils';
-import { scopeRange, SEARCH_KINDS, SEARCH_SCOPES, searchItems, searchEvals, searchLessons, type LessonHit, type SearchHit, type SearchKind, type SearchScope } from '../../domain/search';
+import { scopeRange, SEARCH_KINDS, SEARCH_SCOPES, searchItems, searchEvals, searchLessons, wantsData, wantsHelp, type LessonHit, type SearchHit, type SearchKind, type SearchScope } from '../../domain/search';
 import { semesterConfigOf } from '../../domain/semester';
 import { itemLabels, useDocs, useLabelTree, type LabelTree } from '../../data/select';
 import { useCurrentSpaceId } from '../../data/session';
@@ -50,6 +51,7 @@ const BADGES: Record<SearchKind, { text: string; className: string }> = {
   lessonNote: { text: '비고', className: 'bg-orange-50 text-orange-700 border-orange-200' },
   evaluation: { text: '조사표', className: 'bg-teal-50 text-teal-700 border-teal-200' },
   attachment: { text: '첨부파일', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+  help: { text: '설명서', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
 };
 const WHERE: Record<'memo' | 'event' | 'journal', string> = { memo: '메모', event: '일정', journal: '메모' };
 
@@ -188,7 +190,20 @@ export default function SearchWindow({ close, raise }: WindowProps) {
         />
 
         {/* 기능·환경설정·설명서도 (P89-7) - 휴대폰은 검색 창이 화면을 덮어 닫고 연다 */}
-        <FeatureHits term={term} onPicked={() => isMobile && close()} />
+        <FeatureHits
+          term={term}
+          onPicked={() => isMobile && close()}
+          show={{ features: kinds.size === 0, help: wantsHelp(kinds) }}
+          expand={!wantsData(kinds)}
+          empty={
+            wantsData(kinds) ? null : (
+              <div data-search-empty className="py-12 text-center text-slate-500 text-xs font-semibold">
+                <DecorSpot slot="search" />
+                {keyword.trim() ? '찾는 설명서 항목이 없습니다.' : '찾을 말을 치면 설명서에서 찾습니다.'}
+              </div>
+            )
+          }
+        />
 
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -261,6 +276,7 @@ export default function SearchWindow({ close, raise }: WindowProps) {
           </div>
         </div>
 
+        {wantsData(kinds) && (
         <div data-search-results={hits.length} className="space-y-2">
           {hits.length > 0 ? (
             <>
@@ -438,6 +454,7 @@ export default function SearchWindow({ close, raise }: WindowProps) {
             </div>
           )}
         </div>
+        )}
       </div>
     </ModalShell>
   );
