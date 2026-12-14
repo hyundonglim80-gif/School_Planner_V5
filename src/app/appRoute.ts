@@ -6,6 +6,7 @@
 //   - '?sp5'로 열면 기억과 상관없이 SP5(로그인·권한 화면) - SPL5의 'SP5 로그인'. 권한이 있어 들어오면 그때부터 그 기기는 SP5.
 // index.html 머리 스크립트와 키 이름·경로가 같아야 한다(appRoute.test가 본다). 운영 SP5 앱 파일에서만 고른다(vite.config routeMeta).
 import { LITE, LITE_PAGES } from '../data/lite';
+import { markLiteWelcomeDone } from './liteWelcome';
 
 /** 이 기기가 맨 위 주소에서 여는 앱 - 'sp5' | 'lite' */
 export const APP_ROUTE_KEY = 'sp5-app';
@@ -27,9 +28,10 @@ export function rememberApp(app: AppRoute) {
   writeRouteCache(app);
 }
 
-/** SP5 로그인·권한 화면의 'SPL5로 쓰기' - 이 기기는 이제 맨 위 주소에서 SPL5를 연다 */
+/** SP5 로그인·권한 화면의 'SPL5로 쓰기' - 이 기기는 이제 맨 위 주소에서 SPL5를 연다 (고른 것이라 SPL5 '어떻게 시작할까요?'는 묻지 않는다 - P89-1) */
 export function openLite() {
   rememberApp('lite');
+  markLiteWelcomeDone();
   window.location.assign(LITE_PATH);
 }
 

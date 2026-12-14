@@ -360,9 +360,11 @@ async function liteSection() {
   const openLite = async (page) => {
     await page.goto(`${LITE_SITE}#/day/2027-09-06`, { timeout: 180000 });
     await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 30000 });
-    // 첫 화면 '자료 백업' 안내 창 (P68)
+    // 처음 여는 기기 '어떻게 시작할까요?'(P89-1) · 첫 화면 '자료 백업' 안내 창 (P68)
+    const welcome = page.locator(sel('lite-welcome-start'));
+    if (await waitFor(welcome, 4000)) await welcome.click();
     const notice = page.locator(sel('lite-notice-ok'));
-    if (await waitFor(notice, 4000)) await notice.click();
+    if (await waitFor(notice, 2000)) await notice.click();
   };
   await openLite(l.page);
   await l.page.locator(sel('event-add')).click();
@@ -394,6 +396,7 @@ async function liteSection() {
   r.check(!(await waitFor(card(l.page), 3000)), '라이트 일정이 사라졌다 (본 저장소까지)');
   r.check(await waitFor(async () => (await mirrorCount(l.page, 'u_lite', '/lite/')) === 0, 5000), `라이트 사본 0 (${await mirrorCount(l.page, 'u_lite', '/lite/')})`);
   r.check((await local(l.page, 'sp5-lite-google-email')) === 'reset-probe@example.com', '구글 연결 기억은 남는다');
+  r.check((await local(l.page, 'sp5-lite-welcome')) === '1' && (await l.page.locator(sel('lite-welcome')).count()) === 0, "'어떻게 시작할까요?'를 고른 기억도 남는다 (P89-1)");
   r.check((await local(l.page, 'sp5-memo-view')) === null, '이 기기 칸 설정은 지워졌다');
   r.check(await reloaded(lb, 20000), '같은 기기 다른 탭도 다시 열린다');
   r.check(!(await waitFor(card(lb), 3000)), '그 탭에도 카드가 없다');

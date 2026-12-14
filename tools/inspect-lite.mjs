@@ -5,6 +5,7 @@
 //   주소는 SP5 사이트 안 자리 그대로(vite.config LITE_BASE - P84 '/lite/'): 개발 서버도 http://localhost:5176/lite/
 //
 //   1) 로그인 없이 곧바로 '이 기기 사용자'로 열린다 · 서버를 부른 곳이 없다(콘솔 '[lite]' 0) · 밖으로 나간 요청 0
+//      P89-1 처음 여는 기기 '어떻게 시작할까요?': 처음 = 뜬다(백업 안내 창은 그때 없다) · SP5 계정 = '/?sp5' · ✨ 처음 써 봐요 = 기억 · 자료가 있으면 묻지 않는다
 //      P68 첫 화면 '자료 백업' 안내 창: 열 때마다 뜬다 · 확인 = 또 뜬다 · ☁️ 드라이브 백업 켜기 = 백업 창 자동 백업 칸 · 다시 보지 않기 = 안 뜬다
 //   2) 일정·메모·수업 과목·교사 유형(설정)을 쓰면 곧바로 화면에 → 새로고침해도 그대로(기기 사본 IndexedDB가 본 저장소)
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
@@ -82,10 +83,23 @@ try {
   r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다');
   r.check(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'sp5-mirror-lite')), "기기 사본 'sp5-mirror-lite'를 연다");
 
+  r.section("처음 여는 기기 '어떻게 시작할까요?' (P89-1)");
+  const welcome = page.locator(sel('lite-welcome'));
+  const notice = page.locator(sel('lite-notice'));
+  r.check(await waitFor(welcome, 10000), "처음 열면 '어떻게 시작할까요?' 창이 뜬다");
+  r.check((await notice.count()) === 0, '그때는 백업 안내 창이 없다');
+  const welcomeSp5 = await page.locator(sel('lite-welcome-sp5')).getAttribute('href');
+  r.check(welcomeSp5 === '/?sp5', `🔑 SP5 계정이 있어요 = 같은 사이트 '/?sp5' (${welcomeSp5})`);
+  await page.locator(sel('lite-welcome-start')).click();
+  r.check(await waitFor(async () => (await welcome.count()) === 0), '✨ 처음 써 봐요 → 닫힌다');
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-lite-welcome'))) === '1', '이 기기에 기억');
+  r.check(!(await waitFor(notice, 2500)), '고른 그때는 백업 안내 창을 띄우지 않는다');
+
   // P68 - 열 때마다 뜨고(다시 보지 않기 전까지) 창이 누르기를 막으므로 아래 점검 앞에서 '다시 보지 않기'로 닫는다
   r.section("첫 화면 '자료 백업' 안내 창 (P68)");
-  const notice = page.locator(sel('lite-notice'));
-  r.check(await waitFor(notice, 10000), '처음 열면 안내 창이 뜬다');
+  await page.reload();
+  r.check(await waitFor(notice, 15000), '다음에 열면 안내 창이 뜬다');
+  r.check((await welcome.count()) === 0, "'어떻게 시작할까요?'는 다시 뜨지 않는다");
   const noticeText = (await notice.textContent()) ?? '';
   r.check(
     (await notice.locator('li').count()) === 3 && noticeText.includes('이 기기(이 브라우저)에만') && !noticeText.includes('SP5'),
@@ -132,6 +146,14 @@ try {
   const noteId = await panel.getAttribute('data-note-id');
   await page.keyboard.press('Escape');
   r.check(await waitFor(page.locator(sel('entry-card', noteId))), '메모 카드');
+  // P89-1 - P89 전부터 쓰던 기기(고른 기억 없이 자료만): 묻지 않고 고른 것으로 적는다
+  await page.evaluate(() => localStorage.removeItem('sp5-lite-welcome'));
+  await page.reload();
+  await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 30000 });
+  r.check(
+    (await waitFor(async () => (await page.evaluate(() => localStorage.getItem('sp5-lite-welcome'))) === '1', 10000)) && (await page.locator(sel('lite-welcome')).count()) === 0,
+    "SPL5 자료가 있는 기기 = '어떻게 시작할까요?'를 묻지 않고 고른 것으로 (P89-1)",
+  );
 
   await page.locator(sel('lesson-card', 1)).click();
   const lp = page.locator(sel('lesson-panel'));
@@ -336,7 +358,8 @@ async function checkBuilt() {
   r.check((await page.locator(sel('app-name')).getAttribute('data-app-name')) === 'SPL5', '머리줄 SPL5');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-app'))) === 'lite', "이 기기 기억 'lite'");
   r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 /lite/에서 받는다)');
-  r.check(await waitFor(page.locator(sel('lite-notice')), 10000), "'자료 백업' 안내 창 - 나눠 받는 조각도 /lite/에서 (P68)");
+  r.check(await waitFor(page.locator(sel('lite-welcome')), 10000), "'어떻게 시작할까요?' 창 - 나눠 받는 조각도 /lite/에서 (P89-1)");
+  r.check((await page.locator(sel('lite-welcome-sp5')).getAttribute('href')) === '/?sp5', "🔑 SP5 계정이 있어요 = 맨 위 '/?sp5'");
   const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '');
   r.check(
     csp.includes("script-src 'self'") && csp.split('https://accounts.google.com/gsi/client').length === 2 && !csp.includes('frame-ancestors'),
@@ -433,6 +456,7 @@ async function checkBuilt() {
     new URL(D.page.url()).pathname === BASE && (await D.page.evaluate(() => localStorage.getItem('sp5-app'))) === 'lite',
     `/lite/ · 이 기기 기억 'lite' (${new URL(D.page.url()).pathname})`,
   );
+  r.check(!(await waitFor(D.page.locator(sel('lite-welcome')), 2500)), "SP5에서 SPL5를 고른 기기는 '어떻게 시작할까요?'를 묻지 않는다 (P89-1)");
   // SPL5의 'SP5 로그인' = '?sp5' - 기억이 'lite'여도 SP5 로그인 화면
   const notes = [];
   D.page.on('console', (m) => notes.push(`콘솔 ${m.type()}: ${m.text().slice(0, 160)}`));

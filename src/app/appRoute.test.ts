@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APP_ROUTE_KEY, LITE_PATH, SP5_LOGIN_PATH } from './appRoute';
+import { APP_ROUTE_KEY, LITE_PATH, openLite, SP5_LOGIN_PATH } from './appRoute';
+import { LITE_WELCOME_KEY } from './liteWelcome';
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
@@ -100,5 +101,15 @@ describe('같은 주소에서 SP5/SPL5 고르기 (P84 - index.html 머리 스크
     expect(sw).toContain('/__sp5-app');
     expect(app).toContain("const ROUTE_KEY = '/__sp5-app';");
     expect(sw).toContain('${BASE}lite/');
+  });
+});
+
+describe("SP5 화면의 'SPL5로 쓰기' (openLite)", () => {
+  it("기억 'lite' + SPL5 '어떻게 시작할까요?'는 고른 것으로 (P89-1 - 이미 골랐다)", () => {
+    localStorage.clear();
+    openLite(); // jsdom은 주소를 옮기지 않는다
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('lite');
+    expect(localStorage.getItem(LITE_WELCOME_KEY)).toBe('1');
+    localStorage.clear();
   });
 });
