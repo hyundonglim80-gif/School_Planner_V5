@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { LITE_PAGES } from '../data/lite';
 import { useHasLive } from '../data/select';
 import { usePersonalSpaceId } from '../data/session';
+import { useStartPaused } from '../features/lessons/startSteps';
 import { lazyWithReload } from './lazyWithReload';
 import { liteNoticeOff } from './liteNotice';
 import { liteWelcomeDone, markLiteWelcomeDone, WELCOME_DATA_COLLS, WELCOME_WAIT_MS } from './liteWelcome';
@@ -30,6 +31,7 @@ const LitePagesMoved = lazyWithReload(
 /**
  * 기기 자료 지키기 요청 - 앱을 열 때 한 번, 앱으로 설치했을 때 한 번 더(크롬은 설치한 앱을 지켜 준다) · 첫 화면 '자료 백업' 안내 창
  * · 처음 여는 기기는 그 앞에 '어떻게 시작할까요?'(P89-1 - 고른 그때는 백업 안내 창을 띄우지 않는다, 다음에 열 때부터)
+ * · '👣 시작 준비' 카드가 서 있는 동안은 백업 안내 창도 쉰다(P89-5)
  */
 export function LiteRunners() {
   useEffect(() => {
@@ -41,6 +43,8 @@ export function LiteRunners() {
   // 앱을 열 때마다 한 번 - '다시 보지 않기'를 골랐으면 뜨지 않는다(이 기기) · 옛 주소는 늘 '주소가 바뀌었습니다'
   const [notice, setNotice] = useState(() => LITE_PAGES || !liteNoticeOff());
   const [welcome, endWelcome] = useLiteWelcome();
+  // '👣 시작 준비' 카드가 선 동안(이번에 연 동안 섰었으면 내내)은 백업 안내 창을 쉰다 - 카드의 💾 드라이브 백업·📱 설치 단계가 대신(P89-5)
+  const startPaused = useStartPaused();
   if (welcome === 'wait') return null;
   if (welcome === 'ask') {
     const start = () => {
@@ -53,7 +57,7 @@ export function LiteRunners() {
       </Suspense>
     );
   }
-  if (!notice) return null;
+  if (!notice || (!LITE_PAGES && startPaused !== false)) return null;
   return (
     <Suspense fallback={null}>
       {LITE_PAGES ? <LitePagesMoved onClose={() => setNotice(false)} /> : <LiteBackupNotice onClose={() => setNotice(false)} />}

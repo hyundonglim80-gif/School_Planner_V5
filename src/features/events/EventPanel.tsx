@@ -41,6 +41,7 @@ import { useSeriesOf } from './series';
 import { useCarried } from './forward';
 import DueBadge from './DueBadge';
 import EventAlarmWindow from './EventAlarmWindow';
+import PushHint from './PushHint';
 import EventDeleteChooser from './EventDeleteChooser';
 import { editChanges, effectiveAttrs, eventTextClash, formOf, minutesBefore, newForm, QUICK_ALARM_LEAD_MIN, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
 import { isGrouped, orderAfter } from './eventOps';
@@ -752,6 +753,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                 </button>
               )}
             </div>
+            {/* 이 칸에서 알림을 맞췄는데(⏰ 창·빠른 입력 ⏰ 칩·속성 '10분 전 알림') 이 기기가 앱을 닫아도 오는 알림을 받지 않으면 한 줄 + 켜기 (P89-4) */}
+            {!!form.time && form.time !== (item?.time ?? '') && <PushHint />}
 
             <LabelPicker kind="event" tree={tree} selected={form.labelIds} onChange={(ids) => setForm((f) => withLabels(f, ids))} />
 

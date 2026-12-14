@@ -35,7 +35,7 @@ try {
     time: TIME,
     text: '푸시점검 일정',
     labelIds: [],
-    order: 'zz',
+    order: 'a5', // 차례 값 꼴(a + 한 글자) - 'zz'는 새 일정의 차례 셈이 받지 않아 같은 날 새 일정 저장이 말없이 멈췄다 (P89-4)
     createdAt: Date.now(),
     authorId: uid,
     deletedAt: null,
@@ -68,6 +68,38 @@ try {
   await page.locator(sel('push-on')).click();
   r.check(await waitFor(async () => (await page.locator(sel('push-alarm')).getAttribute('data-push-state')) === 'on', 8000), '받기 → 켜짐');
   r.check((await serverUntil(tokens, (l) => l.some((t) => t.id === mine.id))).some((t) => t.id === mine.id), '토큰 문서를 다시 올린다');
+
+  // P89-4: 알림을 맞출 때 이 기기가 받지 않으면 일정 칸·⏰ 창 아래 한 줄 + 그 자리에서 켜기 (켜는 곳이 환경설정뿐이었다)
+  r.section("알림을 맞출 때 '이 기기 알림 켜기' (P89-4)");
+  await page.locator(sel('push-off')).click();
+  r.check(await waitFor(async () => (await page.locator(sel('push-alarm')).getAttribute('data-push-state')) === 'off', 8000), '환경설정에서 다시 끔');
+  await serverUntil(tokens, (l) => !l.some((t) => t.id === mine.id));
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await page.evaluate(([s, d]) => window.sp5.openWindow('event', { sid: s, date: d }), [sid, TODAY]);
+  const evPanel = page.locator('[data-event-panel]');
+  await waitFor(evPanel);
+  const hintIn = (scope) => scope.locator('[data-push-hint]');
+  r.check((await hintIn(evPanel).count()) === 0, '알림을 맞추기 전에는 한 줄이 없다');
+  await page.locator(sel('event-text-input')).fill('푸시 23:50 협의');
+  await page.locator(sel('quick-chip', 'time')).click();
+  r.check(await waitFor(async () => (await hintIn(evPanel).first().getAttribute('data-push-hint')) === 'off', 8000), '빠른 입력 ⏰ 칩으로 알림을 맞추면 일정 칸에 한 줄(꺼짐)');
+  await page.locator(sel('event-alarm-open')).click();
+  const alarmWin = page.locator(sel('alarm-window'));
+  await waitFor(alarmWin);
+  r.check(await waitFor(async () => (await hintIn(alarmWin).getAttribute('data-push-hint')) === 'off', 8000), '⏰ 알림 시간 설정 창에도 한 줄');
+  await hintIn(alarmWin).locator('[data-push-hint-on]').click();
+  r.check(await waitFor(async () => (await page.locator('[data-push-hint]').count()) === 0, 8000), '누른 그 자리에서 켜짐 → 창과 일정 칸의 줄이 모두 사라진다');
+  r.check((await serverUntil(tokens, (l) => l.some((t) => t.id === mine.id))).some((t) => t.id === mine.id), '토큰 문서를 올린다 (환경설정 받기와 같다)');
+  await page.locator(sel('alarm-save')).click();
+  await waitFor(async () => (await alarmWin.count()) === 0);
+  // 저장해 둔다 - 쓰던 글이 남으면 끝의 로그아웃이 '저장하지 않은 것'을 묻는다
+  await page.locator(sel('event-save')).click();
+  r.check(await waitFor(async () => (await evPanel.getAttribute('data-event-panel')) === 'edit', 8000), '일정 저장');
+  const hintEv = await evPanel.getAttribute('data-event-id');
+  undo.add(async () => hintEv && deleteDoc(doc(em.db, 'spaces', sid, 'items', hintEv)));
+  await page.evaluate(() => window.sp5.closeAllWindows());
+  await page.evaluate(() => window.sp5.openWindow('settings', { tab: 'notify' }));
+  r.check(await waitFor(async () => (await page.locator(sel('push-alarm')).getAttribute('data-push-state')) === 'on', 8000), '환경설정 알림 탭도 켜짐');
   await page.evaluate(() => window.sp5.closeAllWindows());
 
   r.section('서비스 워커가 받은 푸시 = 앱 안 알림 창');

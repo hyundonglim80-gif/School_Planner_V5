@@ -6,8 +6,11 @@ import { Timestamp } from 'firebase/firestore';
 import { applyBase, resetMirrorStore, setStatus, trackColl } from '../data/mirror/store';
 import { useSession } from '../data/session';
 import type { SpaceCollection } from '../data/types';
+import { DEFAULT_TEACHING_MODE } from '../domain/teachingMode';
+import { resetStartPausedForTest } from '../features/lessons/startSteps';
 import { LiteRunners } from './LiteRunners';
 import { LITE_WELCOME_KEY, WELCOME_DATA_COLLS } from './liteWelcome';
+import { useCommonLoaded, useCommonSettings } from './prefs';
 
 vi.mock('../data/firebase', () => ({ auth: {}, db: {} }));
 vi.mock('../data/storageKeep', () => ({ requestStorageKeep: vi.fn() }));
@@ -39,6 +42,10 @@ beforeEach(() => {
   localStorage.clear();
   resetMirrorStore();
   useSession.setState({ loading: false, user: { uid: 'me', email: '', displayName: '', photoURL: '' } });
+  // '👣 시작 준비' 카드(P89-5)를 닫은 계정 - 카드가 선 동안 백업 안내 창이 쉬는 것은 LiteBackupNotice.test
+  resetStartPausedForTest();
+  useCommonLoaded.setState({ loaded: true });
+  useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: true });
 });
 
 describe("SPL5 처음 여는 기기 '어떻게 시작할까요?' (P89-1)", () => {

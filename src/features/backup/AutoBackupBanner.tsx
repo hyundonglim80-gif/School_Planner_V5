@@ -1,15 +1,18 @@
 // 드라이브 자동 백업이 오래 밀렸을 때 본문 위에 뜨는 띠 (V4 components/AutoBackupBanner.tsx, P8-3).
 // 자동 백업은 구글 권한이 이미 있을 때만 조용히 돌아서, 권한 없이 며칠이 지나면 한 번 눌러 달라고 권한다.
 // '지금 백업'은 누른 것이라 권한을 물어도 된다. '나중에'는 이 기기에서 하루 미룬다.
+// '👣 시작 준비' 카드가 선 동안은 띠만 쉰다(P89-5 - 카드의 💾 드라이브 백업 단계가 대신) - 조용한 자동 백업은 그대로 돈다(이 부품이 그 일을 맡아 감싸서 빼지 않는다).
 import { useState } from 'react';
 import { backupNow, useAutoBackupRunner } from './auto';
 import { Glyph } from '../../ui/Icon';
 import { LITE } from '../../data/lite';
+import { useStartPaused } from '../lessons/startSteps';
 
 export default function AutoBackupBanner() {
   const { nag, overdue, snooze } = useAutoBackupRunner();
+  const startPaused = useStartPaused();
   const [busy, setBusy] = useState(false);
-  if (!nag) return null;
+  if (!nag || startPaused !== false) return null;
   const msg = !Number.isFinite(overdue)
     ? '드라이브 자동 백업이 아직 한 번도 되지 않았습니다.'
     : overdue > 0

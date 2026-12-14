@@ -153,6 +153,10 @@ const SETS = [
   { name: 'pc1400-p59cal', dev: PC1400, prefs: { monthFit: true }, screens: ['month'], windows: [] },
   { name: 'ph360-p59cal', dev: PH360, common: { weekStart: 1 }, prefs: { monthFit: true, weekLessons: 'chips', monthLessons: 'count' }, screens: ['month', 'week', 'year'], windows: [], extra: ['sheet'] },
   { name: 'ph390-p59', dev: PH390, prefs: { memoNavAt: 'top', orderArrows: 'toggle' }, screens: ['day', 'memo'], windows: [], extra: ['reorderOn'] },
+  // P89-5 '👣 시작 준비' 카드 - 교사 유형을 아직 고르지 않은 계정(카드 안 고르기 줄까지 가장 큰 모습)
+  { name: 'ph390-start', dev: PH390, common: { teaching: null, firstStepsDone: false }, screens: ['day'], windows: [] },
+  { name: 'ph360-start', dev: PH360, common: { teaching: null, firstStepsDone: false }, screens: ['day', 'board'], windows: [] },
+  { name: 'pc1400-start', dev: PC1400, common: { teaching: null, firstStepsDone: false }, screens: ['day'], windows: [] },
 ];
 
 /**
@@ -166,6 +170,7 @@ const CI_SETS = [
   { name: 'pc1400-font150', dev: PC1400, prefs: { fontSizes: ALL_FONT(150) }, screens: ['year', 'day', 'board'], windows: [] },
   { name: 'phLand', dev: PHLAND, screens: ['day', 'board'], windows: [] },
   { name: 'ph360-font130', dev: PH360, prefs: { fontSizes: ALL_FONT(130) }, screens: ['day', 'memo'], windows: [] },
+  { name: 'ph360-start', dev: PH360, common: { teaching: null, firstStepsDone: false }, screens: ['day'], windows: [] },
 ];
 const RUN_SETS = SUITE === 'ci' ? CI_SETS : SETS;
 

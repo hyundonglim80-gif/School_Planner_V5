@@ -1,8 +1,11 @@
 // SPL5 첫 화면 '자료 백업' 안내 창 (P68): 처음 = 뜬다 · 확인 = 다음에 또 뜬다 · 다시 보지 않기 = 안 뜬다 · 설치했으면 📱 없음 · 백업 켜기 = 백업 창 자동 백업 칸
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { DEFAULT_TEACHING_MODE } from '../domain/teachingMode';
+import { resetStartPausedForTest } from '../features/lessons/startSteps';
 import { LiteRunners } from './LiteRunners';
 import { useInstall } from './install';
+import { useCommonLoaded, useCommonSettings } from './prefs';
 
 vi.mock('../data/firebase', () => ({ auth: {}, db: {} }));
 vi.mock('../data/storageKeep', () => ({ requestStorageKeep: vi.fn() }));
@@ -16,7 +19,13 @@ const shown = () => waitFor(() => expect(q('[data-lite-notice]')).not.toBeNull()
 
 describe('SPL5 자료 백업 안내 창', () => {
   // 처음 여는 기기 '어떻게 시작할까요?'(P89-1)는 이미 고른 기기 - LiteWelcome.test
-  beforeEach(() => localStorage.setItem('sp5-lite-welcome', '1'));
+  // '👣 시작 준비' 카드(P89-5)가 선 동안은 쉰다 - 여기는 카드를 닫은 계정
+  beforeEach(() => {
+    localStorage.setItem('sp5-lite-welcome', '1');
+    resetStartPausedForTest();
+    useCommonLoaded.setState({ loaded: true });
+    useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: true });
+  });
   afterEach(() => {
     cleanup();
     localStorage.clear();
@@ -68,5 +77,20 @@ describe('SPL5 자료 백업 안내 창', () => {
     expect(q('[data-lite-notice-install]')).not.toBeNull();
     act(() => useInstall.setState({ canPrompt: true, standalone: true }));
     expect(q('[data-lite-notice-install]')).toBeNull();
+  });
+
+  it("'👣 시작 준비' 카드가 선 동안(교사 유형을 아직 안 고름)은 쉬고, 이번에 연 동안은 카드를 닫아도 쉰다 (P89-5)", async () => {
+    useCommonSettings.setState({ teaching: null, firstStepsDone: false });
+    const first = render(<LiteRunners />);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(q('[data-lite-notice]')).toBeNull();
+    act(() => useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(q('[data-lite-notice]')).toBeNull();
+    first.unmount();
+    // 다음에 열 때부터 P68 그대로
+    resetStartPausedForTest();
+    render(<LiteRunners />);
+    await shown();
   });
 });

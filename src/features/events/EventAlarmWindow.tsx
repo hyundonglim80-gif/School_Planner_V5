@@ -2,11 +2,13 @@
 //
 // 시간은 24시간제 글(1430 · 14:30). V5 알림은 그 일정 날의 시각이라 날짜 칸이 없다(V4는 날짜도 골랐다 - PLAN 5장).
 // 저장하면 닫는다(V4 - 닫지 않으면 안 된 줄 알고 또 눌렀다). 저장이 안 되면 닫지 않는다.
+// 이 기기가 앱을 닫아도 오는 알림을 받지 않으면 시간 칸 아래 한 줄 + [이 기기 알림 켜기] (12-14 P89-4 `PushHint`).
 import { useState } from 'react';
 import { showErrorToastOnce, showToast } from '../../app/toast';
 import { shortDateLabel } from '../../domain/dateUtils';
 import { normalizeTimeInput } from '../../domain/eventAlarm';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
+import PushHint from './PushHint';
 
 export interface EventAlarmWindowProps {
   onClose: () => void;
@@ -108,6 +110,8 @@ export default function EventAlarmWindow({ onClose, date, initialTime, onSave, o
           className="w-full px-3 py-2.5 text-center text-lg font-bold tracking-widest border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
         />
         {error && <p className="mt-2 text-xs font-bold text-red-500">{error}</p>}
+        {/* 이 기기가 앱을 닫아도 오는 알림을 받지 않으면 한 줄 + 그 자리에서 켜기 (P89-4) */}
+        <PushHint className="mt-3" />
       </div>
     </ModalShell>
   );

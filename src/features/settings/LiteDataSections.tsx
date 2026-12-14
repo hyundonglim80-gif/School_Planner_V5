@@ -3,6 +3,7 @@
 //   - 이 기기 자료: 어디에(기기 저장소/메모리로만)·몇 개 + 브라우저가 지켜 주나(data/storageKeep) - 다시 받을 서버가 없어 '다시 받기' 단추가 없다.
 //   - SP5로 옮기기: 옮길 파일 받기(이 기기 자료 전체 백업 파일) + SP5 로그인·사용 신청(같은 사이트 맨 위 '?sp5' - P84, 거기서 구글 로그인 → 권한이 있으면 SP5 · 없으면 신청).
 //     SP5 백업 창 '되살리기'에 넣으면 묻지 않고 개인 공간으로 들어간다(domain/backup isLiteMove).
+//     P89-2부터 같은 기기면 파일이 없어도 된다 - SP5에 들어가면 SP5가 이 기기 SPL5 사본을 읽어 옮길지 묻는다(app/LiteMoveOffer). 파일은 다른 기기·사진까지 옮길 때.
 import { useState } from 'react';
 import { SP5_LOGIN_URL } from '../../app/appRoute';
 import { showToast } from '../../app/toast';
@@ -55,14 +56,18 @@ function Sp5MoveSection() {
   return (
     <Section id="sp5-move" title="📤 SP5로 옮기기" desc="SP5는 관리자가 승인한 계정으로 씁니다 - 서버에 저장해 여러 기기에서 봅니다.">
       <div className="flex flex-wrap gap-2">
-        <button type="button" data-sp5-move disabled={busy} onClick={() => void download()} className={BTN}>
-          <Glyph e="💾" /> 옮길 파일 받기
-        </button>
         <a data-sp5-apply href={SP5_LOGIN_URL} {...away} className={BTN}>
           <Glyph e="🙋" /> SP5 로그인 · 사용 신청
         </a>
+        <button type="button" data-sp5-move disabled={busy} onClick={() => void download()} className={BTN}>
+          <Glyph e="💾" /> 옮길 파일 받기
+        </button>
       </div>
-      <p className="text-xs text-slate-500 mt-2">파일을 먼저 받아 두세요. SP5에 들어가면 백업 창 '백업 파일로 되살리기'에 이 파일을 넣습니다.</p>
+      <p data-sp5-move-how className="text-xs text-slate-500 mt-2">
+        {LITE_PAGES
+          ? "파일을 먼저 받아 두세요. SP5에 들어가면 백업 창 '백업 파일로 되살리기'에 이 파일을 넣습니다."
+          : "이 기기에서 SP5에 들어가면 SP5가 이 자료를 옮길지 묻습니다. 다른 기기로 옮길 때는 파일을 받아 SP5 백업 창 '백업 파일로 되살리기'에 넣습니다."}
+      </p>
     </Section>
   );
 }
