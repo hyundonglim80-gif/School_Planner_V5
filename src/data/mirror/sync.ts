@@ -445,6 +445,15 @@ export async function wipeMirror(uid: string): Promise<void> {
 }
 
 /**
+ * 🧹 전체 초기화(P88-1): 이 계정의 기기 사본을 지운다 - SPL5(라이트)도. 라이트에서 본 저장소를 지우는 길은 이것 하나다
+ * (사용자가 '초기화'를 쳐서 고른 때만 - 창이 먼저 백업 파일 받기를 권한다. data/deviceWipe).
+ */
+export async function eraseMirrorForReset(uid: string): Promise<void> {
+  if (running?.uid === uid) stopMirror();
+  await deleteMirrorDb(uid);
+}
+
+/**
  * '이 기기 사본 다시 받기' (환경설정 '앱' 탭): 사본을 지우고 처음부터 받는다.
  * 다른 탭은 사본을 비켜 주고 메모리로만 이어 간다(새로고침하면 새 사본을 쓴다).
  */

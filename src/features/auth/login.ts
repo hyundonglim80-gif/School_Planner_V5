@@ -11,12 +11,9 @@ import type { UserCredential } from 'firebase/auth';
 import { auth, googleProvider } from '../../data/firebase';
 import { showErrorToast } from '../../app/toast';
 import { stopPrefsSync } from '../../app/prefs';
-import { wipeClipboard } from '../../data/clipboard';
-import { wipeDrafts } from '../../data/drafts';
-import { wipeGcalCache } from '../../data/gcalOverlayStore';
+import { wipeDeviceStores } from '../../data/deviceWipe';
 import { GRANTED_SCOPES_PARAM } from '../../data/google/scopes';
 import { keepGoogleToken } from '../../data/google/token';
-import { wipeMirror } from '../../data/mirror/sync';
 import { forgetPushOnLogout } from '../../data/push';
 
 /** 구글 액세스 토큰을 챙겨 둔다(드라이브 - 전에 허락했으면 캘린더·시트도 · data/google/token이 쓴다) */
@@ -81,20 +78,6 @@ export function useGoogleLogin() {
   return { signingIn, loginWithGoogle };
 }
 
-/** 지우기 한 단계가 기다리는 만큼 - 넘으면 그 단계만 두고 넘어간다 */
-const WIPE_LIMIT_MS = 5000;
-
-/** 이 기기 저장소 하나를 지운다. 막히거나 실패해도 다른 단계를 막지 않는다 */
-async function wipeStep(what: string, wipe: () => Promise<unknown>): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('시간 초과')), WIPE_LIMIT_MS);
-  });
-  await Promise.race([wipe(), limit])
-    .catch((e: unknown) => console.warn(`[logout] ${what}을(를) 지우지 못했습니다.`, e))
-    .finally(() => clearTimeout(timer));
-}
-
 /**
  * 로그아웃. 이 기기의 사본·쓰던 글·클립보드·받은 구글 캘린더 일정·사진을 지운다(다음 사람이 쓰지 않게 - 공용 PC). 다음에 들어오면 사본은 서버에서 다시 받는다.
  * 구글 토큰·명렬표 임시본·창 목록은 다른 탭도 함께 비워야 해서 세션을 듣는 쪽에서 비운다(accountChange).
@@ -111,17 +94,6 @@ export async function logout() {
     showErrorToast('로그아웃하지 못했습니다.', error);
     return;
   }
-  await Promise.all([
-    ...(uid
-      ? [
-          wipeStep('기기 사본', () => wipeMirror(uid)),
-          wipeStep('쓰던 글 보관', () => wipeDrafts(uid)),
-          wipeStep('클립보드 목록', () => wipeClipboard(uid)),
-          // 겹쳐 본 구글 캘린더 일정 (P36-3 - 이 기기에만 받아 둔 것)
-          wipeStep('받은 구글 캘린더 일정', () => wipeGcalCache(uid)),
-        ]
-      : []),
-    // 학생 사진은 얼굴 사진이다. 사진을 쓰는 화면에서만 읽는 모듈이라 그때 불러온다
-    wipeStep('학생 사진', () => import('../../data/google/studentPhotos').then((m) => m.wipePhotoCache())),
-  ]);
+  // 사본·쓰던 글·클립보드·받은 캘린더 일정·학생 사진 (전체 초기화와 같은 차례 - data/deviceWipe)
+  await wipeDeviceStores(uid, 'logout');
 }
