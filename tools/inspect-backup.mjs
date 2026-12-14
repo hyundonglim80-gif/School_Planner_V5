@@ -564,7 +564,15 @@ try {
   if (await waitFor(evText, 5000)) {
     await evText.fill('백업 띠 점검 일정');
     await n.page.keyboard.press('Control+s');
-    r.check(await waitFor(nBanner, 15000), '일정을 하나 적으면 띠가 뜬다');
+    // P89-5: 새 계정은 '👣 시작 준비' 카드가 서 있어 그동안 띠가 쉰다 → 카드를 닫고 다음에 열 때부터
+    await n.page.waitForTimeout(3000);
+    r.check((await n.page.locator(sel('start-card')).count()) === 1 && (await nBanner.count()) === 0, "일정을 적어도 '👣 시작 준비' 카드가 선 동안은 띠가 쉰다 (P89-5)");
+    await n.page.keyboard.press('Escape');
+    await n.page.locator(sel('first-steps-close')).click();
+    await n.page.waitForTimeout(1500);
+    r.check((await nBanner.count()) === 0, '카드를 닫은 그때도 쉰다 (이번에 연 동안)');
+    await n.page.reload();
+    r.check(await waitFor(nBanner, 15000), '카드를 닫고 다음에 열면 띠가 뜬다');
   } else {
     r.bad('새 일정 칸을 찾지 못했다');
   }

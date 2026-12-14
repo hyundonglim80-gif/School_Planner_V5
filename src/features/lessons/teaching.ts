@@ -1,5 +1,5 @@
 // 교사 유형 읽기·고치기 (V4 hooks/useTeachingMode·useTeachingClasses·useClassColor). 값은 계정에 하나인 설정 settings/common.teaching(app/prefs).
-//   고르지 않았으면(null) 초등 담임으로 보고, 하루 화면에 '교사 유형을 골라 주세요' 띠(TeachingBanner).
+//   고르지 않았으면(null) 초등 담임으로 보고, 하루 화면 '👣 시작 준비' 카드(StartCard - P89-5)에 '교사 유형을 골라 주세요' 줄.
 //   교과 모드(unit 'class' - 전담·(중등) 전담 + 담임)일 때만 칸 글자를 '5-2 과학'으로 맞추고 반을 크게·반 색으로 보인다.
 import { useMemo } from 'react';
 import { setCommonSetting, useCommonSettings } from '../../app/prefs';

@@ -390,23 +390,38 @@ try {
   const fresh = await newPage(browser);
   const fp = fresh.page;
   await open(fp, `#/day/${new Date().toISOString().slice(0, 10)}`, { as: who });
+  // P89-5: 옛 두 띠(교사 유형·다음) = '👣 시작 준비' 카드 하나 - 교사 유형 고르기는 카드 안(그 단계가 지금일 때)
+  const card = fp.locator(sel('start-card'));
   const teach = fp.locator(sel('teacher-mode-banner'));
   const steps = fp.locator(sel('first-steps-banner'));
-  r.check(await waitFor(teach, 10000), '처음 = 교사 유형 띠');
-  r.check((await steps.count()) === 0 && (await fp.locator(sel('auto-backup-banner')).count()) === 0, '교사 유형을 고르기 전에는 다음 띠·백업 띠가 없다');
+  r.check(await waitFor(teach, 10000), "처음 = '👣 시작 준비' 카드 안에 교사 유형 고르기");
+  r.check((await card.getAttribute('data-start-card')) === 'teacher', '지금 할 단계 = 교사 유형');
+  // 설치할 수 있는 브라우저인 척(크롬이 보내는 설치 이벤트) - 설치는 카드 단계로, 첫 화면 설치 띠는 쉰다
+  await fp.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    e.prompt = async () => {};
+    e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+    window.dispatchEvent(e);
+  });
+  r.check(await waitFor(fp.locator(sel('first-step', 'install')), 5000), "설치할 수 있으면 카드에 '📱 앱으로 설치' 단계");
+  r.check(
+    (await fp.locator(sel('auto-backup-banner')).count()) === 0 && (await fp.locator(sel('install-banner')).count()) === 0,
+    '카드가 선 동안 백업 띠·설치 띠가 없다 (P89-5)',
+  );
   await fp.locator(sel('banner-preset', 'homeroom')).click();
-  r.check(await waitFor(steps, 8000), "고르면 '다음: ⏰ 시간표 → 🏫 학급' 띠");
-  r.check((await steps.textContent()).includes('시간표') && (await fp.locator(sel('first-step', 'timetable')).getAttribute('data-done')) === 'false', '띠에 글자가 있고 시간표가 아직');
+  r.check(await waitFor(async () => (await card.getAttribute('data-start-card')) === 'timetable', 8000), '고르면 다음 단계 = ⏰ 시간표 넣기');
+  r.check(
+    (await steps.textContent()).includes('시간표') && (await fp.locator(sel('first-step', 'timetable')).getAttribute('data-done')) === 'false' && (await teach.count()) === 0,
+    '카드에 글자가 있고 시간표가 아직 · 교사 유형 고르기는 접힌다',
+  );
   await fp.locator(sel('first-step', 'timetable')).click();
   r.check(await waitFor(fp.locator(ttWin), 8000), '⏰ 시간표 넣기 = 시간표 창');
   await fp.locator(`${ttWin} input[data-cell="0-1"]`).fill('국어');
   await fp.locator(sel('timetable-save')).click();
-  await fp.waitForTimeout(1500);
-  r.check((await fp.locator(sel('first-step', 'timetable')).getAttribute('data-done')) === 'false', '저장만 하면 아직 (P37 - 저장된 시간표는 날짜에 쓰이지 않는다)');
-  await fp.locator(sel('timetable-apply')).click();
+  // P89-3: 적용한 날이 없을 때 첫 저장 = 적용까지
   r.check(
     await waitFor(async () => (await fp.locator(sel('first-step', 'timetable')).getAttribute('data-done').catch(() => '')) === 'true', 10000),
-    '✅ 적용하면 ✓',
+    '처음 💾 저장 = 곧바로 수업 칸에 → ✓ (P89-3)',
   );
   await fp.keyboard.press('Escape');
   await fp.locator(sel('first-step', 'class')).click();
@@ -423,7 +438,8 @@ try {
   await fp.locator(sel('scope-tab', 'day')).click();
   await waitFor(fp.locator(sel('screen', 'day')), 5000);
   await fp.waitForTimeout(1000);
-  r.check((await steps.count()) === 0 && (await teach.count()) === 0, '시간표·학급을 만들면 띠가 사라진다');
+  r.check((await steps.count()) === 0 && (await card.count()) === 0, '시간표·학급을 만들면 카드가 사라진다');
+  r.check((await fp.locator(sel('install-banner')).count()) === 0, '이번에 연 동안은 카드가 끝나도 설치 띠가 서지 않는다 (다음에 열 때부터 - P89-5)');
   await fresh.ctx.close();
 
   r.check(errors.length === 0 && night.errors.length === 0 && fresh.errors.length === 0, '화면 오류 없음', `화면 오류: ${[...errors, ...night.errors, ...fresh.errors].join(' / ')}`);

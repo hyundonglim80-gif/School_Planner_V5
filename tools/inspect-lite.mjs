@@ -96,10 +96,23 @@ try {
   r.check(!(await waitFor(notice, 2500)), '고른 그때는 백업 안내 창을 띄우지 않는다');
 
   // P68 - 열 때마다 뜨고(다시 보지 않기 전까지) 창이 누르기를 막으므로 아래 점검 앞에서 '다시 보지 않기'로 닫는다
-  r.section("첫 화면 '자료 백업' 안내 창 (P68)");
+  // P89-5: 처음 쓰는 기기는 '👣 시작 준비' 카드 - 카드가 선 동안 백업 안내 창은 쉬고(카드의 💾 드라이브 백업 단계가 대신), 닫은 뒤 다음에 열 때부터 P68
+  r.section("'👣 시작 준비' 카드 (P89-5) · 첫 화면 '자료 백업' 안내 창 (P68)");
+  const card = page.locator(sel('start-card'));
+  r.check((await waitFor(card, 15000)) && (await card.getAttribute('data-start-card')) === 'teacher', "처음 쓰는 기기 = 하루 화면 '👣 시작 준비' 카드 (교사 유형부터)");
+  r.check((await page.locator(sel('first-step', 'backup')).count()) === 1, "SPL5 카드에 '💾 드라이브 백업' 단계");
   await page.reload();
-  r.check(await waitFor(notice, 15000), '다음에 열면 안내 창이 뜬다');
+  r.check(await waitFor(card, 15000), '다음에 열어도 카드');
   r.check((await welcome.count()) === 0, "'어떻게 시작할까요?'는 다시 뜨지 않는다");
+  r.check(!(await waitFor(notice, 2500)), '카드가 선 동안은 백업 안내 창이 쉰다');
+  await page.locator(sel('first-steps-close')).click();
+  r.check(await waitFor(async () => (await card.count()) === 0), '카드 닫기 → 사라진다');
+  r.check(!(await waitFor(notice, 1500)), '닫은 그때도 백업 안내 창은 서지 않는다 (이번에 연 동안)');
+  // 설정은 1초 뒤 적는다(data/settingsSync)
+  await page.waitForTimeout(1500);
+  await page.reload();
+  r.check(await waitFor(notice, 15000), '닫은 뒤 다음에 열면 안내 창이 뜬다');
+  r.check((await card.count()) === 0, "닫은 카드는 다시 뜨지 않는다 (설정 문서 - 교사 유형은 '(초등) 담임'으로 둠)");
   const noticeText = (await notice.textContent()) ?? '';
   r.check(
     (await notice.locator('li').count()) === 3 && noticeText.includes('이 기기(이 브라우저)에만') && !noticeText.includes('SP5'),
@@ -164,13 +177,7 @@ try {
   r.check(await waitFor(async () => (await subject1()) === '국어'), "1교시 과목 '국어'");
   await page.keyboard.press('Escape');
 
-  const banner = page.locator(sel('teacher-mode-banner'));
-  if (await waitFor(banner, 3000)) {
-    await page.locator(sel('banner-preset')).first().click();
-    r.check(await waitFor(async () => (await banner.count()) === 0), '교사 유형 고르기 → 띠가 사라진다 (설정 문서)');
-  } else r.bad('교사 유형 띠 (처음 쓰는 기기)');
-  // 설정은 1초 뒤 적는다(data/settingsSync)
-  await page.waitForTimeout(1500);
+  // 교사 유형·시작 준비 닫기는 위 '👣 시작 준비' 카드 묶음에서 설정 문서에 적었다 (P89-5)
 
   r.section('새로고침 - 기기 사본에서 그대로');
   await page.reload();
@@ -178,7 +185,7 @@ try {
   r.check(await waitFor(eventCard, 8000), '일정 카드가 남는다');
   r.check(await waitFor(page.locator(sel('entry-card', noteId))), '메모 카드가 남는다');
   r.check(await waitFor(async () => (await subject1()) === '국어'), "1교시 '국어'가 남는다");
-  r.check(!(await waitFor(banner, 1500)), '교사 유형도 남는다 (띠가 다시 뜨지 않는다)');
+  r.check(!(await waitFor(card, 1500)), "교사 유형·'시작 준비' 닫기도 남는다 (카드가 다시 뜨지 않는다)");
 
   r.section('다른 창이 따라온다 (같은 브라우저)');
   const B = await litePage(browser, ctx);

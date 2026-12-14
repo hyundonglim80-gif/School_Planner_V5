@@ -20,6 +20,8 @@ interface InstallState {
   standalone: boolean;
   /** 첫 화면 설치 안내 띠를 ✕로 닫았다 (이 기기 - P64) */
   hintOff: boolean;
+  /** 이번에 연 동안 설치했다 (설치 창에서 허락·appinstalled - P89-5 시작 준비 카드의 ✓) */
+  installed: boolean;
 }
 
 const HINT_OFF_KEY = 'sp5-install-hint-off';
@@ -31,7 +33,7 @@ const readHintOff = () => {
   }
 };
 
-export const useInstall = create<InstallState>(() => ({ canPrompt: false, standalone: false, hintOff: readHintOff() }));
+export const useInstall = create<InstallState>(() => ({ canPrompt: false, standalone: false, hintOff: readHintOff(), installed: false }));
 
 /** 첫 화면 설치 안내 띠 닫기 - 이 기기에서 다시 뜨지 않는다(환경설정 '앱' 탭 단추는 그대로) */
 export function hideInstallHint() {
@@ -106,7 +108,7 @@ export function startInstall() {
   });
   window.addEventListener('appinstalled', () => {
     deferred = null;
-    useInstall.setState({ canPrompt: false });
+    useInstall.setState({ canPrompt: false, installed: true });
     showToast(`📱 앱으로 설치했습니다. 홈 화면·바탕화면의 ${APP_NAME} 아이콘으로 열 수 있습니다.`);
   });
   if ('serviceWorker' in navigator) {
@@ -131,7 +133,7 @@ export async function installApp() {
     const { outcome } = await e.userChoice;
     if (outcome === 'accepted') {
       deferred = null;
-      useInstall.setState({ canPrompt: false });
+      useInstall.setState({ canPrompt: false, installed: true });
     }
     return;
   }
