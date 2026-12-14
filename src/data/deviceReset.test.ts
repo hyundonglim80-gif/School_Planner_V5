@@ -11,7 +11,8 @@ vi.mock('./clipboard', () => ({ wipeClipboard: vi.fn(async () => new Promise(() 
 vi.mock('./gcalOverlayStore', () => ({ wipeGcalCache: vi.fn(async () => Promise.reject(new Error('막힘'))) }));
 vi.mock('./google/studentPhotos', () => ({ wipePhotoCache: vi.fn(async () => void calls.push('사진')) }));
 
-import { clearDeviceSettings, isKeptLocalKey, wipeDeviceStores } from './deviceWipe';
+import { clearDeviceSettings, isKeptLocalKey } from './deviceReset';
+import { wipeDeviceStores } from './deviceWipe';
 
 describe('이 기기 칸 설정 지우기 (전체 초기화)', () => {
   afterEach(() => localStorage.clear());

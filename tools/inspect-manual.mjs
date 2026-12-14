@@ -900,6 +900,15 @@ try {
     r.check(await has(sel('font-step', 'day:reset')), "보기 탭 글자 크기 '초기화'도 초기화 값으로");
   });
 
+  await topic('full-reset', async () => {
+    await win('settings', { tab: 'app' });
+    r.check(await has(sel('settings-section', 'danger')), "앱 탭 맨 아래 '⚠️ 위험 구역' (P88)");
+    await q(sel('open-full-reset')).click();
+    r.check(await has(sel('full-reset')), '🧹 전체 초기화 창 (흐름은 inspect-reset)');
+    r.check(await q(sel('full-reset-go')).isDisabled(), "'초기화'를 적기 전에는 단추가 꺼져 있다");
+    r.check((await count(sel('full-reset-backup'))) === 1 && (await count(sel('full-reset-google'))) === 1, '백업 파일 받기 · 구글 자료는 지우지 않는다는 안내');
+  });
+
   await topic('shortcuts', async () => {
     await win('help', { topic: 'shortcuts' });
     r.check(await has(sel('help-shortcuts')), '설명서의 단축키 표 (지금 설정값)');

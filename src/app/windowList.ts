@@ -367,6 +367,16 @@ registerWindow({
   load: () => import('../features/settings/SettingsWindow'),
 });
 
+// 🧹 전체 초기화 (P88-1) - 환경설정 앱 탭 '⚠️ 위험 구역'에서만 연다(⋮·단축키 없음 - 실수로 열지 않게). SPL5는 이 기기 자료만
+registerWindow({
+  id: 'fullReset',
+  title: '전체 초기화',
+  icon: '🧹',
+  kind: 'side',
+  help: 'full-reset',
+  load: () => import('../features/reset/ResetWindow'),
+});
+
 // ⋮ 설정 · 머리줄 ? - 사용 설명서 (P9-1). `{ topic }`으로 열면 그 항목을 연다(창의 `help`)
 registerWindow<HelpParams | undefined>({
   id: 'help',

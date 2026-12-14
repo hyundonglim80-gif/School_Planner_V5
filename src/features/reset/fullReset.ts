@@ -4,13 +4,11 @@
 //   SPL5: 서버가 없다 - 이 기기 저장(본 저장소인 사본까지)만 비우고 다시 연다. 구글 연결은 그대로(끊기는 계정 동그라미 → 로그아웃).
 //   중간에 끊겨도 다시 하면 남은 것부터(표시는 다 지운 뒤에만 적는다).
 import { stopPrefsSync } from '../../app/prefs';
-import { showToastAfterReload } from '../../app/toast';
-import { clearDeviceSettings, wipeDeviceStores } from '../../data/deviceWipe';
+import { finishWipeAndReload, rememberWipeSeen } from '../../data/deviceReset';
 import { newId } from '../../data/id';
 import { LITE } from '../../data/lite';
 import { usePendingWrites } from '../../data/pendingWrites';
 import { firestoreWipePort, markWiped, runServerWipe, type WipeProgress } from '../../data/wipe';
-import { announceWiped, rememberWipeSeen } from '../../data/wipeMark';
 
 /** 시작하지 못하는 까닭 (화면에 그대로 보인다) */
 export class ResetBlocked extends Error {}
@@ -24,23 +22,13 @@ export function resetBlockedReason(): string | null {
   return null;
 }
 
-/** 이 기기를 비우고 다시 연다 (초기화한 기기) */
-function finishOnThisDevice(uid: string, message: string): Promise<void> {
-  return wipeDeviceStores(uid, 'reset').then(() => {
-    clearDeviceSettings();
-    announceWiped(uid);
-    showToastAfterReload(message);
-    location.reload();
-  });
-}
-
 /**
  * 전체 초기화. 끝나면 다시 연다(돌아오지 않는다). 실패하면 던진다 - 창이 '다시 하기'를 보인다.
  * uid = SP5 로그인한 사람 · SPL5 '이 기기 사용자'(LITE_UID).
  */
 export async function runFullReset(uid: string, onProgress: (p: WipeProgress) => void): Promise<void> {
   if (LITE) {
-    await finishOnThisDevice(uid, '🧹 전체 초기화를 마쳤습니다 - 이 기기의 자료를 모두 지웠습니다.');
+    await finishWipeAndReload(uid, '🧹 전체 초기화를 마쳤습니다 - 이 기기의 자료를 모두 지웠습니다.');
     return;
   }
   const blocked = resetBlockedReason();
@@ -55,5 +43,5 @@ export async function runFullReset(uid: string, onProgress: (p: WipeProgress) =>
   const wipeId = newId();
   rememberWipeSeen(uid, wipeId);
   await markWiped(uid, wipeId);
-  await finishOnThisDevice(uid, `🧹 전체 초기화를 마쳤습니다 (${result.done}개 지움) - 처음 설정으로 다시 열었습니다.`);
+  await finishWipeAndReload(uid, `🧹 전체 초기화를 마쳤습니다 (${result.done}개 지움) - 처음 설정으로 다시 열었습니다.`);
 }

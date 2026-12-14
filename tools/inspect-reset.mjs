@@ -1,0 +1,260 @@
+// tools/inspect-reset.mjs - P88-1 🧹 전체 초기화를 크롬으로 본다 (PLAN 6장 'P88' ■4).
+//   1) SP5 - 그때 만든 새 계정(?as=new-…)에 자료를 심고 기기 셋(이 기기 두 탭 · 다른 기기)으로 연다
+//      앱 탭 '⚠️ 위험 구역' → 창: '초기화'를 적어야 단추가 켜진다 · 끊긴 채 누르면 시작하지 않고 까닭 · 백업 파일 받기
+//      → 전체 초기화 → 다시 열림 + 안내 · 서버의 개인 공간 아래가 모두 비고(Claude 요청의 턴까지) 알림 기기·공간 문서(표시)·공유 그룹은 남는다
+//      · 설정은 처음 설정으로 · 이 기기 칸 설정은 지워지고 이어 주는 값은 남는다 · 같은 기기 다른 탭은 다시 열림 · 다른 기기는 비우고 다시 열림 + 안내
+//      · 그 뒤 처음 들어온 기기는 비우지 않는다
+//   2) SPL5 - 이 기기 자료(본 저장소)를 지우고 다시 연다 · 구글 연결 기억은 남는다 · 같은 기기 다른 탭도 · '탈퇴할 것이 없다' 한 줄
+//      (LITE_SITE가 없으면 라이트 개발 서버 5176을 스스로 띄우고 끝에 끈다 - inspect-lite와 같게 · SKIP_LITE=1이면 건너뛴다)
+//
+//   npm run emu · npm run seed · npm run dev:emu (켜 둔다) → node tools/inspect-reset.mjs
+// ⚠️ 에뮬레이터만. 계정은 그때 만든 새 계정이라 되돌릴 자료가 없다(심은 그룹은 끝에 지운다).
+import { spawn } from 'node:child_process';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
+import { approveNewAccount } from './lib/sp5Emu.mjs';
+
+const r = report();
+const undo = restorer();
+const DAY = '2026-10-08';
+
+/** Auth 에뮬레이터에 새 계정 + 메일 확인 + SP5 승인 (inspect-initial-settings와 같게) */
+async function makeAccount(tag) {
+  const who = `new-${tag}-${Date.now().toString(36)}`;
+  const email = `${who}@example.com`;
+  const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'test1234', returnSecureToken: true }),
+  });
+  const body = await res.json();
+  if (res.ok) await approveNewAccount(body.localId, email);
+  return { who, email, uid: body.localId, ok: res.ok };
+}
+
+/** 화면 안 기기 사본 store에서 그 공간 문서 수 */
+const mirrorCount = (page, sid, base = '/') =>
+  page.evaluate(
+    async ([s, b]) => {
+      const { useMirror } = await import(window.__appModule(`${b}src/data/mirror/store.ts`));
+      let n = 0;
+      for (const [key, c] of Object.entries(useMirror.getState().colls)) if (key.startsWith(`${s}/`)) n += Object.keys(c.docs).length;
+      return n;
+    },
+    [sid, base],
+  );
+
+/** 다시 열렸나 - 열기 전에 심은 표시가 사라지고 로그인한 껍데기가 다시 선다 */
+async function markPage(page) {
+  await page.evaluate(() => (window.__beforeReset = 1));
+}
+async function reloaded(page, ms = 60000) {
+  const ok = await waitFor(async () => {
+    try {
+      return (await page.evaluate(() => window.__beforeReset)) === undefined;
+    } catch {
+      return false; // 다시 여는 중
+    }
+  }, ms);
+  if (!ok) return false;
+  return waitFor(page.locator(sel('session', 'signed-in')), 30000);
+}
+const local = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
+const toast = (page, text) => page.locator('[data-toast]', { hasText: text });
+
+const browser = await launch();
+try {
+  r.section('SP5 - 자료를 심은 새 계정');
+  const acc = await makeAccount('reset');
+  r.check(acc.ok, '새 계정을 만든다');
+  const em = emulator('reset-user');
+  const uid = await em.signIn(acc.email);
+  const sid = `u_${uid}`;
+  const at = (...p) => doc(em.db, 'spaces', sid, ...p);
+  const tracked = (i, kind) => ({ kind, date: DAY, text: `초기화 점검 ${kind} ${i}`, labelIds: [], order: `a${String(i).padStart(3, '0')}`, createdAt: Date.now(), authorId: uid, deletedAt: null, v: 1, updatedAt: serverTimestamp() });
+  for (let i = 0; i < 24; i++) await setDoc(at('items', `rn${i}`), tracked(i, 'note'));
+  for (let i = 0; i < 3; i++) await setDoc(at('items', `re${i}`), tracked(i, 'event'));
+  await setDoc(at('classes', 'c1'), { name: '초기화 점검 반', updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(at('settings', 'common'), { palette: 'forest', updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(at('pushTokens', 't1'), { token: 'reset-probe', updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(at('claudeRequests', 'r1'), { state: 'done', updatedAt: serverTimestamp() });
+  await setDoc(at('claudeRequests', 'r1', 'turns', '1'), { n: 1 });
+  // 내가 주인인 공유 그룹 - 전체 초기화는 건드리지 않는다
+  const gid = `g_reset${Date.now().toString(36)}`;
+  await setDoc(doc(em.db, 'spaces', gid), { kind: 'group', name: '초기화 점검 그룹', ownerId: uid, members: { [uid]: 'owner' }, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(doc(em.db, 'spaces', gid, 'items', 'g1'), tracked(0, 'event'));
+  undo.add(async () => {
+    await deleteDoc(doc(em.db, 'spaces', gid, 'items', 'g1'));
+    await deleteDoc(doc(em.db, 'spaces', gid));
+  });
+  const initial = (await getDoc(doc(em.db, 'sharedConfig', 'initialSettings'))).data() ?? null;
+
+  // 이 기기 두 탭 + 다른 기기
+  const d1 = await newPage(browser);
+  await open(d1.page, `#/day/${DAY}`, { as: acc.who });
+  r.check(await waitFor(async () => (await mirrorCount(d1.page, sid)) >= 28, 15000), `이 기기가 자료를 받았다 (${await mirrorCount(d1.page, sid)})`);
+  await d1.page.evaluate(() => {
+    localStorage.setItem('sp5-memo-view', '{"state":{"view":"list"},"version":0}');
+    localStorage.setItem('sp5_dim', '1');
+  });
+  const d1b = await d1.ctx.newPage();
+  await open(d1b, `#/day/${DAY}`, { as: acc.who });
+  const d2 = await newPage(browser);
+  await open(d2.page, `#/day/${DAY}`, { as: acc.who });
+  r.check(await waitFor(async () => (await mirrorCount(d2.page, sid)) >= 28, 15000), '다른 기기도 자료를 받았다');
+  r.check(await waitFor(async () => (await local(d2.page, `sp5-wipe-seen-${uid}`)) === '', 10000), "다른 기기는 '표시 없음'을 봐 두었다");
+
+  r.section('위험 구역 · 창');
+  await d1.page.evaluate(() => window.sp5.openWindow('settings', { tab: 'app' }));
+  const danger = d1.page.locator(sel('settings-section', 'danger'));
+  r.check(await waitFor(danger, 8000), "앱 탭 맨 아래 '⚠️ 위험 구역'");
+  r.check((await danger.locator(sel('open-full-reset')).count()) === 1, '🧹 전체 초기화 단추');
+  await danger.locator(sel('open-full-reset')).click();
+  const win = d1.page.locator(sel('full-reset'));
+  r.check(await waitFor(win, 8000), '전체 초기화 창');
+  const go = d1.page.locator(sel('full-reset-go'));
+  r.check(await go.isDisabled(), '적기 전에는 단추가 꺼져 있다');
+  await d1.page.locator(sel('full-reset-word')).fill('초기');
+  r.check(await go.isDisabled(), "'초기'만으로는 꺼져 있다");
+  await d1.page.locator(sel('full-reset-word')).fill('초기화');
+  r.check(await go.isEnabled(), "'초기화'를 적으면 켜진다");
+  const href = await d1.page.locator(`${sel('full-reset-google')} a`).getAttribute('href');
+  r.check(href?.startsWith('https://drive.google.com/') === true, `구글 자료 안내 + 드라이브 링크 (${href})`);
+
+  const [download] = await Promise.all([d1.page.waitForEvent('download', { timeout: 20000 }), d1.page.locator(sel('full-reset-backup')).click()]);
+  const name = download.suggestedFilename();
+  r.check(/초기화_전_백업|download/.test(name), `먼저 백업 파일 받기 (${name})`);
+  r.check(await waitFor(d1.page.locator(sel('full-reset-backed-up'))), '받았다는 표시');
+
+  // 끊긴 채 누르면 시작하지 않는다
+  await d1.ctx.setOffline(true);
+  await go.click();
+  r.check(await waitFor(d1.page.locator(sel('full-reset-error'), { hasText: '인터넷 연결이 없습니다' })), '끊긴 채 누르면 시작하지 않고 까닭을 보인다');
+  r.check((await serverUntil(() => getDocs(collection(em.db, 'spaces', sid, 'items')), (s) => s.size === 27, 2000)).size === 27, '서버 자료는 그대로');
+  await d1.ctx.setOffline(false);
+  r.check(((await go.textContent()) ?? '').includes('다시 하기'), "단추가 '다시 하기'");
+
+  r.section('전체 초기화');
+  for (const p of [d1.page, d1b, d2.page]) await markPage(p);
+  await go.click();
+  r.check(await reloaded(d1.page), '다 지우면 다시 열린다');
+  r.check(await waitFor(toast(d1.page, '전체 초기화를 마쳤습니다'), 8000), '안내: 전체 초기화를 마쳤습니다');
+
+  const size = async (...p) => (await getDocs(collection(em.db, 'spaces', sid, ...p))).size;
+  for (const c of ['items', 'classes', 'claudeRequests']) r.check((await size(c)) === 0, `서버 ${c} 0`);
+  r.check((await size('claudeRequests', 'r1', 'turns')) === 0, 'Claude 요청 아래 턴도 0');
+  r.check((await size('pushTokens')) === 1, '알림 기기는 남는다');
+  const space = (await getDoc(doc(em.db, 'spaces', sid))).data();
+  r.check(space?.kind === 'personal' && typeof space.wipeId === 'string' && space.wipeId.length > 10, '공간 문서는 남고 표시(wipeId)가 적혔다');
+  const wipeId = space?.wipeId;
+  r.check((await getDoc(doc(em.db, 'spaces', gid))).exists() && (await getDocs(collection(em.db, 'spaces', gid, 'items'))).size === 1, '공유 그룹과 그 자료는 그대로');
+  const common = await serverUntil(
+    async () => (await getDoc(at('settings', 'common'))).data() ?? null,
+    () => true,
+    1000,
+  );
+  const wantPalette = initial?.common?.palette ?? 'default';
+  r.check((common?.palette ?? 'default') === wantPalette, `설정은 처음 설정으로 (색 테마 ${common?.palette ?? '기본'} = ${wantPalette})`);
+  r.check((await d1.page.evaluate(() => document.documentElement.getAttribute('data-palette') ?? 'default')) !== 'forest', '화면도 옛 색 테마가 아니다');
+
+  r.check((await local(d1.page, 'sp5-memo-view')) === null && (await local(d1.page, 'sp5_dim')) === null, '이 기기 칸 설정은 지워졌다');
+  r.check((await local(d1.page, 'sp5-settings-owner')) === uid, '설정 주인(이어 주는 값)은 남는다');
+  r.check((await local(d1.page, `sp5-wipe-seen-${uid}`)) === wipeId, '이 기기는 제 표시를 봐 두었다 (두 번 비우지 않는다)');
+  r.check(await waitFor(async () => (await mirrorCount(d1.page, sid)) === 0, 8000), `이 기기 사본 0 (${await mirrorCount(d1.page, sid)})`);
+  r.check(
+    await waitFor(async () => d1.page.evaluate(async (g) => (await import(window.__appModule('/src/data/spaceChoice.ts'))).useMySpaces.getState().groups.some((x) => x.id === g), gid), 10000),
+    '공유 그룹은 내 그룹 목록에 그대로',
+  );
+
+  r.section('같은 기기 다른 탭 · 다른 기기');
+  r.check(await reloaded(d1b, 20000), '같은 기기 다른 탭은 다시 열린다');
+  r.check(await waitFor(async () => (await mirrorCount(d1b, sid)) === 0, 8000), '그 탭 사본도 0');
+  r.check(await reloaded(d2.page, 30000), '다른 기기는 표시를 보고 비운 뒤 다시 열린다');
+  r.check(await waitFor(toast(d2.page, '다른 기기에서 전체 초기화'), 8000), '안내: 다른 기기에서 전체 초기화를 해서 이 기기의 자료도 비웠습니다');
+  r.check(await waitFor(async () => (await mirrorCount(d2.page, sid)) === 0, 8000), '다른 기기 사본 0');
+  r.check((await local(d2.page, `sp5-wipe-seen-${uid}`)) === wipeId, '다른 기기도 표시를 봐 두었다');
+  const d3 = await newPage(browser);
+  await open(d3.page, `#/day/${DAY}`, { as: acc.who });
+  await d3.page.evaluate(() => (window.__beforeReset = 1));
+  r.check(await waitFor(async () => (await local(d3.page, `sp5-wipe-seen-${uid}`)) === wipeId, 10000), '그 뒤 처음 들어온 기기는 표시를 적어만 둔다');
+  await d3.page.waitForTimeout(1500);
+  r.check((await d3.page.evaluate(() => window.__beforeReset)) === 1 && (await toast(d3.page, '다른 기기에서').count()) === 0, '처음 들어온 기기는 비우지도 다시 열지도 않는다');
+  for (const x of [d1, d2, d3]) r.check(x.errors.length === 0, `화면 오류 0 (${x.errors.slice(0, 2).join(' / ')})`);
+  await Promise.all([d1.ctx.close(), d2.ctx.close(), d3.ctx.close()]);
+
+  if (process.env.SKIP_LITE !== '1') await liteSection();
+} catch (e) {
+  r.bad(`점검이 멈췄다: ${e?.stack ?? e}`);
+} finally {
+  await undo.run();
+  await browser.close();
+  r.done();
+  process.exit();
+}
+
+// ── SPL5 ──
+async function liteSection() {
+  const LITE_SITE = process.env.LITE_SITE || 'http://localhost:5176/lite/';
+  const up = async (url, ms) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      try {
+        if ((await fetch(url)).ok) return true;
+      } catch {
+        /* 아직 */
+      }
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    return false;
+  };
+  let server = null;
+  if (!process.env.LITE_SITE && !(await up(LITE_SITE, 500))) {
+    server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--mode', 'lite', '--port', '5176'], { stdio: 'ignore' });
+    process.on('exit', () => server?.kill());
+    if (!(await up(LITE_SITE, 60000))) return r.bad('라이트 개발 서버가 60초 안에 뜨지 않았다');
+  }
+  r.section('SPL5 - 이 기기 자료만');
+  const l = await newPage(browser);
+  const openLite = async (page) => {
+    await page.goto(`${LITE_SITE}#/day/2027-09-06`, { timeout: 180000 });
+    await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 30000 });
+    // 첫 화면 '자료 백업' 안내 창 (P68)
+    const notice = page.locator(sel('lite-notice-ok'));
+    if (await waitFor(notice, 4000)) await notice.click();
+  };
+  await openLite(l.page);
+  await l.page.locator(sel('event-add')).click();
+  await l.page.locator(sel('event-text-input')).fill('초기화 라이트 일정');
+  await l.page.locator(sel('event-save')).click();
+  const card = (p) => p.locator(sel('event-card')).filter({ hasText: '초기화 라이트 일정' });
+  r.check(await waitFor(card(l.page)), '라이트 일정 카드');
+  await l.page.keyboard.press('Escape');
+  await l.page.evaluate(() => {
+    localStorage.setItem('sp5-lite-google-email', 'reset-probe@example.com');
+    localStorage.setItem('sp5-memo-view', '{"state":{"view":"list"},"version":0}');
+  });
+  const lb = await l.ctx.newPage();
+  await openLite(lb);
+  r.check(await waitFor(card(lb)), '같은 기기 다른 탭에도 카드');
+  await l.page.evaluate(() => window.sp5.openWindow('settings', { tab: 'app' }));
+  const danger = l.page.locator(sel('settings-section', 'danger'));
+  r.check(await waitFor(danger, 8000), '라이트에도 위험 구역');
+  r.check(((await danger.textContent()) ?? '').includes('탈퇴할 것이 없습니다'), "'탈퇴할 것이 없다' 한 줄");
+  await danger.locator(sel('open-full-reset')).click();
+  r.check(await waitFor(l.page.locator(sel('full-reset'))), '라이트 전체 초기화 창');
+  await l.page.locator(sel('full-reset-word')).fill('초기화');
+  for (const p of [l.page, lb]) await markPage(p);
+  await l.page.locator(sel('full-reset-go')).click();
+  r.check(await reloaded(l.page, 30000), '다시 열린다');
+  r.check(await waitFor(toast(l.page, '전체 초기화를 마쳤습니다'), 8000), '안내: 전체 초기화를 마쳤습니다');
+  const notice = l.page.locator(sel('lite-notice-ok'));
+  if (await waitFor(notice, 3000)) await notice.click();
+  r.check(!(await waitFor(card(l.page), 3000)), '라이트 일정이 사라졌다 (본 저장소까지)');
+  r.check(await waitFor(async () => (await mirrorCount(l.page, 'u_lite', '/lite/')) === 0, 5000), `라이트 사본 0 (${await mirrorCount(l.page, 'u_lite', '/lite/')})`);
+  r.check((await local(l.page, 'sp5-lite-google-email')) === 'reset-probe@example.com', '구글 연결 기억은 남는다');
+  r.check((await local(l.page, 'sp5-memo-view')) === null, '이 기기 칸 설정은 지워졌다');
+  r.check(await reloaded(lb, 20000), '같은 기기 다른 탭도 다시 열린다');
+  r.check(!(await waitFor(card(lb), 3000)), '그 탭에도 카드가 없다');
+  r.check(l.errors.length === 0, `화면 오류 0 (${l.errors.slice(0, 2).join(' / ')})`);
+  await l.ctx.close();
+}
