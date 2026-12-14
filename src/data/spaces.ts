@@ -12,6 +12,8 @@ import { useEffect } from 'react';
 import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { LITE } from './lite';
+import { personalSpaceId } from './space';
+import { noteWipeMark } from './wipeMark';
 import { newId } from './id';
 import { batch } from './repo';
 import { defaultLabelOps } from './labels';
@@ -51,6 +53,8 @@ export function watchMySpaces(uid: string): () => void {
         if (!useMySpaces.getState().loaded) useMySpaces.setState({ offline: true });
         return;
       }
+      // 개인 공간 문서도 이 목록에 든다(나 혼자 'owner') - 전체 초기화 표시를 본다(P88-1 data/wipeMark - 읽기가 늘지 않는다)
+      noteWipeMark(uid, snap.docs.find((d) => d.id === personalSpaceId(uid))?.data().wipeId);
       const groups = snap.docs
         .map((d) => readGroup(d.id, d.data()))
         .filter((g): g is GroupSpace => !!g)

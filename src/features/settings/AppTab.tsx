@@ -1,4 +1,4 @@
-// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호.
+// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호 · ⚠️ 위험 구역(P88 전체 초기화).
 import { lazy, Suspense, useState } from 'react';
 import ResetSection from './ResetSection';
 import { installApp, useInstall } from '../../app/install';
@@ -9,6 +9,8 @@ import { Section, ToggleRow } from './parts';
 import { setScreenPref, useScreenPrefs } from '../../app/screenPrefs';
 import { Glyph } from '../../ui/Icon';
 import { LITE } from '../../data/lite';
+import { openWindow } from '../../app/windows';
+import { BTN_DANGER } from '../../ui/buttons';
 
 // SPL5(라이트)의 자료 구역 (P66-2·3) - 라이트에서만 나눠 받는다(SP5 앱 파일에 라이트 글·모듈이 남지 않게)
 const LiteDataSections = /* @__PURE__ */ lazy(() => import('./LiteDataSections'));
@@ -56,6 +58,30 @@ function MirrorSection() {
   );
 }
 
+/**
+ * ⚠️ 위험 구역 (P88 - 앱 탭 맨 아래, 붉은 테). 계정 칸(머리줄 사진) 메뉴에는 넣지 않는다 - 실수로 누르지 않게.
+ * 🧹 전체 초기화(P88-1) - SPL5는 이 기기 자료만, 서버 계정이 없어 탈퇴할 것이 없다.
+ */
+function DangerSection() {
+  return (
+    <div data-settings-section="danger" className="mx-5 my-4 rounded-xl border-2 border-red-200 px-4 py-3">
+      <h3 className="text-sm font-black text-red-700">
+        <Glyph e="⚠️" /> 위험 구역
+      </h3>
+      <p className="mt-0.5 mb-2 text-xs text-slate-500">되돌릴 수 없습니다 - 창에서 먼저 백업 파일을 받으세요.</p>
+      <button
+        type="button"
+        data-open-full-reset
+        onClick={() => openWindow('fullReset')}
+        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${BTN_DANGER}`}
+      >
+        <Glyph e="🧹" /> 전체 초기화
+      </button>
+      {LITE && <p className="mt-2 text-xs text-slate-500">SPL5는 서버에 계정이 없어 탈퇴할 것이 없습니다 - 전체 초기화로 이 기기 자료를 지웁니다.</p>}
+    </div>
+  );
+}
+
 export default function AppTab() {
   const { canPrompt, standalone } = useInstall();
   const buildId = useScreenPrefs((s) => s.buildId);
@@ -98,6 +124,7 @@ export default function AppTab() {
           onChange={(v) => setScreenPref('buildId', v)}
         />
       </Section>
+      <DangerSection />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { finishRedirectLogin } from './features/auth/login'
 import { reportReactError, startErrorReports } from './data/errorCatch'
 import ErrorBoundary from './ui/ErrorBoundary'
 import { guardWindowFileDrop } from './ui/fileDrop'
+import { listenWiped } from './data/wipeMark'
 
 // 오류 알림(P14-2): 잡지 못한 오류·약속 거절·오류 안내를 개발자에게 (글 내용 없이 - data/errorReport, 듣기는 data/errorCatch). 다른 시작보다 먼저
 startErrorReports()
@@ -60,6 +61,8 @@ watchUndoOwner()
 watchAccountChange()
 // 놓는 칸 밖에 떨어뜨린 파일을 브라우저가 열어 쓰던 글을 잃지 않게 (P21-1)
 guardWindowFileDrop()
+// 🧹 전체 초기화 - 같은 기기의 다른 탭이 이 기기를 비웠으면 다시 연다 (P88-1 data/wipeMark)
+listenWiped()
 // 앱으로 설치 - 서비스 워커 등록, 크롬의 설치 이벤트는 화면보다 먼저 올 수 있어 여기서 듣는다
 startInstall()
 
