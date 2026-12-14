@@ -11,7 +11,7 @@ vi.mock('./clipboard', () => ({ wipeClipboard: vi.fn(async () => new Promise(() 
 vi.mock('./gcalOverlayStore', () => ({ wipeGcalCache: vi.fn(async () => Promise.reject(new Error('막힘'))) }));
 vi.mock('./google/studentPhotos', () => ({ wipePhotoCache: vi.fn(async () => void calls.push('사진')) }));
 
-import { clearDeviceSettings, isKeptLocalKey } from './deviceReset';
+import { applyWipeMark, clearAccountKeys, clearDeviceSettings, isKeptLocalKey, stopWipeMarks } from './deviceReset';
 import { wipeDeviceStores } from './deviceWipe';
 
 describe('이 기기 칸 설정 지우기 (전체 초기화)', () => {
@@ -54,5 +54,30 @@ describe('wipeDeviceStores', () => {
     calls.length = 0;
     await wipeDeviceStores(undefined, 'logout');
     expect(calls).toEqual(['사진']);
+  });
+});
+
+describe('탈퇴 - 그 계정 열쇠 (P88-2)', () => {
+  afterEach(() => localStorage.clear());
+
+  it('그 계정 id가 든 앱 열쇠와 그 계정이 주인인 설정 주인 표시만 지운다', () => {
+    for (const k of ['sp5-access:u1', 'sp5-wipe-seen-u1', 'sp5-drafts-seen-u1', 'sp5-access:u2', 'sp5-app', 'other-u1']) localStorage.setItem(k, '1');
+    localStorage.setItem('sp5-settings-owner', 'u1');
+    expect(clearAccountKeys('u1')).toBe(4);
+    expect(Object.keys(localStorage).sort()).toEqual(['other-u1', 'sp5-access:u2', 'sp5-app']);
+  });
+
+  it('설정 주인이 다른 계정이면 그대로 · 빈 id는 아무것도 지우지 않는다', () => {
+    localStorage.setItem('sp5-settings-owner', 'u2');
+    localStorage.setItem('sp5-x', '1');
+    expect(clearAccountKeys('u1')).toBe(0);
+    expect(clearAccountKeys('')).toBe(0);
+    expect(localStorage.getItem('sp5-settings-owner')).toBe('u2');
+  });
+
+  it('탈퇴 중에는 표시 소식을 따르지 않는다 - 지운 본 표시를 다시 적지 않는다', async () => {
+    stopWipeMarks();
+    expect(await applyWipeMark('u1', null, null, false)).toBe(true);
+    expect(localStorage.getItem('sp5-wipe-seen-u1')).toBeNull();
   });
 });

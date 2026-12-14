@@ -46,3 +46,10 @@ export const signOut = (): Promise<void> => Promise.resolve();
 // SPL5가 넘긴 계정으로 SP5에 들어가기(features/auth/liteHandoff - P87)는 SP5 앱 파일에서만 돈다
 export const signInWithCredential = () => rejectNoServer('signInWithCredential');
 export const getAdditionalUserInfo = (): null => null;
+// 🚪 탈퇴 다시 로그인(data/deleteAccount - P88-2)은 SP5 앱 파일에서만 돈다
+export const reauthenticateWithCredential = () => rejectNoServer('reauthenticateWithCredential');
+export class EmailAuthProvider {
+  static credential(): null {
+    return null;
+  }
+}

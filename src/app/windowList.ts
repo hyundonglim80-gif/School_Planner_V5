@@ -377,6 +377,16 @@ registerWindow({
   load: () => import('../features/reset/ResetWindow'),
 });
 
+// 🚪 탈퇴 (P88-2) - 같은 위험 구역에서만(SP5만 - SPL5는 서버에 계정이 없다, 라이트 앱 파일에 함수 주소가 실리지 않게). 서버 함수가 계정까지 지운다
+if (!LITE) registerWindow({
+  id: 'leaveAccount',
+  title: '탈퇴',
+  icon: '🚪',
+  kind: 'side',
+  help: 'full-reset',
+  load: () => import('../features/reset/LeaveWindow'),
+});
+
 // ⋮ 설정 · 머리줄 ? - 사용 설명서 (P9-1). `{ topic }`으로 열면 그 항목을 연다(창의 `help`)
 registerWindow<HelpParams | undefined>({
   id: 'help',

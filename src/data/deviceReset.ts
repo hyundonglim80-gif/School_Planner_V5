@@ -45,6 +45,26 @@ export function clearDeviceSettings(): number {
   }
 }
 
+/**
+ * 🚪 탈퇴 뒤 (P88-2 - features/reset/leave): 남겨 두던 열쇠 가운데 그 계정 것까지 지운다 - 열쇠에 uid가 든 것(SP5 승인 기억 sp5-access:<uid> · 본 표시 sp5-wipe-seen-<uid> …)과
+ * 설정 주인이 그 계정이면 그 열쇠. 계정은 다시 만들어도 uid가 새로 나서 다시 쓸 일이 없다. 지운 열쇠 수.
+ */
+export function clearAccountKeys(uid: string): number {
+  if (!uid) return 0;
+  try {
+    const drop: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !/^sp5[-_]/.test(key)) continue;
+      if (key.includes(uid) || (key === 'sp5-settings-owner' && localStorage.getItem(key) === uid)) drop.push(key);
+    }
+    for (const key of drop) localStorage.removeItem(key);
+    return drop.length;
+  } catch {
+    return 0;
+  }
+}
+
 /** 같은 기기의 다른 탭·새 창에 알린다 - 그 탭은 다시 열기만 한다(저장소는 이 탭이 이미 비웠다 - data/wipeMark listenWiped) */
 export function announceWiped(): void {
   if (typeof BroadcastChannel === 'undefined') return;
@@ -94,8 +114,15 @@ export function rememberWipeSeen(uid: string, mark: string | null): void {
   }
 }
 
-/** 표시를 따른다 - 비우기 시작했으면 true(곧 다시 열린다) */
+let marksStopped = false;
+/** 탈퇴 중 (P88-2) - 지워지는 개인 공간 소식을 더 보지 않는다(본 표시를 다시 적어 그 계정 열쇠가 남지 않게) */
+export function stopWipeMarks(): void {
+  marksStopped = true;
+}
+
+/** 표시를 따른다 - 비우기 시작했으면 true(곧 다시 열린다 - 탈퇴 중에도 true라 wipeMark가 더 부르지 않는다) */
 export async function applyWipeMark(uid: string, mark: string | null, seen: string | null, usedBefore: boolean): Promise<boolean> {
+  if (marksStopped) return true;
   const decision = wipeDecision({ mark, seen, usedBefore });
   if (decision === 'none') return false;
   rememberWipeSeen(uid, mark);
