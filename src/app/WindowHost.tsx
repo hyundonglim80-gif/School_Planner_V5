@@ -2,7 +2,7 @@
 import { Suspense, useMemo } from 'react';
 import { isPopoutRoot, WindowSlotContext } from '../ui/popout';
 import { SideOwnerContext } from '../ui/sideColumn';
-import { closeWindow, setWindowParams, useWindows, windowComponents, type OpenWindow } from './windows';
+import { closeWindow, getWindowDef, setWindowParams, useWindows, windowComponents, type OpenWindow } from './windows';
 
 export default function WindowHost() {
   const windows = useWindows((s) => s.windows);
@@ -17,8 +17,8 @@ export default function WindowHost() {
 
 function WindowSlot({ win }: { win: OpenWindow }) {
   const Component = windowComponents.get(win.id);
-  // 창의 맨 바깥 틀이 보는 것 - 머리 ↗(새 창으로 옮기기)·새 창에서 창 가득 (ui/popout)
-  const slot = useMemo(() => ({ key: win.key, fill: isPopoutRoot(win.key) }), [win.key]);
+  // 창의 맨 바깥 틀이 보는 것 - 머리 ↗(새 창으로 옮기기)·새 창에서 창 가득·머리 ?의 설명서 주제(P89-6) (ui/popout)
+  const slot = useMemo(() => ({ key: win.key, fill: isPopoutRoot(win.key), help: getWindowDef(win.id)?.help }), [win.key, win.id]);
   if (!Component) return null;
   return (
     <Suspense fallback={null}>

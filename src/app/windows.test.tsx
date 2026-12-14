@@ -10,6 +10,7 @@ import { resetPopupWindowsForTest } from './popupWindows';
 import { closeAllWindows, closeShownWindow, closeWindow, IN_POPUP, openWindow, registerWindow, resetWindowsForTest, useShownWindowPick, useWindows, windowUnsaved } from './windows';
 import { popOutWindow } from './popout';
 import { useSidePopups } from '../ui/sideColumn';
+import ModalShell from '../ui/ModalShell';
 
 // 오른쪽 줄 (V4 CLAUDE.md 5장): 한 줄에 탭, 숨은 탭도 적던 글째 살아 있다, 탭 ×는 그 칸 닫기,
 // ESC는 줄 전체(저장 안 한 글은 먼저 묻는다), Ctrl+S는 커서가 든 칸만(없으면 보이는 탭).
@@ -439,6 +440,63 @@ describe('창 위치 팝업창 (11-09)', () => {
     expect(spy).not.toHaveBeenCalled();
     await screen.findByRole('heading', { name: '시험 창' });
     expect(document.querySelector('[data-popup-frame="center"]')).not.toBeNull();
+  });
+});
+
+describe('창 머리 ? = 그 창 설명서 (P89-6)', () => {
+  const helpWindow = () =>
+    registerWindow({ id: 'devHelp', title: '설명 있는 창', icon: '🧪', kind: 'side', dev: true, help: 'search', load: () => import('../features/dev/TestWindow') });
+
+  it('설명서 주제가 있는 창은 머리에 ? - 오른쪽 칸·가운데 창·휴대폰 배너 모두', async () => {
+    helpWindow();
+    for (const [style, wide] of [
+      ['side', true],
+      ['center', true],
+      ['side', false],
+    ] as const) {
+      setPopupStyle(style);
+      wideScreen(wide);
+      const { unmount } = render(<Host />);
+      act(() => void openWindow('devHelp'));
+      await screen.findByRole('heading', { name: '시험 창' });
+      expect(document.querySelectorAll('[data-window-help]')).toHaveLength(1);
+      expect(document.querySelector('[data-window-help]')!.getAttribute('data-window-help')).toBe('search');
+      unmount();
+      act(() => useWindows.setState({ windows: [] }));
+    }
+  });
+
+  it('누르면 설명서를 그 주제로 연다', async () => {
+    helpWindow();
+    registerWindow({ id: 'help', title: '사용 설명서', icon: '💡', kind: 'side', load: () => import('../features/dev/TestWindow') });
+    render(<Host />);
+    act(() => void openWindow('devHelp'));
+    await screen.findByRole('heading', { name: '시험 창' });
+    fireEvent.click(document.querySelector('[data-window-help]')!);
+    const help = useWindows.getState().windows.find((w) => w.id === 'help');
+    expect(help?.params).toEqual({ topic: 'search' });
+  });
+
+  it('주제가 없는 창·창 안에서 띄운 작은 창에는 없다', async () => {
+    const { unmount } = render(<Host />);
+    act(() => void openWindow('devWindow'));
+    await screen.findByRole('heading', { name: '시험 창' });
+    expect(document.querySelector('[data-window-help]')).toBeNull();
+    unmount();
+    act(() => useWindows.setState({ windows: [] }));
+
+    const Nested = ({ close }: { close: () => void }) => (
+      <ModalShell isOpen onClose={close} title="바깥 창">
+        <ModalShell isOpen onClose={() => {}} title="안쪽 작은 창">
+          <p>안</p>
+        </ModalShell>
+      </ModalShell>
+    );
+    registerWindow({ id: 'devNested', title: '바깥 창', icon: '🧪', kind: 'side', dev: true, help: 'search', load: async () => ({ default: Nested }) });
+    render(<Host />);
+    act(() => void openWindow('devNested'));
+    await screen.findByRole('heading', { name: '안쪽 작은 창' });
+    expect(document.querySelectorAll('[data-window-help]')).toHaveLength(1);
   });
 });
 

@@ -18,6 +18,7 @@ import { schoolYearSpan } from '../../domain/semester';
 import AutoTextarea from '../../ui/AutoTextarea';
 import { canShare, copyText, shareText } from '../../ui/shareText';
 import PopoutButton from '../../ui/PopoutButton';
+import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
 import { doneOnDay } from '../events/eventOps';
 import { offDayOf, useLessonSource } from '../lessons/useLessons';
@@ -171,7 +172,10 @@ export default function NoticePanel({ params, close, raise }: WindowProps<Notice
               {shortDateLabel(date)} 알림장 · {glyphText(personalSpace ? '🔒 개인' : '👥 공유')}
             </p>
           </div>
-          <PopoutButton className="ml-auto w-8 h-8 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100" />
+          <div className="ml-auto flex items-center shrink-0">
+            <WindowHelpButton />
+            <PopoutButton />
+          </div>
           <button type="button" data-close title="닫기" onClick={askClose} className="w-8 h-8 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0">
             ✕
           </button>
