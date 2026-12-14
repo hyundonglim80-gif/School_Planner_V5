@@ -195,13 +195,13 @@ export default function Header() {
   );
 }
 
-/** 메뉴 항목 오른쪽의 단축키 (정한 것이 없으면 아무것도) */
+/** 메뉴 항목 오른쪽의 단축키 (정한 것이 없으면 아무것도 · 휴대폰(손가락 화면)은 적지 않는다 - 누를 키보드가 없다, P89-9) */
 function MenuKey({ id }: { id: ShortcutId }) {
   const overrides = useShortcutOverrides((s) => s.overrides);
   const binding = resolveBindings(overrides)[id];
   if (!binding.key) return null;
   const action = SHORTCUT_ACTIONS.find((a) => a.id === id)!;
-  return <kbd className="ml-auto pl-2 shrink-0 text-2xs font-mono font-bold text-slate-500 whitespace-nowrap">{formatActionBinding(action, binding)}</kbd>;
+  return <kbd className="ml-auto pl-2 shrink-0 text-2xs font-mono font-bold text-slate-500 whitespace-nowrap pointer-coarse:hidden">{formatActionBinding(action, binding)}</kbd>;
 }
 
 const NEW_ITEMS: Array<{ id: ShortcutId; icon: string; label: string }> = [

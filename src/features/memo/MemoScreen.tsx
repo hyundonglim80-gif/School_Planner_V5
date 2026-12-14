@@ -37,6 +37,7 @@ import { openLinker, openLinkViewer } from '../links/open';
 import { useProgressNoteLinks } from '../links/useProgressLinks';
 import LabelFilterChips, { FILTER_HELP, FilterChip, FilterHint } from '../notes/LabelFilterChips';
 import { setMemoFilter, useLabelFilters, type MemoFilter } from '../notes/labelFilter';
+import { emptyText } from './memoEmpty';
 import { canMoveNote } from '../notes/noteOps';
 import { MEMO_SORT_OPTIONS, setMemoSortKey, sortMemos, toggleMemoSortDir, useMemoSort } from './memoSort';
 import { openNotePanel, useShownNoteId } from '../notes/open';
@@ -351,7 +352,7 @@ export default function MemoScreen() {
           <nav
             data-memo-filter-nav
             aria-label="메모 라벨로 보기"
-            className={`${navTop ? 'flex-1 flex flex-wrap items-center gap-1.5' : 'min-h-0 flex flex-col gap-2 sm:gap-1.5 overflow-y-auto overscroll-contain'} bg-white rounded-xl border border-slate-200/80 shadow-xs p-1.5 sm:p-3`}
+            className={`${navTop ? 'flex-1 flex flex-wrap items-center gap-1.5' : 'min-h-0 flex flex-col gap-2.5 sm:gap-1.5 overflow-y-auto overscroll-contain'} bg-white rounded-xl border border-slate-200/80 shadow-xs p-1.5 sm:p-3`}
           >
             <div
               className={
@@ -460,7 +461,7 @@ export default function MemoScreen() {
                 ) : (
                   <p data-memo-empty className="text-center text-slate-500 text-sm py-6">
                     <DecorSpot slot="memo" />
-                    {current === 'fav' ? '즐겨찾기한 메모가 없습니다. 메모의 ☆를 눌러 놓으면 여기 모입니다.' : '조건에 맞는 메모가 없습니다.'}
+                    {emptyText(current, memos.length, done.length)}
                   </p>
                 ))}
 

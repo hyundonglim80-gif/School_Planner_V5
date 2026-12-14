@@ -242,6 +242,40 @@ async function runSet(browser, { name, width, height, mobile, dark }) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
+  // P89-9 휴대폰 손질: ⋮ 메뉴에 키보드 단축키 글 없음 · 메모 화면 라벨 칸 수 배지가 위 칩에 닿지 않음 / PC 옆 칸 설명서 분류 카드 제목 한 줄
+  if (mobile) {
+    await page.locator(sel('more-menu')).click();
+    await waitFor(page.locator(sel('more-list')));
+    const keyTexts = await page.locator(`${sel('more-list')} kbd`).evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => e.textContent));
+    r.check(keyTexts.length === 0, '휴대폰 ⋮ 메뉴에 단축키 글 없음 (P89-9)', `휴대폰 ⋮ 메뉴에 단축키 글 (${keyTexts.join(' · ')})`);
+    await page.keyboard.press('Escape');
+    await go(page, '#/memo');
+    await waitFor(page.locator(`${sel('memo-filter-nav')} ${sel('filter-count')}`).first(), 8000);
+    const clash = await page.locator(sel('memo-filter-nav')).evaluate((nav) => {
+      const chips = [...nav.querySelectorAll('[data-filter-chip]')];
+      const out = [];
+      for (const chip of chips) {
+        const badge = chip.querySelector('[data-filter-count]')?.getBoundingClientRect();
+        if (!badge) continue;
+        for (const other of chips) {
+          if (other === chip) continue;
+          const o = other.getBoundingClientRect();
+          if (badge.bottom > o.top && badge.top < o.bottom && badge.right > o.left && badge.left < o.right) out.push(`${chip.dataset.filterChip}→${other.dataset.filterChip}`);
+        }
+      }
+      return out;
+    });
+    r.check(clash.length === 0, '메모 라벨 칸 수 배지가 다른 칩에 닿지 않는다 (P89-9)', `메모 라벨 칸 수 배지가 다른 칩에 닿는다 (${clash.join(' · ')})`);
+    await shot(page, `${name}-memo-labels`, false);
+  } else {
+    await page.evaluate(() => window.sp5.openWindow('help'));
+    const titles = page.locator('[data-help-category-title]');
+    await waitFor(titles.first(), 8000);
+    const bent = await titles.evaluateAll((els) => els.filter((e) => e.getClientRects().length > 1 || e.getBoundingClientRect().height > parseFloat(getComputedStyle(e).lineHeight) * 1.5).map((e) => e.textContent));
+    r.check(bent.length === 0, '옆 칸 설명서 분류 카드 제목이 한 줄 (P89-9)', `옆 칸 설명서 분류 카드 제목이 꺾인다 (${bent.join(' · ')})`);
+    await shot(page, `${name}-help-side`, false);
+    await page.keyboard.press('Escape');
+  }
   await page.waitForTimeout(500);
   r.check(errors.length === 0, `화면 오류 없음 ${errors.join(' | ')}`);
   await page.context().close();
