@@ -176,6 +176,31 @@ try {
   const subject1 = () => page.locator(`${sel('lesson-card', 1)} [data-lesson-subject]`).first().getAttribute('data-lesson-subject');
   r.check(await waitFor(async () => (await subject1()) === '국어'), "1교시 과목 '국어'");
   await page.keyboard.press('Escape');
+  // 화면 store는 곧바로, 기기 사본(IndexedDB) 적기는 뒤따른다 - 느린 자동 검사에서 곧바로 새로고침하면 적기 전에 끊겨
+  // '남는다'가 틀렸다(12-14 #296 - 같은 커밋 다른 실행은 통과). 사본에 닿은 것을 보고 새로고침한다.
+  const lessonOnDisk = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          const open = indexedDB.open('sp5-mirror-lite');
+          open.onerror = () => done(false);
+          open.onsuccess = () => {
+            const db = open.result;
+            try {
+              const all = db.transaction('docs', 'readonly').objectStore('docs').getAll();
+              all.onsuccess = () => {
+                done(all.result.some((d) => d.coll === 'lessonDays' && JSON.stringify(d).includes('국어')));
+                db.close();
+              };
+              all.onerror = () => (done(false), db.close());
+            } catch {
+              done(false);
+              db.close();
+            }
+          };
+        }),
+    );
+  r.check(await waitFor(lessonOnDisk, 10000), "1교시 '국어'가 기기 사본에 닿는다");
 
   // 교사 유형·시작 준비 닫기는 위 '👣 시작 준비' 카드 묶음에서 설정 문서에 적었다 (P89-5)
 
@@ -234,6 +259,24 @@ try {
   await page.locator(sel('logout')).click();
   r.check(await waitFor(page.locator('[data-account][data-account-google="off"]'), 5000), '로그아웃 → 구글 계정 연결 끊김');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-lite-google-email'))) === null, '이 기기 구글 계정 메일을 지운다');
+  // P89-8: 이 기기에서 SP5 신청을 기다리면(같은 사이트의 SP5 권한 화면이 적는다 - 개발 서버는 주소가 달라 손으로) 동그라미 점 + '승인됐는지 확인'
+  await page.evaluate(() => {
+    const v = JSON.stringify({ email: 'wait@school.kr', at: Date.now() });
+    localStorage.setItem('sp5-asked', v);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-asked', newValue: v }));
+  });
+  r.check(await waitFor(page.locator(sel('sp5-asked-dot')), 5000), 'SP5 신청을 기다리면 계정 동그라미에 점');
+  await page.locator(sel('account')).click();
+  const askedLine = page.locator(`${sel('account-sp5')}[data-sp5-asked]`);
+  r.check(await waitFor(askedLine, 3000), "계정 판 SP5 줄 = '승인됐는지 확인'");
+  r.check(((await askedLine.textContent()) ?? '').includes('wait@school.kr'), '신청한 메일이 보인다');
+  r.check((await askedLine.getAttribute('href')) === '/?sp5', '같은 SP5 로그인 주소');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    localStorage.removeItem('sp5-asked');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-asked', newValue: null }));
+  });
+  r.check(await waitFor(async () => (await page.locator(sel('sp5-asked-dot')).count()) === 0, 5000), 'SP5에 들어가 걷으면 점도 사라진다');
   r.check(await waitFor(page.locator(sel('entry-card', noteId))), '이 기기 자료(메모)는 그대로');
   r.check((await page.locator(sel('header-chat')).count()) === 0, '머리줄 💬 대화 없음');
   await page.locator(sel('event-add')).click();

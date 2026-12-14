@@ -71,7 +71,8 @@ export function FilterChip({ chipKey, text, title, count, selected, included, ot
         className={`shrink-0 font-black ${
           row
             ? 'ml-1 px-1.5 rounded-full bg-black/10 text-current'
-            : 'absolute -top-1.5 -right-1 min-w-4 h-4 px-1 rounded-full bg-slate-700 text-white text-2xs leading-4 text-center sm:static sm:min-w-0 sm:h-auto sm:px-1.5 sm:bg-black/10 sm:text-current sm:text-xs sm:leading-normal'
+            : // 휴대폰 좁은 칸은 칩 모서리에 띄운다(칩 폭을 쓰지 않게) - 바탕색 테두리로 칩·고른 테에서 떼어 보이고, 칩 사이 간격을 넓혀 위 칩에 닿지 않는다(P89-9)
+              'absolute -top-1.5 -right-1 min-w-4 h-4 px-1 rounded-full bg-slate-700 text-white text-2xs leading-4 text-center ring-2 ring-white sm:static sm:ring-0 sm:min-w-0 sm:h-auto sm:px-1.5 sm:bg-black/10 sm:text-current sm:text-xs sm:leading-normal'
         }`}
       >
         {count}
@@ -141,7 +142,7 @@ export default function LabelFilterChips({ tree, filter, onChange, countOf, row 
           const showOther = isOpen || isSelected(other);
           const name = nameOf(r.id) ?? '';
           return (
-            <div key={r.id} data-filter-group={r.id} className={row ? 'flex items-center gap-1 flex-wrap' : 'flex flex-col gap-1.5 sm:gap-1'}>
+            <div key={r.id} data-filter-group={r.id} className={row ? 'flex items-center gap-1 flex-wrap' : 'flex flex-col gap-2.5 sm:gap-1'}>
               <div className="relative">
                 {chip(r.id, { caret: true })}
                 <button
@@ -157,7 +158,7 @@ export default function LabelFilterChips({ tree, filter, onChange, countOf, row 
                 </button>
               </div>
               {(shown.length > 0 || showOther) && (
-                <div className={row ? 'flex items-center gap-1 flex-wrap pl-1 border-l-2 border-slate-200' : 'ml-2 sm:ml-3 pl-1.5 sm:pl-2 border-l-2 border-slate-200 flex flex-col gap-1.5 sm:gap-1'}>
+                <div className={row ? 'flex items-center gap-1 flex-wrap pl-1 border-l-2 border-slate-200' : 'ml-2 sm:ml-3 pl-1.5 sm:pl-2 border-l-2 border-slate-200 flex flex-col gap-2.5 sm:gap-1'}>
                   {shown.map((c) => chip(c.id, { included: parentOn }))}
                   {showOther && (
                     <FilterChip

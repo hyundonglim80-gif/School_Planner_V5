@@ -8,11 +8,12 @@ import { WIPE_CHANNEL, wipeSeenKey } from './wipeMark';
 
 /**
  * 전체 초기화에서도 남기는 이 기기 값 - 앞이 같으면(그 뒤 '-'·':'로 이어지는 계정별 값도) 남긴다.
- * 고르기(SP5/SPL5) · SP5 승인 기억 · 알림 기기 · SPL5 구글 연결 · 설정 주인 · 전체 초기화 표시 · 앱 파일 다시 받기 표시 · SPL5 처음 '어떻게 시작할까요?'(P89-1) · SP5 'SPL5 자료 옮길까요?'(P89-2).
+ * 고르기(SP5/SPL5) · SP5 승인 기억 · 알림 기기 · SPL5 구글 연결 · 설정 주인 · 전체 초기화 표시 · 앱 파일 다시 받기 표시 · SPL5 처음 '어떻게 시작할까요?'(P89-1) · SP5 'SPL5 자료 옮길까요?'(P89-2) · SP5 신청을 기다리는 기기(P89-8).
  */
 export const KEEP_KEYS: readonly string[] = [
   'sp5-app',
   'sp5-access',
+  'sp5-asked',
   'sp5-push',
   'sp5-lite-google-email',
   'sp5-lite-handoff',

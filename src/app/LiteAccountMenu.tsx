@@ -5,13 +5,16 @@
 //     → 그 계정으로 SP5에 들어가 본다(12-13 사용자 '계정이 SP5 인증 계정이니 자동으로 SPL5에서 SP5로' - app/liteHandoff):
 //       SP5 승인 계정이면 SP5(그 계정 자료), 아니면 SPL5로 돌아와 백업 계정만 바뀐다 · 운영 사이트 안 SPL5만(옛 깃허브 페이지 판·개발 서버는 여기서 끝)
 //   - SP5 로그인 · 사용 신청 = 환경설정 앱 탭 'SP5로 옮기기'와 같은 주소(app/appRoute SP5_LOGIN_URL)
+//     이 기기에서 SP5 신청을 기다리면(P89-8 app/sp5Asked) 동그라미에 점 + 그 줄이 'SP5 승인됐는지 확인'(신청한 메일·때) - SPL5는 서버를 읽지 않아 승인을 스스로 모른다
 //   - 로그아웃 = 이 기기에서 구글 계정 연결만 끊는다(토큰·메일·받아 둔 구글 캘린더 일정) - 이 기기 자료(일정·메모…)는 그대로(본 저장소다 - CLAUDE.md 3장)
 // Header가 라이트에서만 나눠 받는다 - SP5 앱 파일에서는 받지 않는다.
 import { useEffect, useRef } from 'react';
 import { SP5_LOGIN_URL } from './appRoute';
+import { useSp5Asked } from './sp5Asked';
 import { canHandOff, handOffToSp5 } from './liteHandoff';
 import { showErrorToast, showToast } from './toast';
 import { LITE_PAGES, LITE_UID } from '../data/lite';
+import { sp5When } from '../domain/sp5Access';
 import { wipeGcalCache } from '../data/gcalOverlayStore';
 import { liteGoogleEmail, onOtherTabGoogleAccount, setLiteGoogleEmail, useLiteGoogleEmail } from '../data/google/liteAccount';
 import { forgetGoogleToken, GoogleAuthError, GoogleLoginClosedError, pickLiteGoogleAccount, storedGoogleToken } from '../data/google/token';
@@ -35,6 +38,7 @@ function forgetGoogleAccount() {
 export default function LiteAccountMenu() {
   const { open, setOpen, ref } = useDropdown();
   const email = useLiteGoogleEmail();
+  const asked = useSp5Asked();
   // 두 번 누르기는 때(0.8초)로 막는다 - 구글 창이 끝을 알리지 않으면 대답을 기다리는 잠금은 영영 풀리지 않는다(CLAUDE.md 2장)
   const lastPick = useRef(0);
   // 다른 탭이 로그아웃하거나 계정을 바꾸면 이 탭의 토큰도 잊는다 (토큰은 탭마다 - 다음 구글 일에서 바뀐 계정으로 다시 받는다)
@@ -42,7 +46,7 @@ export default function LiteAccountMenu() {
   // 구글 로그인 도구는 판을 열 때 미리 받지 않는다 - 라이트는 구글 일을 누르기 전에는 밖으로 나가지 않는다(inspect-lite).
   // 누른 뒤 받아도 창은 열린다(크롬은 누른 뒤 몇 초까지 - data/google/gis requestGisToken)
 
-  const title = email ? `구글 계정: ${email}` : '구글 계정 (로그인하지 않음)';
+  const title = `${email ? `구글 계정: ${email}` : '구글 계정 (로그인하지 않음)'}${asked ? ' · SP5 신청을 기다립니다 - 승인됐는지 확인해 보세요' : ''}`;
 
   /** 고른 계정이 이 기기 계정이 됐다 - 다른 계정이면 앞 계정에서 받아 둔 구글 캘린더 일정은 지운다 (다음에 볼 때 새 계정으로 받는다) */
   const picked = (before: string, now: string) => {
@@ -91,13 +95,15 @@ export default function LiteAccountMenu() {
         type="button"
         data-account
         data-account-google={email ? 'on' : 'off'}
+        data-account-asked={asked ? 'on' : undefined}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         title={title}
         aria-label={`계정: ${title}`}
-        className="flex items-center justify-center rounded-full cursor-pointer"
+        className="relative flex items-center justify-center rounded-full cursor-pointer"
       >
         <AvatarFace size="sm" letter={letterOf(email)} />
+        {asked && <span data-sp5-asked-dot aria-hidden className="absolute top-0 right-0 size-2 rounded-full bg-primary" />}
       </button>
       {open && (
         <div data-account-panel className="absolute right-0 top-10 w-72 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-50 text-xs">
@@ -122,9 +128,30 @@ export default function LiteAccountMenu() {
             >
               <Icon name="refresh-cw" /> {email ? '다른 계정으로 바꾸기' : '구글 계정으로 로그인'}
             </button>
-            <a data-account-sp5 href={SP5_LOGIN_URL} {...away} onClick={() => setOpen(false)} className={`${ITEM} hover:text-primary`}>
-              <Glyph e="🙋" /> SP5 로그인 · 사용 신청
-            </a>
+            {asked ? (
+              <a
+                data-account-sp5
+                data-sp5-asked
+                href={SP5_LOGIN_URL}
+                {...away}
+                onClick={() => setOpen(false)}
+                title="SP5로 가 봅니다 - 승인됐으면 SP5가 열리고, 아직이면 기다리는 화면입니다"
+                className={`${ITEM} items-start hover:text-primary`}
+              >
+                <Glyph e="🙋" />
+                <span className="min-w-0">
+                  <span className="block">SP5 승인됐는지 확인</span>
+                  <span data-sp5-asked-who className="block truncate text-2xs font-normal text-slate-500">
+                    {asked.at ? `${sp5When(asked.at)} 신청 · ` : '신청 · '}
+                    {asked.email}
+                  </span>
+                </span>
+              </a>
+            ) : (
+              <a data-account-sp5 href={SP5_LOGIN_URL} {...away} onClick={() => setOpen(false)} className={`${ITEM} hover:text-primary`}>
+                <Glyph e="🙋" /> SP5 로그인 · 사용 신청
+              </a>
+            )}
             {email && (
               <button
                 type="button"

@@ -11,6 +11,8 @@
 //   6) v5DmPush         - 1:1 글(v5Dm/{pairId}/chatMsgs/{id})이 생기면 상대 기기에. 둘 다 🔕인 사람은 빼고, 방의 마지막 글만 알린다(잇단 글은 뒤 글이).
 //                         같은 방 새 글은 앱 sw.js가 알림 하나를 소리 없이 바꾼다. 대화 쓰기는 앱이 규칙을 지나 한 묶음으로 한다 - 이 함수가 꺼져도 글은 간다.
 //   7) v5DeleteAccount  - 🚪 탈퇴(P88-2): 앱이 부른다. 내 자료(개인 공간·내 그룹·대화의 내 글·승인 기록 …)를 모두 지우고 로그인 계정까지(accountPlan.js).
+//   8) v5Sp5RequestPush - 🙋 SP5 사용 신청(sp5Access/{메일})이 새로 '신청'이 되면 관리자(슈퍼 + admin/admins) 기기에 '새 SP5 사용 신청 · 기다리는 n건'(P89-8 - sp5Plan.js).
+//                         이름·메일·남긴 말은 싣지 않는다 · 같은 신청에 두 번 보내지 않는다(v5sp5Push/{메일} = 보낸 신청 시각 - 함수만).
 //   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다. 💬 대화가 같은 일을 한다)
 // 계산은 alarmPlan.js(순수 함수, alarmPlan.test.js). v5alarms는 규칙상 앱이 못 읽고 못 쓴다(이 함수들만, 관리자 권한).
 //
@@ -52,6 +54,7 @@ import {
 import { chunks, isDeadPushToken } from './pushPlan.js';
 import { chatPushData, chatRecipients, chatTitle, isLastMsg } from './chatPlan.js';
 import { isSuperEmail, ownStorageObjects, recentLoginProblem, roomCleanup } from './accountPlan.js';
+import { isNewSp5Request, requestAtMs, sp5AdminRecipients, sp5RequestPushData } from './sp5Plan.js';
 
 // Firestore 위치와 같은 지역 (V4와 같다)
 const REGION = 'asia-northeast3';
@@ -225,6 +228,53 @@ export const v5DmPush = onDocumentCreated({ document: 'v5Dm/{pairId}/chatMsgs/{i
   const { pairId, id } = event.params;
   const room = await db.collection('v5Dm').doc(pairId).get();
   await pushChat({ label: '1:1 알림', roomKey: pairId, kind: 'dm', id, msg: event.data?.data(), room: room.data() });
+});
+
+// 🙋 SP5 사용 신청 관리자 알림 (P89-8 - 사용 편의 분석: 새 신청은 관리자가 앱을 열어야 알았다).
+// 받는 사람 = 슈퍼 + 관리자 목록의 메일 → 로그인 계정(uid) → 그 개인 공간의 기기 토큰. 앱을 보고 있는 관리자는 앱 안내(useSp5PendingWatch)가 알린다(sw.js).
+// 같은 신청(같은 신청 시각)에는 한 번만 - 트리거가 두 번 와도(최소 한 번 보내기) 표시 문서를 트랜잭션으로 먼저 적는다. 다시 시도하지 않는다(놓쳐도 앱을 열면 안내).
+const SP5_PUSH = 'v5sp5Push';
+
+async function uidsOfEmails(emails) {
+  const auth = getAuth();
+  const found = await Promise.all(
+    emails.map((email) =>
+      auth.getUserByEmail(email).then(
+        (u) => u.uid,
+        () => null,
+      ),
+    ),
+  );
+  return found.filter(Boolean);
+}
+
+export const v5Sp5RequestPush = onDocumentWritten({ document: 'sp5Access/{id}', retry: false }, async (event) => {
+  const { id } = event.params;
+  const before = event.data?.before?.exists ? event.data.before.data() : undefined;
+  const after = event.data?.after?.exists ? event.data.after.data() : undefined;
+  if (!isNewSp5Request(before, after)) return;
+  const atMs = requestAtMs(after.at);
+  const mark = db.collection(SP5_PUSH).doc(id);
+  const fresh = await db.runTransaction(async (tx) => {
+    const m = await tx.get(mark);
+    if (m.exists && m.data()?.atMs === atMs) return false;
+    tx.set(mark, { atMs, sentAt: FieldValue.serverTimestamp() });
+    return true;
+  });
+  if (!fresh) {
+    logger.info('SP5 신청 알림 건너뜀 - 이미 보냄', { atMs });
+    return;
+  }
+  const listed = (await db.collection('admin').doc('admins').get()).data()?.emails;
+  const uids = await uidsOfEmails(sp5AdminRecipients(listed, after.email || id));
+  const tokens = (await Promise.all(uids.map((uid) => tokensOf(uid)))).flat();
+  if (tokens.length === 0) {
+    logger.info('SP5 신청 알림 건너뜀 - 관리자 기기 토큰 없음', { admins: uids.length });
+    return;
+  }
+  const pending = (await db.collection('sp5Access').where('status', '==', 'requested').count().get()).data().count;
+  const { ok, dead, errors } = await multicast(tokens, sp5RequestPushData(pending));
+  logger.info('SP5 신청 알림 보냄', { admins: uids.length, tokens: tokens.length, pending, ok, removed: dead, errors });
 });
 
 // 오래된 칸 정리 (알림 시각이 30일 넘게 지난 것) - 하루 한 번

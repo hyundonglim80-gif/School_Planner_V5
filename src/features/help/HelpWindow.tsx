@@ -854,7 +854,7 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
                   <span className="text-xl shrink-0 leading-none mt-0.5">{category.icon}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-sm text-slate-800 group-hover:text-primary">{category.title}</span>
+                      <span data-help-category-title className="font-extrabold text-sm text-slate-800 group-hover:text-primary">{category.title}</span>
                       <span className="text-2xs font-bold text-slate-500">{category.topics.length}개 기능</span>
                     </span>
                     <span className="block text-slate-500 mt-0.5">{category.summary}</span>
@@ -936,7 +936,8 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
             style={{ height: box.h || undefined }}
           />
         )}
-        <section aria-label="설명서 내용" data-help-content ref={topRef} className="flex-1 min-w-0 px-5 py-4 scroll-mt-4">
+        {/* 내용 칸이 제 폭으로 칸 수를 정한다(@container - P89-9: 창 폭으로 정하면 차례가 옆에 선 좁은 칸에서 분류 카드 두 줄이 '따라/하기'로 꺾였다) */}
+        <section aria-label="설명서 내용" data-help-content ref={topRef} className="@container flex-1 min-w-0 px-5 py-4 scroll-mt-4">
           {!wide && showTree && (
             <nav
               ref={treeRef}

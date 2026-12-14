@@ -78,7 +78,7 @@ export default function Sp5AccessSection() {
     <Section
       id="sp5-access"
       title="🙋 SP5 사용 권한"
-      desc="승인한 계정만 SP5 서버를 씁니다. 빼도 그 계정의 자료는 지우지 않습니다."
+      desc="승인한 계정만 SP5 서버를 씁니다(빼도 자료는 그대로). 새 신청은 알림을 켠 관리자 기기에 알립니다."
     >
       <div data-sp5-access-section>
         {list === null && !failed && <p className="text-xs text-slate-500">읽는 중…</p>}
