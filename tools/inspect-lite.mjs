@@ -234,6 +234,12 @@ try {
   await page.locator(`${sel('event-text-input')}:visible`).waitFor({ timeout: 15000 });
   r.check(await waitFor(page.locator(`${sel('event-attr', 'calendar')}:visible`), 15000), '새 일정 칸 속성 줄');
   r.check((await page.locator(sel('event-attr', 'gcal')).count()) === 0, "일정 속성에 '구글 캘린더' 없음");
+  // P89-4: SPL5는 서버 알림이 없다 - 알림을 맞추면 '앱을 열어 둔 동안만' 한 줄(켜기 단추 없음)
+  await page.locator(`${sel('event-text-input')}:visible`).fill('라이트 23:50 알림');
+  await page.locator(`${sel('quick-chip', 'time')}:visible`).click();
+  r.check(await waitFor(page.locator('[data-push-hint="lite"]:visible'), 5000), "알림을 맞추면 'SPL5 알림은 앱을 열어 둔 동안만' 한 줄 (P89-4)");
+  r.check((await page.locator('[data-push-hint-on]').count()) === 0, "SPL5에는 '이 기기 알림 켜기' 없음");
+  await page.locator(`${sel('event-text-input')}:visible`).fill('');
   await page.keyboard.press('Escape');
   await page.locator(sel('entry-card', noteId)).click();
   r.check(await waitFor(panel), '메모 칸');
