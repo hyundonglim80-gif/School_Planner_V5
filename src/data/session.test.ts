@@ -70,6 +70,26 @@ describe('로그인 상태 문지기 - SP5 사용 권한 (P65)', () => {
     expect(space.ensurePersonalSpace).toHaveBeenCalledWith('u1');
   });
 
+  it('신청을 기다리면 이 기기에 그 메일을 적고(SPL5 \'승인됐는지 확인\' - P89-8), 승인돼 들어오면 걷는다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: null });
+    authCb.fn!(fbUser);
+    await flush();
+    expect(localStorage.getItem('sp5-asked')).toBeNull();
+    gate.watch!({ email: 'new@example.com', status: 'requested', via: 'request', at: 1765700000000 });
+    expect(JSON.parse(localStorage.getItem('sp5-asked')!)).toEqual({ email: 'new@example.com', at: 1765700000000 });
+    gate.watch!({ email: 'new@example.com', status: 'approved', via: 'request' });
+    expect(localStorage.getItem('sp5-asked')).toBeNull();
+  });
+
+  it('처음부터 기다림이면 곧바로 적고, 거절을 보면 걷는다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: { email: 'new@example.com', status: 'requested', via: 'request' } });
+    authCb.fn!(fbUser);
+    await flush();
+    expect(JSON.parse(localStorage.getItem('sp5-asked')!).email).toBe('new@example.com');
+    gate.watch!({ email: 'new@example.com', status: 'denied', via: 'request' });
+    expect(localStorage.getItem('sp5-asked')).toBeNull();
+  });
+
   it('이 기기에서 들어온 적 있는 계정은 곧바로 들이고 뒤에서 다시 본다 - 빠졌으면 그때 막는다', async () => {
     localStorage.setItem('sp5-access:u1', 'ok');
     gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: { email: 'new@example.com', status: 'revoked', via: 'request' } });

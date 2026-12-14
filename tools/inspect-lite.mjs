@@ -234,6 +234,24 @@ try {
   await page.locator(sel('logout')).click();
   r.check(await waitFor(page.locator('[data-account][data-account-google="off"]'), 5000), '로그아웃 → 구글 계정 연결 끊김');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-lite-google-email'))) === null, '이 기기 구글 계정 메일을 지운다');
+  // P89-8: 이 기기에서 SP5 신청을 기다리면(같은 사이트의 SP5 권한 화면이 적는다 - 개발 서버는 주소가 달라 손으로) 동그라미 점 + '승인됐는지 확인'
+  await page.evaluate(() => {
+    const v = JSON.stringify({ email: 'wait@school.kr', at: Date.now() });
+    localStorage.setItem('sp5-asked', v);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-asked', newValue: v }));
+  });
+  r.check(await waitFor(page.locator(sel('sp5-asked-dot')), 5000), 'SP5 신청을 기다리면 계정 동그라미에 점');
+  await page.locator(sel('account')).click();
+  const askedLine = page.locator(`${sel('account-sp5')}[data-sp5-asked]`);
+  r.check(await waitFor(askedLine, 3000), "계정 판 SP5 줄 = '승인됐는지 확인'");
+  r.check(((await askedLine.textContent()) ?? '').includes('wait@school.kr'), '신청한 메일이 보인다');
+  r.check((await askedLine.getAttribute('href')) === '/?sp5', '같은 SP5 로그인 주소');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    localStorage.removeItem('sp5-asked');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-asked', newValue: null }));
+  });
+  r.check(await waitFor(async () => (await page.locator(sel('sp5-asked-dot')).count()) === 0, 5000), 'SP5에 들어가 걷으면 점도 사라진다');
   r.check(await waitFor(page.locator(sel('entry-card', noteId))), '이 기기 자료(메모)는 그대로');
   r.check((await page.locator(sel('header-chat')).count()) === 0, '머리줄 💬 대화 없음');
   await page.locator(sel('event-add')).click();

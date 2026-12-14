@@ -172,4 +172,28 @@ describe('SPL5 계정 칸', () => {
     expect(g.forget).toHaveBeenCalled();
     expect(q('[data-account]')?.dataset.accountGoogle).toBe('off');
   });
+
+  it('이 기기에서 SP5 신청을 기다리면(P89-8): 동그라미 점 · SP5 줄이 \'승인됐는지 확인\'(신청한 메일·때) · 같은 SP5 로그인 주소', () => {
+    localStorage.setItem('sp5-asked', JSON.stringify({ email: 'wait@school.kr', at: new Date('2026-12-13T09:05:00').getTime() }));
+    render(<LiteAccountMenu />);
+    expect(q('[data-sp5-asked-dot]')).not.toBeNull();
+    expect(q('[data-account]')?.title).toContain('SP5 신청을 기다립니다');
+    openPanel();
+    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 승인됐는지 확인');
+    expect(q('[data-sp5-asked-who]')).toHaveTextContent('12-13 09:05 신청 · wait@school.kr');
+    expect(q('[data-account-sp5]')?.getAttribute('href')).toBe('/?sp5');
+  });
+
+  it('다른 탭(SP5)이 승인돼 걷으면 점도 사라진다', () => {
+    localStorage.setItem('sp5-asked', JSON.stringify({ email: 'wait@school.kr', at: 0 }));
+    render(<LiteAccountMenu />);
+    expect(q('[data-sp5-asked-dot]')).not.toBeNull();
+    localStorage.removeItem('sp5-asked');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'sp5-asked' }));
+    });
+    expect(q('[data-sp5-asked-dot]')).toBeNull();
+    openPanel();
+    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 로그인 · 사용 신청');
+  });
 });

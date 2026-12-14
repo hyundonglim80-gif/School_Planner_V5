@@ -1,5 +1,5 @@
 // P65 SP5 사용 권한 흐름을 크롬으로: 승인 없는 새 계정 = 권한 화면 → 신청 → 관리자(?as=5) 안내·탭 점·승인 → 새 계정 화면이 저절로 열림 →
-//   빼기 → 다시 열면 '빠짐' 권한 화면 · seed 계정은 그대로. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
+//   빼기 → 다시 열면 '빠짐' 권한 화면 · seed 계정은 그대로 · 기다리는 동안 이 기기에 신청 메일(P89-8 'sp5-asked' - SPL5 계정 칸 '승인됐는지 확인'), 들어오면 걷음. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
 //   npm run emu · npm run seed · npm run dev:emu 뒤에 node tools/inspect-sp5-access.mjs
 import { launch, newPage, open, report, SITE, sel, waitFor } from './lib/probe.mjs';
 
@@ -36,6 +36,8 @@ try {
   await n.page.locator(sel('sp5-note')).fill('3학년 담임입니다');
   await n.page.locator(sel('sp5-request')).click();
   r.check(await waitFor(n.page.locator(sel('sp5-gate', 'requested')), 8000), '신청하면 기다림으로');
+  const asked = () => n.page.evaluate(() => localStorage.getItem('sp5-asked'));
+  r.check(await waitFor(async () => (JSON.parse((await asked()) ?? '{}').email ?? '') === email, 3000), "이 기기에 기다리는 신청을 적는다 (P89-8 SPL5 '승인됐는지 확인')");
   await shot(n.page, 'sp5-gate-requested.png');
 
   r.section('관리자 - 안내·탭 점·승인');
@@ -58,6 +60,7 @@ try {
 
   r.section('승인되면 저절로 열린다');
   r.check(await waitFor(n.page.locator(sel('session', 'signed-in')), 15000), '새 계정 화면이 저절로 껍데기로');
+  r.check((await asked()) === null, '들어오면 기다리는 신청 표시를 걷는다');
   await n.page.waitForTimeout(2500);
   r.check(n.errors.length === 0, `화면 오류 없음 ${n.errors.join(' | ')}`);
 

@@ -6,6 +6,7 @@ import { auth } from './firebase';
 import { ensurePersonalSpace, personalSpaceId } from './space';
 import { chooseSpace, useMySpaces, useSpaceChoice } from './spaceChoice';
 import { rememberApp } from '../app/appRoute';
+import { forgetSp5Asked, noteSp5Gate } from '../app/sp5Asked';
 import { showErrorToast } from '../app/toast';
 import type { Sp5Access } from '../domain/sp5Access';
 import { checkSp5, watchMyAccess } from './sp5Access';
@@ -96,6 +97,8 @@ function admit(su: SessionUser) {
   rememberGate(su.uid, 'ok');
   // 같은 주소에서 고르기(P84): 이 기기는 이제 맨 위 주소에서 SP5를 연다(권한을 받아 들어왔다 - SPL5에서 'SP5 로그인'으로 왔어도)
   rememberApp('sp5');
+  // 신청을 기다리던 기기면 SPL5 '승인됐는지 확인' 표시를 걷는다(P89-8)
+  forgetSp5Asked();
   if (was?.uid === su.uid) return;
   ensurePersonalSpace(su.uid).catch((err: unknown) => {
     // 인터넷이 없으면 다음 로그인에 다시 한다. 그 밖(권한 거부 등)은 알린다.
@@ -110,6 +113,8 @@ function admit(su: SessionUser) {
 function block(su: SessionUser, access: Sp5Access | null) {
   useSession.setState({ loading: false, user: null, pending: su, gate: 'blocked', access });
   rememberGate(su.uid, 'blocked');
+  // 신청을 기다리면 이 기기 SPL5 계정 칸에 '승인됐는지 확인'(P89-8 app/sp5Asked) - 거절·빠짐이면 걷는다
+  noteSp5Gate(su.email, access?.status, access?.at);
 }
 
 /** 이 계정의 권한을 보고 들이거나 막는다. 막힌 동안은 내 문서를 듣다가 승인되면 들인다. 끊는 함수를 돌려준다 */
@@ -130,7 +135,10 @@ function startGate(su: SessionUser): () => void {
           stopWatch?.();
           stopWatch = null;
           admit(su);
-        } else if (!useSession.getState().user) useSession.setState({ access });
+        } else if (!useSession.getState().user) {
+          useSession.setState({ access });
+          noteSp5Gate(su.email, access?.status, access?.at);
+        }
       });
     })
     .catch((e: unknown) => {

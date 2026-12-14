@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 일정 알림 서버 푸시 (P8-2 - functions/index.js의 v5SendDueAlarms가 FCM으로 보낸다, V4 sw.js 그대로).
-// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'claude'인 것만 다룬다
+// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'claude'·'sp5-request'인 것만 다룬다
 // (쪽지 'mail'은 P41-3 11-17에 걷었다 - 함수 v5MailPush도 지웠다).
 // 앱 화면을 보고 있는 창이 있으면 그 창에 넘겨 알림 창·소리로 울리고(src/features/events/EventAlarms - 같은 일정은 한 번만),
 // 없으면(앱을 닫았거나 다른 앱을 보는 중) 휴대폰·PC 알림을 띄운다. 알림 tag는 앱이 띄우는 알림과 같다(겹치면 하나로).
@@ -239,6 +239,10 @@ self.addEventListener('push', (event) => {
   }
   if (d.type === 'claude') {
     event.waitUntil(showClaudeNotice(d));
+    return;
+  }
+  if (d.type === 'sp5-request') {
+    event.waitUntil(showSp5RequestNotice(d));
     return;
   }
   if (d.type !== 'event-alarm') return;
@@ -356,6 +360,22 @@ async function showClaudeNotice(d) {
     icon: `${self.registration.scope}icon-192.png`,
     badge: `${self.registration.scope}icon-192.png`,
     data: { url: self.registration.scope, claude: item },
+  });
+}
+
+// SP5 사용 신청 서버 푸시 (P89-8 - functions/index.js v5Sp5RequestPush, data = { type: 'sp5-request', count } - 이름·메일은 없다).
+// 관리자 기기에만 온다. 앱 화면을 보고 있으면 없음(앱이 '🙋 SP5 사용 신청 n건이 기다립니다' 안내 - src/data/sp5Access useSp5PendingWatch).
+// 없으면 알림 하나(tag sp5-access-request) - 새 신청마다 그 알림을 바꿔 다시 울린다. 누르면 앱을 연다(열면 앱 안내가 환경설정 › 관리자를 알린다).
+async function showSp5RequestNotice(d) {
+  if (await appWindowShown()) return;
+  const n = /^\d{1,4}$/.test(String(d.count)) ? Number(d.count) : 1;
+  await self.registration.showNotification('🙋 새 SP5 사용 신청', {
+    body: `기다리는 신청 ${n > 999 ? '999+' : n}건 - 환경설정 › 관리자에서 승인합니다.`,
+    tag: 'sp5-access-request',
+    renotify: true,
+    icon: `${self.registration.scope}icon-192.png`,
+    badge: `${self.registration.scope}icon-192.png`,
+    data: { url: self.registration.scope },
   });
 }
 
