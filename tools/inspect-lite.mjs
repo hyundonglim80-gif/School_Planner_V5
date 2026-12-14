@@ -176,6 +176,31 @@ try {
   const subject1 = () => page.locator(`${sel('lesson-card', 1)} [data-lesson-subject]`).first().getAttribute('data-lesson-subject');
   r.check(await waitFor(async () => (await subject1()) === '국어'), "1교시 과목 '국어'");
   await page.keyboard.press('Escape');
+  // 화면 store는 곧바로, 기기 사본(IndexedDB) 적기는 뒤따른다 - 느린 자동 검사에서 곧바로 새로고침하면 적기 전에 끊겨
+  // '남는다'가 틀렸다(12-14 #296 - 같은 커밋 다른 실행은 통과). 사본에 닿은 것을 보고 새로고침한다.
+  const lessonOnDisk = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          const open = indexedDB.open('sp5-mirror-lite');
+          open.onerror = () => done(false);
+          open.onsuccess = () => {
+            const db = open.result;
+            try {
+              const all = db.transaction('docs', 'readonly').objectStore('docs').getAll();
+              all.onsuccess = () => {
+                done(all.result.some((d) => d.coll === 'lessonDays' && JSON.stringify(d).includes('국어')));
+                db.close();
+              };
+              all.onerror = () => (done(false), db.close());
+            } catch {
+              done(false);
+              db.close();
+            }
+          };
+        }),
+    );
+  r.check(await waitFor(lessonOnDisk, 10000), "1교시 '국어'가 기기 사본에 닿는다");
 
   // 교사 유형·시작 준비 닫기는 위 '👣 시작 준비' 카드 묶음에서 설정 문서에 적었다 (P89-5)
 
