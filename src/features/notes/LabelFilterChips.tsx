@@ -68,12 +68,11 @@ export function FilterChip({ chipKey, text, title, count, selected, included, ot
         {text}
       </span>
       <span
-        data-filter-count
         className={`shrink-0 font-black ${
           row
             ? 'ml-1 px-1.5 rounded-full bg-black/10 text-current'
             : // 휴대폰 좁은 칸은 칩 모서리에 띄운다(칩 폭을 쓰지 않게) - 바탕색 테두리로 칩·고른 테에서 떼어 보이고, 칩 사이 간격을 넓혀 위 칩에 닿지 않는다(P89-9)
-              'absolute -top-1.5 -right-1 min-w-4 h-4 px-1 rounded-full bg-slate-500 text-white text-2xs leading-4 text-center ring-2 ring-white sm:static sm:ring-0 sm:min-w-0 sm:h-auto sm:px-1.5 sm:bg-black/10 sm:text-current sm:text-xs sm:leading-normal'
+              'absolute -top-1.5 -right-1 min-w-4 h-4 px-1 rounded-full bg-slate-700 text-white text-2xs leading-4 text-center ring-2 ring-white sm:static sm:ring-0 sm:min-w-0 sm:h-auto sm:px-1.5 sm:bg-black/10 sm:text-current sm:text-xs sm:leading-normal'
         }`}
       >
         {count}

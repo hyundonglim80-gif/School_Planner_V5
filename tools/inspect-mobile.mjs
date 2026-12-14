@@ -250,12 +250,13 @@ async function runSet(browser, { name, width, height, mobile, dark }) {
     r.check(keyTexts.length === 0, '휴대폰 ⋮ 메뉴에 단축키 글 없음 (P89-9)', `휴대폰 ⋮ 메뉴에 단축키 글 (${keyTexts.join(' · ')})`);
     await page.keyboard.press('Escape');
     await go(page, '#/memo');
-    await waitFor(page.locator(`${sel('memo-filter-nav')} ${sel('filter-count')}`).first(), 8000);
+    await waitFor(page.locator(`${sel('memo-filter-nav')} ${sel('filter-chip')}`).first(), 8000);
     const clash = await page.locator(sel('memo-filter-nav')).evaluate((nav) => {
       const chips = [...nav.querySelectorAll('[data-filter-chip]')];
       const out = [];
       for (const chip of chips) {
-        const badge = chip.querySelector('[data-filter-count]')?.getBoundingClientRect();
+        // 수 배지 = 칩의 마지막 아이 (이름(data-*)을 달면 겹침 측정이 '글 넘침'으로 센다 - 모서리에 걸친 배지는 일부러다)
+        const badge = chip.lastElementChild?.getBoundingClientRect();
         if (!badge) continue;
         for (const other of chips) {
           if (other === chip) continue;
