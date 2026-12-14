@@ -1,6 +1,8 @@
 // 백업 창 '백업' 탭 (V4 BackupModal의 JSON·CSV, P8-3): 지금 공간 - 기간 · 담을 것 · 파일도 함께(📎 첨부·그림 - P67-1 · 📷 학생 사진 - P67-2) → 🗄️ JSON 백업(또는 압축 파일) 받기 / 📄 CSV 받기, 그리고 백업 파일로 되살리기.
 // 되살리기는 없는 것(지운 것 포함)만 넣는다 - 지금 있는 것은 덮지 않는다(domain/backup planRestore). 여러 파일을 한 번에 고를 수 있다(V4 그대로).
-import { useState } from 'react';
+// SP5 개인 공간이면 '이 기기의 SPL5 자료'(P89-2 - 같은 기기 SPL5 사본을 파일 없이 옮기기, 첫 화면 안내 창에서 '옮기지 않기'를 골랐어도 여기서).
+import { useEffect, useState } from 'react';
+import { rememberLiteMove } from '../../app/liteMoveAsk';
 import { useNav } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
 import { showErrorToast, showToast, ShownError } from '../../app/toast';
@@ -20,7 +22,7 @@ import { getValidGoogleToken, GoogleAuthError } from '../../data/google/token';
 import { LITE } from '../../data/lite';
 import { itemLabels, itemsBetween, labelTreeOf, memos, noteDaysBetween, useDocs } from '../../data/select';
 import { GROUP_MIRRORED } from '../../data/mirror/sync';
-import { useCurrentSpaceId } from '../../data/session';
+import { useCurrentSpaceId, useSession } from '../../data/session';
 import { useMySpaces } from '../../data/spaceChoice';
 import { downloadBlob, downloadCsv, downloadJson } from '../../ui/download';
 import { rangeForScope } from '../gcal/manual';
@@ -28,6 +30,7 @@ import { useLessonSource } from '../lessons/useLessons';
 import { Section } from '../settings/parts';
 import AutoBackupSection from './AutoBackupSection';
 import { sendToKeep } from './keep';
+import { moveLiteToSp5, readLiteToMove } from './liteMove';
 import { openBackup } from './open';
 import { Glyph } from '../../ui/Icon';
 import { BTN_MAIN, BTN_SUB, PICK_ON } from '../../ui/buttons';
@@ -78,6 +81,20 @@ export default function BackupTab() {
   const [exportNote, setExportNote] = useState('');
   /** 되살리기에 드라이브 권한이 없었다 - '파일 빼고 자료만 되살리기' 단추 */
   const [needDrive, setNeedDrive] = useState(false);
+  /** 이 기기의 SPL5 자료 (P89-2 - SP5 개인 공간에서만, 없으면 칸도 없다) · 옮긴 결과 */
+  const [liteFound, setLiteFound] = useState<Awaited<ReturnType<typeof readLiteToMove>>>(null);
+  const [liteMoved, setLiteMoved] = useState('');
+  const uid = useSession((s) => s.user?.uid);
+  useEffect(() => {
+    if (LITE || !personal) return;
+    let live = true;
+    void readLiteToMove().then((got) => {
+      if (live) setLiteFound(got);
+    });
+    return () => {
+      live = false;
+    };
+  }, [personal]);
 
   const kinds = BACKUP_KINDS.filter((k) => personal || !k.personalOnly);
   const chosen = kinds.map((k) => k.key).filter((k) => include.has(k));
@@ -312,6 +329,22 @@ export default function BackupTab() {
     }
   };
 
+  /** 이 기기의 SPL5 자료 → 개인 공간 (P89-2 - 백업 파일 되살리기와 같은 셈, 파일 없이) */
+  const moveLite = async () => {
+    if (!sid || !liteFound) return;
+    setBusy('SPL5 자료를 옮기는 중…');
+    try {
+      const text = await moveLiteToSp5(sid, liteFound.file, (done, total) => setBusy(`SPL5 자료를 옮기는 중… (${done}/${total})`));
+      if (uid) rememberLiteMove(uid, 'done');
+      setLiteMoved(text);
+      showToast(`📤 SPL5 자료를 SP5로 옮겼습니다 - ${text}`, 6000);
+    } catch (e) {
+      if (!(e instanceof ShownError)) showErrorToast('SPL5 자료를 옮기지 못했습니다. 인터넷을 확인하고 다시 해 주세요.', e);
+    } finally {
+      setBusy('');
+    }
+  };
+
   const chip = (on: boolean) =>
     `px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${on ? PICK_ON : 'bg-white text-slate-500 border-slate-200 hover:border-primary hover:text-primary'}`;
 
@@ -455,6 +488,27 @@ export default function BackupTab() {
           </p>
         )}
       </Section>
+      {!LITE && personal && liteFound && (
+        <Section id="lite-move" title="📤 이 기기의 SPL5 자료" desc="로그인 없이(SPL5) 쓴 자료를 개인 공간으로 옮깁니다 - SPL5 자료는 그대로 남고, 있는 것은 덮지 않습니다.">
+          <p data-lite-move-count className="mb-2 text-xs font-bold text-slate-700">
+            {liteFound.text}
+          </p>
+          <button
+            type="button"
+            data-backup-lite-move
+            disabled={!!busy || !sid}
+            onClick={() => void moveLite()}
+            className={`px-4 py-2 ${BTN_MAIN} rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer`}
+          >
+            <Glyph e="📤" /> SP5로 옮기기
+          </button>
+          {liteMoved && (
+            <p data-lite-move-result className="mt-2 text-xs font-bold text-emerald-700">
+              <Glyph e="📤" /> {liteMoved}
+            </p>
+          )}
+        </Section>
+      )}
       {busy && (
         <p data-backup-busy className="px-5 pb-3 text-xs text-slate-500">
           {busy}
