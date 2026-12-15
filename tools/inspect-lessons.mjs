@@ -3,7 +3,7 @@
 //      ESC는 저장 안 한 것을 묻는다, + 새 시간표(10/14부터) = 늦게 시작한 것이 이긴다, 교시 이름·시각(빠르게 채우기), 학기·방학, 지우기 = 휴지통.
 //   2) 수업 없는 날: 방학·공휴일(한글날)·수업X 일정 - 그날 적은 과목은 남는다.
 //   3) 하루 수업 칸: 누르면 그 자리에서 고치기(Ctrl+S·바깥 누르기 = 저장, ESC = 그만두기) → lessonDays 그 칸만, 시간표와 같은 과목은 칸을 뺀다,
-//      ▲▼ 맞바꾸기와 되돌리기, 주간 수업 줄 → 'N교시 수정' 칸, 링크(수업 ↔ 일정 양쪽)·📑 보기·끊기, 검색 수업 갈래, '교사 유형을 골라 주세요' 띠,
+//      ▲▼ 맞바꾸기와 되돌리기, 옛 비고 → 그 수업에 이은 메모(P91-2), 주간 수업 줄 → 'N교시 수정' 칸, 링크(수업 ↔ 일정 양쪽)·📑 보기·끊기, 검색 수업 갈래, '교사 유형을 골라 주세요' 띠,
 //      지금 몇 교시(시각을 고정한 새 창).
 //   4) 전담(teacher3 ?as=3): 반을 크게·반 색, 학년-반 + 과목 두 칸('502' → '5-2'), 가르치는 반 더하기 → ▼ 목록, 지난 시간 줄.
 //
@@ -298,10 +298,9 @@ try {
   r.section('방학 날의 V4 옛 과목 (P38)');
   // V4가 날마다 적어 둔 옛 시간표 = V4에서 가져온 날 문서의 과목 (운영 업무 계정 - 방학 날 49일). 방학(7/27 월)에는 보이지 않는다
   const VAC = '2026-07-27';
-  await setDoc(A.ref('lessonDays', VAC), { src: { from: 'v4', path: 'schedules', id: VAC }, periods: { 1: { subject: '401' }, 2: { subject: '402', supplies: '교과서' }, 7: { subject: '407' } }, updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(A.ref('lessonDays', VAC), { src: { from: 'v4', path: 'schedules', id: VAC }, periods: { 1: { subject: '401' }, 2: { subject: '402' }, 7: { subject: '407' } }, updatedAt: serverTimestamp(), v: 1 });
   await go(`#/day/${VAC}`);
-  r.check(await waitFor(async () => ((await lessonCard(2).locator(sel('lesson-note')).textContent().catch(() => '')) ?? '').includes('교과서'), 8000), '방학 날 V4 문서의 비고는 보인다');
-  r.check(await waitFor(page.locator(sel('lessons-off', 'vacation'))), '방학 = 🏖️ 표시 그대로');
+  r.check(await waitFor(page.locator(sel('lessons-off', 'vacation')), 8000), '방학 = 🏖️ 표시 그대로');
   r.check((await subjectOf(1)) === '' && (await subjectOf(2)) === '', '방학 날 V4 옛 과목(401·402)은 보이지 않는다');
   r.check((await page.locator(sel('lesson-card')).count()) === 6, '옛 7교시 과목으로 교시가 늘지 않는다');
   r.check(!(await page.locator(sel('day-lessons', VAC)).textContent()).includes('401'), '화면 어디에도 옛 과목 글자가 없다');
@@ -314,7 +313,7 @@ try {
   await page.keyboard.press('Control+s');
   const adopted = await serverUntil(() => dayDoc(VAC), (d) => d?.periods?.['1']?.subject === '방학 보충');
   r.check(adopted?.periods?.['1']?.subject === '방학 보충' && !adopted?.src, '방학 날 V5에서 적은 과목 = 적히고 V4 표시는 걷힌다');
-  r.check(adopted?.periods?.['2']?.supplies === '교과서' && !('subject' in (adopted?.periods?.['2'] ?? {})) && !adopted?.periods?.['7'], '숨은 옛 과목은 걷히고(2·7교시) 비고는 남는다');
+  r.check(!('subject' in (adopted?.periods?.['2'] ?? {})) && !adopted?.periods?.['7'], '숨은 옛 과목은 걷힌다(2·7교시)');
   r.check(await waitFor(async () => (await subjectOf(1)) === '방학 보충', 8000), '적은 과목은 방학에도 보인다');
   r.check((await subjectOf(2)) === '' && (await page.locator(sel('lesson-card')).count()) === 6, '다른 교시는 그대로 비어 있다');
   await editorV.locator(sel('lesson-panel-close')).click();
@@ -331,63 +330,62 @@ try {
   // 수정 칸은 나눠 받는 부품(windowList `import()`)이라 처음 열 때 늦을 수 있다 - 5초로는 전체 점검 중에 한 번 빠졌다(P26-1)
   r.check(await waitFor(editor, 15000), "교시를 누르면 오른쪽 'N교시 수정' 칸");
   await editor.locator(sel('lesson-panel-subject')).fill('체육');
-  r.check(!(await editor.locator(sel('lesson-memo-input')).count()) && (await editor.locator(sel('lesson-panel-note')).count()) === 1, '비고는 한 칸 (수업 메모 칸 없음)');
-  await editor.locator(sel('lesson-panel-note')).fill('운동장\n줄넘기');
+  // 비고 칸은 없앴다 (P91-2 사용자 - 준비물·할 것은 그 수업에 이은 메모로)
+  r.check(!(await editor.locator(sel('lesson-memo-input')).count()) && !(await editor.locator(sel('lesson-panel-note')).count()), '수정 칸 = 과목 한 칸 (비고 칸 없음 - P91-2)');
   await page.keyboard.press('Control+s');
   const d1 = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['2']?.subject === '체육');
-  r.check(d1?.periods?.['2']?.subject === '체육' && d1.periods['2'].supplies === '운동장\n줄넘기' && !('memo' in d1.periods['2']), 'Ctrl+S = lessonDays/날짜의 그 칸 (과목·비고 = supplies 한 칸)');
+  r.check(d1?.periods?.['2']?.subject === '체육' && !('supplies' in d1.periods['2']) && !('memo' in d1.periods['2']), 'Ctrl+S = lessonDays/날짜의 그 칸 (과목만)');
   r.check(Object.keys(d1?.periods ?? {}).join() === '2', '다른 교시는 적지 않는다 (시간표를 따른다)');
-  // 📌은 선 아이콘(P53-3 - data-glyph)이라 글에는 없다
-  r.check(
-    await waitFor(
-      async () =>
-        ((await lessonCard(2).locator(sel('lesson-note')).textContent()) ?? '').includes('비고운동장\n줄넘기') &&
-        (await lessonCard(2).locator(`${sel('lesson-note')} [data-glyph="📌"]`).count()) === 1,
-      6000,
-    ),
-    '카드에 📌 비고 한 칸 (#94 - 비고(준비물) → 비고)',
-  );
+  r.check((await waitFor(async () => (await subjectOf(2)) === '체육', 6000)) && !(await lessonCard(2).locator(sel('lesson-note')).count()), '카드 = 과목 (📌 비고 줄 없음)');
   r.check(await waitFor(editor), '저장해도 칸은 열려 있다');
   // 시간표로 되돌리면 과목 칸이 빠진다
   await editor.locator(sel('lesson-panel-subject')).fill('수학');
   await editor.locator(sel('lesson-panel-save')).click();
-  const d2 = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['2'] && !('subject' in d.periods['2']));
-  r.check(d2?.periods?.['2'] && !('subject' in d2.periods['2']) && d2.periods['2'].supplies === '운동장\n줄넘기', '시간표와 같은 과목 = 과목 칸을 뺀다 (비고는 남는다)');
+  const d2 = await serverUntil(() => dayDoc('2026-10-12'), (d) => !!d && !('subject' in (d.periods?.['2'] ?? {})));
+  r.check(!!d2 && !('subject' in (d2.periods?.['2'] ?? {})), '시간표와 같은 과목 = 과목 칸을 뺀다');
   // 닫기 = 그 칸만, ESC = 저장하지 않고 닫기 (넓은 화면은 칸이 옆에 붙어 바깥 누르기로 닫지 않는다 - 일정·메모 칸과 같다)
   await editor.locator(sel('lesson-panel-close')).click();
   r.check(await waitFor(async () => !(await editor.count()), 3000), '닫기 = 그 칸을 닫는다');
   await lessonCard(3).click();
   const editor3 = page.locator(sel('lesson-panel', 'lesson:2026-10-12:3'));
-  await editor3.locator(sel('lesson-panel-note')).fill('지도 그리기');
+  await editor3.locator(sel('lesson-panel-subject')).fill('미술');
   await page.keyboard.press('Control+s');
-  r.check((await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.supplies === '지도 그리기'))?.periods?.['3']?.supplies === '지도 그리기', '3교시 비고 저장');
-  await editor3.locator(sel('lesson-panel-note')).fill('버릴 글');
+  r.check((await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.subject === '미술'))?.periods?.['3']?.subject === '미술', '3교시 과목 저장');
+  await editor3.locator(sel('lesson-panel-subject')).fill('버릴 글');
   dialogs.answer = true;
   await page.keyboard.press('Escape');
   r.check(await waitFor(async () => !(await page.locator(sel('lesson-panel')).count()), 3000), 'ESC = 저장하지 않고 닫는다 (고친 것이 있으면 묻는다)');
   dialogs.answer = false;
-  r.check((await dayDoc('2026-10-12'))?.periods?.['3']?.supplies === '지도 그리기', 'ESC는 서버에 쓰지 않는다');
-  // 옛 수업 메모(P10-2 전·V4 가져오기) - 비고 아래 줄에 이어 보이고, 고쳐 저장하면 supplies 한 칸으로 합친다
+  r.check((await dayDoc('2026-10-12'))?.periods?.['3']?.subject === '미술', 'ESC는 서버에 쓰지 않는다');
+
+  r.section('옛 비고 → 그 수업에 이은 메모 (P91-2)');
+  // 이미 적은 비고(supplies)·옛 수업 메모(memo)는 앱이 열리면 그 수업에 이은 메모로 옮기고 칸을 지운다 (features/lessons/bigoMove)
+  const labelsBefore = new Set((await getDocs(A.coll('labels'))).docs.map((d) => d.id));
+  const BIGO_ID = 'bigo-2026-10-12-4';
+  undo.add(() => deleteDoc(A.ref('items', BIGO_ID)));
+  undo.add(async () => {
+    for (const d of (await getDocs(A.coll('labels'))).docs) if (!labelsBefore.has(d.id) && d.data().name === '수업 비고') await deleteDoc(d.ref);
+  });
   const day12 = await dayDoc('2026-10-12');
   await setDoc(A.ref('lessonDays', '2026-10-12'), { periods: { 4: { supplies: '리코더', memo: '옛 메모' } }, updatedAt: serverTimestamp(), v: (day12?.v ?? 0) + 1 }, { merge: true });
-  r.check(await waitFor(async () => ((await lessonCard(4).locator(sel('lesson-note')).textContent()) ?? '').includes('리코더\n옛 메모'), 8000), '옛 수업 메모 = 비고 아래 줄에 이어서');
-  await lessonCard(4).click();
-  const editor4 = page.locator(sel('lesson-panel', 'lesson:2026-10-12:4'));
-  await waitFor(editor4);
-  r.check((await editor4.locator(sel('lesson-panel-note')).inputValue()) === '리코더\n옛 메모', '수정 칸도 한 칸에 이어서');
-  await editor4.locator(sel('lesson-panel-note')).fill('리코더\n옛 메모 고침');
-  await page.keyboard.press('Control+s');
-  const merged = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['4'] && !('memo' in d.periods['4']));
-  r.check(merged?.periods?.['4']?.supplies === '리코더\n옛 메모 고침' && !('memo' in merged.periods['4']), '고쳐 저장 = supplies 한 칸에 합치고 memo는 지운다 (그 칸만)');
+  r.check(await waitFor(page.locator(sel('toast')).filter({ hasText: '수업 비고 1개를' }), 8000), '안내 = 몇 개를 옮겼나');
+  const moved = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['4'] && !('supplies' in d.periods['4']) && d.periods['4'].linkIds?.includes(BIGO_ID), 15000);
+  r.check(!!moved && !('supplies' in moved.periods['4']) && !('memo' in moved.periods['4']), '옮기면 수업 칸의 비고·옛 메모는 지운다');
+  r.check(moved?.periods?.['4']?.linkIds?.includes(BIGO_ID), '수업 칸 쪽에 메모 링크');
+  const memo = await read(A.ref('items', BIGO_ID));
+  r.check(memo?.kind === 'note' && memo.text === '리코더\n옛 메모' && memo.date === '2026-10-12', `메모 = 비고 글 그대로 · 그 수업 날 (${JSON.stringify(memo?.text)})`);
+  r.check(memo?.linkIds?.[0] === 'lesson:2026-10-12:4', '메모 쪽에도 그 수업 링크');
+  const bigoLabel = (await getDocs(A.coll('labels'))).docs.find((d) => d.data().name === '수업 비고' && !d.data().deletedAt);
+  r.check(!!bigoLabel && memo?.labelIds?.includes(bigoLabel.id), "라벨 '수업 비고'를 붙인다");
+  r.check(await waitFor(page.locator(sel('lesson-links', 4)), 8000), '카드에 📑 1 (이은 메모)');
   await setDoc(A.ref('lessonDays', '2026-10-12'), { periods: { 4: deleteField() }, updatedAt: serverTimestamp(), v: ((await dayDoc('2026-10-12'))?.v ?? 0) + 1 }, { merge: true });
-  r.check(await waitFor(async () => !(await lessonCard(4).locator(sel('lesson-note')).count()), 8000), '(점검 자료 4교시 걷음)');
-  await editor4.locator(sel('lesson-panel-close')).click();
+  r.check(await waitFor(async () => !(await page.locator(sel('lesson-links', 4)).count()), 8000), '(점검 자료 4교시 걷음)');
   // ▲▼ 맞바꾸기
   await lessonCard(2).hover();
   await page.locator(sel('lesson-up', 2)).click();
   r.check(await waitFor(async () => (await subjectOf(1)) === '수학' && (await subjectOf(2)) === '도덕', 8000), '▲ = 위 교시와 맞바꾼다');
   const sw = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['1']?.subject === '수학');
-  r.check(sw?.periods?.['1']?.supplies === '운동장\n줄넘기' && sw?.periods?.['2']?.subject === '도덕' && !sw?.periods?.['2']?.supplies, '과목·비고가 함께 옮겨 간다 (저마다 시간표와 견준다)');
+  r.check(sw?.periods?.['1']?.subject === '수학' && sw?.periods?.['2']?.subject === '도덕', '과목이 옮겨 간다 (저마다 시간표와 견준다)');
   await toastUndo('맞바꿨습니다').click();
   r.check(await waitFor(async () => (await subjectOf(1)) === '도덕' && (await subjectOf(2)) === '수학', 8000), '안내의 되돌리기 = 제자리');
 
@@ -396,25 +394,23 @@ try {
   const weekRow = (d, n) => page.locator(`${sel('week-lessons', d)} ${sel('week-lesson', n)}`);
   r.check(await waitFor(weekRow('2026-10-12', 1), 8000), '요일 카드에 수업 줄');
   r.check((await weekRow('2026-10-12', 1).textContent()).includes('도덕'), '주간 1교시 = 도덕');
-  r.check((await weekRow('2026-10-12', 2).locator(sel('week-lesson-note')).textContent()) === '운동장', '과목 뒤에 비고(준비물) 첫 줄');
-  r.check((await weekRow('2026-10-12', 2).getAttribute('title')) === '2교시 수학\n운동장\n줄넘기', '마우스를 올리면 비고 전체');
-  r.check(await weekRow('2026-10-12', 2).locator(sel('week-lesson-note')).evaluate((el) => getComputedStyle(el).textOverflow === 'ellipsis'), "칸 폭을 넘으면 '…'");
+  r.check(!(await page.locator(`${sel('week-lessons', '2026-10-12')} ${sel('week-lesson-note')}`).count()), '과목 뒤 비고 줄 없음 (P91-2)');
+  r.check((await weekRow('2026-10-12', 2).getAttribute('title')) === '2교시 수학', '마우스를 올리면 교시 · 과목');
   r.check((await page.locator(`${sel('week-lessons', '2026-10-13')} ${sel('week-lesson')}`).count()) === (await page.locator(`${sel('week-lessons', '2026-10-12')} ${sel('week-lesson')}`).count()), '요일끼리 교시 줄 수가 같다');
   await weekRow('2026-10-12', 3).click();
   const panel = page.locator(sel('lesson-panel', 'lesson:2026-10-12:3'));
   r.check(await waitFor(panel), "누르면 'N교시 수정' 칸 (오른쪽)");
-  r.check((await panel.locator(sel('lesson-panel-note')).inputValue()) === '지도 그리기', '칸 = 그 교시의 지금 내용');
-  await panel.locator(sel('lesson-panel-note')).fill('지도 그리기\n색연필');
-  await panel.locator(sel('lesson-panel-subject')).fill('미술');
+  r.check((await panel.locator(sel('lesson-panel-subject')).inputValue()) === '미술', '칸 = 그 교시의 지금 내용');
+  await panel.locator(sel('lesson-panel-subject')).fill('창의 미술');
   await panel.locator(sel('lesson-panel-save')).click();
-  const pd = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.supplies === '지도 그리기\n색연필');
-  r.check(pd?.periods?.['3']?.supplies === '지도 그리기\n색연필' && pd.periods['3'].subject === '미술', '수정 칸 저장 = 그 칸만 (과목·비고)');
+  const pd = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.subject === '창의 미술');
+  r.check(pd?.periods?.['3']?.subject === '창의 미술', '수정 칸 저장 = 그 칸만');
   await panel.locator(sel('lesson-panel-clear')).click();
   const cleared = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.subject === '');
-  r.check(cleared?.periods?.['3']?.subject === '' && !cleared.periods['3'].supplies, "삭제 = 그 교시 비우기 (과목 '' = 수업 없음)");
+  r.check(cleared?.periods?.['3']?.subject === '', "삭제 = 그 교시 비우기 (과목 '' = 수업 없음)");
   r.check(await waitFor(async () => (await weekRow('2026-10-12', 3).getAttribute('title'))?.includes('이날만 비움'), 6000), '비운 칸 = title에 이날만 비움 (P11-1)');
   await toastUndo('비웠습니다').click();
-  r.check((await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.supplies === '지도 그리기\n색연필'))?.periods?.['3']?.supplies === '지도 그리기\n색연필', '되돌리기 = 그대로');
+  r.check((await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['3']?.subject === '창의 미술'))?.periods?.['3']?.subject === '창의 미술', '되돌리기 = 그대로');
 
   r.section('수업 링크 (양쪽)');
   await go('#/day/2026-10-12');
@@ -422,6 +418,8 @@ try {
   await page.locator(sel('lesson-link', 1)).click();
   r.check(await waitFor(page.locator(sel('linker', 'lesson:2026-10-12:1'))), '🔗 = 링크 연결 창 (수업에서)');
   r.check(!(await page.locator(sel('linker-tab', 'lesson')).count()), '수업에서 열면 수업 탭은 없다');
+  r.check((await page.locator(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '수업에서 열면 📝 메모 탭이 먼저 (P91-2)');
+  await page.locator(sel('linker-tab', 'event')).click();
   await page.locator(sel('linker-item', 'insp_le1')).click();
   await page.locator(sel('linker-save')).click();
   const linkedDay = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['1']?.linkIds?.includes('insp_le1'));
@@ -457,14 +455,15 @@ try {
 
   r.section('검색 · 휴지통');
   await page.evaluate(() => window.sp5.openWindow('search'));
-  await page.locator(sel('search-input')).fill('운동장');
-  const hit = page.locator(sel('search-hit', 'lesson:2026-10-12:2:lessonNote'));
-  r.check(await waitFor(hit, 8000), "검색 '비고(준비물)' 갈래 (계산한 수업 칸)");
+  await page.locator(sel('search-input')).fill('창의 미술');
+  const hit = page.locator(sel('search-hit', 'lesson:2026-10-12:3:lesson'));
+  r.check(await waitFor(hit, 8000), "검색 '수업' 갈래 = 과목 (계산한 수업 칸)");
+  r.check(!(await page.locator(sel('search-hit-kind', 'lessonNote')).count()), "'비고' 갈래 없음 (P91-2)");
   await page.locator(sel('search-input')).fill('도덕');
   r.check(await waitFor(page.locator(sel('search-hit-kind', 'lesson')).first()), "검색 '수업' 갈래 = 과목");
-  await page.locator(sel('search-input')).fill('운동장');
+  await page.locator(sel('search-input')).fill('창의 미술');
   await hit.click();
-  r.check(await waitFor(page.locator(`${sel('lesson-card', 2)}[data-search-focus]`), 6000), '결과를 누르면 그날 그 교시를 짚는다');
+  r.check(await waitFor(page.locator(`${sel('lesson-card', 3)}[data-search-focus]`), 6000), '결과를 누르면 그날 그 교시를 짚는다');
   await page.keyboard.press('Escape');
   // 시간표 지우기 = 휴지통 - 적용한 날은 그대로 (P37 사용자 보고: 저장된 시간표를 지우니 적용된 수업 칸이 지워졌다)
   await page.locator(sel('lessons-settings')).click();
@@ -541,10 +540,9 @@ try {
   r.check(await ed3.locator(sel('lesson-panel-reset')).isDisabled(), '빈 칸이면 ✕ 칸 비우기는 쉰다');
   await ed3.locator(sel('slot-class-input')).fill('6-1');
   await ed3.locator(sel('slot-subject-input')).fill('체육');
-  await ed3.locator(sel('lesson-panel-note')).fill('줄넘기');
   await ed3.locator(sel('lesson-panel-reset')).click();
-  const emptied = await Promise.all(['slot-class-input', 'slot-subject-input', 'lesson-panel-note'].map((k) => ed3.locator(sel(k)).inputValue()));
-  r.check(emptied.every((v) => v === ''), `✕ 칸 비우기 = 학년-반·과목·비고를 한 번에 (${emptied.join('|')})`);
+  const emptied = await Promise.all(['slot-class-input', 'slot-subject-input'].map((k) => ed3.locator(sel(k)).inputValue()));
+  r.check(emptied.every((v) => v === ''), `✕ 칸 비우기 = 학년-반·과목을 한 번에 (${emptied.join('|')})`);
   r.check(await ed3.locator(sel('slot-class-input')).evaluate((el) => el === document.activeElement), '비운 뒤 커서는 학년-반 칸');
   r.check(await waitFor(ed3), '비워도 칸은 열려 있다');
   await ed3.locator(sel('slot-class-input')).fill('502');
@@ -554,16 +552,38 @@ try {
   r.check(await waitFor(p3.locator(sel('combobox-list'))), '과목 칸에 ▼ 목록');
   await p3.keyboard.press('Escape');
   r.check(await waitFor(ed3), 'ESC는 목록만 닫는다');
-  await ed3.locator(sel('lesson-panel-note')).fill('실험 못 끝냄');
   await p3.keyboard.press('Control+s');
   const d3 = await serverUntil(() => read(B.ref('lessonDays', '2026-10-12')), (d) => d?.periods?.['3']?.subject === '5-2 과학');
   r.check(d3?.periods?.['3']?.subject === '5-2 과학', "저장 = 칸 글자 하나 '5-2 과학'");
+  await ed3.locator(sel('lesson-panel-close')).click();
+  // 수업에 메모 잇기 (P91-2 - 비고 대신): 🔗 → 📝 메모 탭이 먼저 → + 새 메모 만들어 연결 → 처음 저장하면 곧바로 양쪽에
+  await card3(3).hover();
+  await p3.locator(sel('lesson-link', 3)).click();
+  const lk3 = p3.locator(sel('linker', 'lesson:2026-10-12:3'));
+  r.check(await waitFor(lk3, 8000), '🔗 = 링크 연결 창 (수업에서)');
+  r.check((await lk3.locator(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '📝 메모 탭이 먼저');
+  await lk3.locator(sel('linker-new', 'note')).click();
+  const np3 = p3.locator(sel('note-panel', 'new'));
+  r.check(await waitFor(np3, 8000), '+ 새 메모 만들어 연결 = 새 메모 칸');
+  await waitFor(() => np3.locator(sel('note-text-input')).evaluate((el) => el === document.activeElement));
+  await p3.keyboard.type('실험 못 끝냄');
+  await p3.keyboard.press('Enter');
+  await p3.keyboard.type('다음 시간에 이어서');
+  await p3.keyboard.press('Control+s');
+  const made3 = p3.locator(sel('note-panel', 'edit'));
+  r.check(await waitFor(made3, 8000), '저장 → 수정 칸');
+  const madeId3 = await made3.getAttribute('data-note-id');
+  undo.add(() => deleteDoc(B.ref('items', madeId3)));
+  const linked3 = await serverUntil(async () => [await read(B.ref('lessonDays', '2026-10-12')), await read(B.ref('items', madeId3))], ([d, m]) => d?.periods?.['3']?.linkIds?.includes(madeId3) && m?.linkIds?.includes('lesson:2026-10-12:3'));
+  r.check(linked3[0]?.periods?.['3']?.linkIds?.includes(madeId3) && linked3[1]?.linkIds?.[0] === 'lesson:2026-10-12:3', "서버: '연결 저장' 없이 수업·메모 양쪽에");
+  r.check(linked3[1]?.date === '2026-10-12', '수업에서 만든 메모 = 그 수업 날짜');
+  await p3.keyboard.press('Escape');
   // 지난 시간 - 10/14(수) 1교시 5-2 과학의 바로 앞 = 10/12 3교시 (같은 날 늦은 교시가 더 가깝다)
   await p3.goto(p3.url().replace(/#.*$/, '#/day/2026-10-14'));
   const prev = p3.locator(`${sel('lesson-card', 1)} ${sel('lesson-prev')}`);
-  r.check(await waitFor(prev, 8000), '⏪ 지난 시간 줄 (같은 반·과목의 바로 앞 수업 비고)');
+  r.check(await waitFor(prev, 8000), '⏪ 지난 시간 줄 (같은 반·과목의 바로 앞 수업에 이은 메모)');
   const prevText = (await prev.textContent()) ?? '';
-  r.check(prevText.includes('3교시') && prevText.includes('실험 못 끝냄'), `바로 앞 수업 = 10/12 3교시의 비고 (${prevText})`);
+  r.check(prevText.includes('3교시') && prevText.includes('실험 못 끝냄') && !prevText.includes('이어서'), `바로 앞 수업 = 10/12 3교시에 이은 메모 첫 줄 (${prevText})`);
   // 교사 유형 탭 - 가르치는 반 더하기 → ▼ 목록
   await p3.evaluate(() => window.sp5.runShortcut('teachingMode'));
   r.check(await waitFor(p3.locator(sel('teaching-tab'))), "단축키 '교사 유형 바꾸기' = 시간표 창 교사 유형 탭");

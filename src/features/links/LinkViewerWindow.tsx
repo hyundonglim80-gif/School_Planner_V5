@@ -2,7 +2,7 @@
 //   - 이은 항목의 **지금 내용**(글·표·사진·파일)을 기기 사본에서 바로 보인다(V4는 서버에서 하나씩 읽었다).
 //   - ✏️ 수정 = 하루·메모 화면과 같은 쓰는 칸, 📌 이동 = 그날 하루 화면(메모는 메모 화면), 🗑️ 삭제 = 연결만 끊는다(양쪽 - 안내의 되돌리기).
 //   - 다른 항목의 링크를 열면 오른쪽 줄에 탭으로 쌓이고, 같은 항목이면 그 탭(창 목록 sameAs).
-//   - 수업('lesson:날짜:교시')도 같다: 수업 칸에서 열면 그 교시에 이은 항목, 항목에서 열면 이은 수업의 과목·준비물·메모(계산 - P6-1),
+//   - 수업('lesson:날짜:교시')도 같다: 수업 칸에서 열면 그 교시에 이은 항목, 항목에서 열면 이은 수업의 날짜·교시·과목(계산 - P6-1 · P91-2부터 비고 없음),
 //     ✏️ = 'N교시 수정' 칸, 📌 = 그날 하루 화면의 그 교시.
 //   - 진도 차시('progress:진도:행' - P10-4): 차시에서 열면 그 행에 이은 메모, 메모에서 열면 그 메모를 이은 차시 줄(계산 - 메모에는 적지 않는다).
 //     ✏️ = 진도 관리 창, 🗑️ = 진도 쪽 그 행에서만 끊는다.
@@ -131,9 +131,6 @@ export default function LinkViewerWindow({ params, close, raise }: WindowProps<L
             },
             edit: () => openLessonPanel({ sid, date: lesson.date, n: lesson.period }),
           })}
-          <div data-link-text className="p-2.5 bg-slate-50/70 border border-slate-100 rounded-lg text-xs font-medium whitespace-pre-wrap break-words leading-relaxed min-h-[36px] text-slate-800">
-            {c?.note ? <FormattedText text={c.note} /> : <span className="text-slate-500">(비고 없음)</span>}
-          </div>
         </div>
       );
     }

@@ -137,7 +137,7 @@ try {
     v: 1,
     updatedAt: serverTimestamp(),
   });
-  await setDoc(dref, { periods: { 1: { memo: '수업 메모', attachments: [{ name: 'old2.png', url: STORE(2), type: 'image/png' }] }, 2: { memo: '그대로' } }, v: 1, updatedAt: serverTimestamp() });
+  await setDoc(dref, { periods: { 1: { subject: '수업 과목', attachments: [{ name: 'old2.png', url: STORE(2), type: 'image/png' }] }, 2: { subject: '그대로' } }, v: 1, updatedAt: serverTimestamp() });
   undo.add(async () => {
     await deleteDoc(iref);
     await deleteDoc(dref);
@@ -163,7 +163,7 @@ try {
   const ni = await serverUntil(async () => (await getDoc(iref)).data(), (x) => x?.attachments?.[0]?.driveId);
   r.check(/drive\.google\.com\/thumbnail/.test(ni?.attachments?.[0]?.url ?? '') && !!ni?.attachments?.[0]?.driveId, '기록 첨부 = 드라이브 주소 · driveId');
   const nd = (await getDoc(dref)).data();
-  r.check(!!nd?.periods?.['1']?.attachments?.[0]?.driveId && nd?.periods?.['1']?.memo === '수업 메모' && nd?.periods?.['2']?.memo === '그대로', '수업 칸 첨부도 (다른 교시는 그대로)');
+  r.check(!!nd?.periods?.['1']?.attachments?.[0]?.driveId && nd?.periods?.['1']?.subject === '수업 과목' && nd?.periods?.['2']?.subject === '그대로', '수업 칸 첨부도 (다른 교시는 그대로)');
   r.check(await waitFor(page.locator(sel('collect-count', 0)), 8000), '다 옮기면 0개');
   r.check(await waitFor(async () => (await attachBanner.count()) === 0, 8000), '0개면 띠도 사라진다');
 

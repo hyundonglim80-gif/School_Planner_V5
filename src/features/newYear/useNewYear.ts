@@ -133,7 +133,7 @@ export async function createCopiedTimetable(sid: string, src: PeriodTimetable | 
   return id;
 }
 
-/** 새 학년도 날짜에 남은 V4 과목을 뺀다 (비고·첨부·링크는 남긴다). 되돌리기 하나로. 실패하면 던진다 */
+/** 새 학년도 날짜에 남은 V4 과목을 뺀다 (첨부·링크는 남긴다). 되돌리기 하나로. 실패하면 던진다 */
 export async function clearStaleSubjects(sid: string, docs: ReturnType<typeof useDocs<'lessonDays'>>, stale: ReadonlyArray<{ date: string; periods: string[] }>): Promise<void> {
   const ops = stale.flatMap(({ date, periods }) => {
     const doc = docs[date];

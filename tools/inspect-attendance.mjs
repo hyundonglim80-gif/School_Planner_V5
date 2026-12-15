@@ -160,7 +160,7 @@ try {
   };
   for (const d of [N1, N2]) await keep('notices', d);
   await keep('lessonDays', N2);
-  await setDoc(ref('lessonDays', N2), { periods: { '2': { subject: '미술', supplies: '색연필' } }, updatedAt: serverTimestamp(), v: 1 });
+  await setDoc(ref('lessonDays', N2), { periods: { '2': { subject: '미술' } }, updatedAt: serverTimestamp(), v: 1 });
   await keep('items', 'inspNoticeEv');
   await setDoc(ref('items', 'inspNoticeEv'), {
     kind: 'event',
@@ -189,19 +189,19 @@ try {
   r.check((await np.getAttribute('data-notice-date')) === N1, '그날');
   r.check((await np.locator(sel('notice-draft')).getAttribute('data-notice-draft')) === N2, '다음 수업일 = 4/8(목)');
   await np.locator(sel('notice-draft')).click();
-  r.check(await waitFor(async () => (await ntext.inputValue()) === '미술 준비물: 색연필\n점검알림 동의서 제출'), `📥 불러오기 = 수업 칸 준비물 + 일정 (${JSON.stringify(await ntext.inputValue())})`);
+  r.check(await waitFor(async () => (await ntext.inputValue()) === '점검알림 동의서 제출'), `📥 불러오기 = 일정 (수업 칸은 진도 준비물만 - 비고는 없앴다 P91-2) (${JSON.stringify(await ntext.inputValue())})`);
   await np.locator(sel('notice-draft')).click();
   r.check(await waitFor(page.locator(sel('toast')).filter({ hasText: '이미 모두 적혀' })), '다시 누르면 이미 적힌 것은 더하지 않는다');
   await ntext.press('Control+End');
   await ntext.type('\n3) 우유 가져오기');
-  r.check((await np.locator('[data-notice-preview]').getAttribute('data-notice-preview')) === '3', '미리 보기 셋 (번호는 떼고 다시 붙인다)');
+  r.check((await np.locator('[data-notice-preview]').getAttribute('data-notice-preview')) === '2', '미리 보기 둘 (번호는 떼고 다시 붙인다)');
   await np.locator(sel('notice-copy')).click();
   // Windows 클립보드는 줄바꿈을 \r\n으로 돌려준다 (크롬이 바꾼다 - 앱은 \n을 쓴다, P9-3)
   const clip = (await page.evaluate(() => navigator.clipboard.readText()).catch(() => '')).replace(/\r\n/g, '\n');
-  r.check(clip === '[4/7(수) 알림장]\n1. 미술 준비물: 색연필\n2. 점검알림 동의서 제출\n3. 우유 가져오기', `📋 복사 = 날짜 머리 + 번호 (${JSON.stringify(clip)})`);
+  r.check(clip === '[4/7(수) 알림장]\n1. 점검알림 동의서 제출\n2. 우유 가져오기', `📋 복사 = 날짜 머리 + 번호 (${JSON.stringify(clip)})`);
   await page.keyboard.press('Control+s');
-  let n1 = await serverUntil(() => notice(N1), (d) => (d?.lines?.length ?? 0) === 3);
-  r.check(JSON.stringify(n1?.lines) === JSON.stringify(['미술 준비물: 색연필', '점검알림 동의서 제출', '우유 가져오기']) && n1?.date === N1, `Ctrl+S = notices/${N1} 줄 셋`);
+  let n1 = await serverUntil(() => notice(N1), (d) => (d?.lines?.length ?? 0) === 2);
+  r.check(JSON.stringify(n1?.lines) === JSON.stringify(['점검알림 동의서 제출', '우유 가져오기']) && n1?.date === N1, `Ctrl+S = notices/${N1} 줄 둘`);
   r.check(await waitFor(async () => !(await np.locator(sel('notice-dirty')).isVisible())), '저장하면 표시가 사라진다');
 
   r.section('날짜 옮기기·다른 기기');

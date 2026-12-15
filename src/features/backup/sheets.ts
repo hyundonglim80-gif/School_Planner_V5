@@ -6,7 +6,7 @@
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { addDays } from '../../domain/dateUtils';
 import { hasScoreCuts } from '../../domain/evaluation';
-import { lessonNote, lessonsOn, type LessonSource } from '../../domain/lessons';
+import { lessonsOn, type LessonSource } from '../../domain/lessons';
 import { cleanLabelName } from '../../domain/labels';
 import { orderBetween } from '../../domain/order';
 import {
@@ -149,8 +149,8 @@ export function exportToSheets(d: SheetsData, range: { start: string; end: strin
         return {
           date,
           events: (events.get(date) ?? []).map((e) => ({ id: e.id, text: e.text ?? '', labels: names(evTree, e.labelIds), done: !!e.done })),
-          // 비고(준비물)는 한 칸 - 시트 칸 '[과목] 비고' (P10-2, V4 '[과목] 메모 [준비물]'도 읽는다)
-          periods: cells.map((c) => ({ subject: c.subject, memo: c.note, supplies: '' })),
+          // 시트 칸 = '[과목]' (P91-2부터 비고 없음 - 수업에 이은 메모는 '기록' 줄에. 옛 '[과목] 비고'·V4 '[과목] 메모 [준비물]'도 읽는다)
+          periods: cells.map((c) => ({ subject: c.subject, memo: '', supplies: '' })),
           records: (records.get(date) ?? []).map((n) => ({ id: n.id, text: n.text ?? '', labels: names(noteTree, n.labelIds), done: !!n.done })),
           evals: evalsInRange.filter((e) => e.date === date).map((e) => (e.period ? `${e.title} (${e.period}교시)` : e.title)),
         };
@@ -294,9 +294,9 @@ export function importFromSheets(d: SheetsData, include: SheetsInclude, onStep?:
         for (const [key, cellText] of Object.entries(day.periods)) {
           const cell = cells[Number(key) - 1];
           if (!cell) continue;
-          const note = lessonNote(cellText);
-          if (cellText.subject === cell.subject && note === cell.note) continue;
-          const ch = editChanges(cell, { subject: cellText.subject, note });
+          // 과목만 읽는다 - 옛 시트의 비고는 이미 앱이 메모로 옮겼다(P91-2)
+          if (cellText.subject === cell.subject) continue;
+          const ch = editChanges(cell, { subject: cellText.subject });
           if (ch) {
             Object.assign(merged, ch);
             r.lessons += 1;

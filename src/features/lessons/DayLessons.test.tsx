@@ -77,28 +77,22 @@ describe('하루 수업 칸 - 받는 중 (P32-2)', () => {
 });
 
 describe('하루 수업 칸 - 카드 / 목록 (#204)', () => {
-  it('머리 ☰ = 목록 - 교시 하나 = 한 줄(비고는 첫 줄만 과목 뒤에), ▦ = 카드로 (비고 칸이 다시)', () => {
+  it('머리 ☰ = 목록 - 교시 하나 = 한 줄, ▦ = 카드로 · 옛 비고는 어느 쪽에도 보이지 않는다 (P91-2 - 이은 메모로 옮긴다)', () => {
     useDayView.setState({ lessons: 'card' });
     seed('timetables', 'live', TT);
     seed('lessonDays', 'live', new Map([['2026-10-12', { ...base, periods: { '1': { supplies: '돋보기\n모둠 활동' } } }]]));
     try {
       render(<DayLessons date={DAY} />);
       expect(q('[data-day-lessons]')?.dataset.lessonsView).toBe('card');
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')?.textContent).toContain('모둠 활동');
-      expect(q('[data-lesson-note-line]')).toBeNull();
+      expect(q('[data-lesson-card="1"]')?.textContent).not.toContain('돋보기');
       fireEvent.click(q('[data-lessons-view-toggle="card"]')!);
       expect(useDayView.getState().lessons).toBe('list');
       expect(q('[data-day-lessons]')?.dataset.lessonsView).toBe('list');
       expect(qa('[data-lesson-card]').map((c) => c.dataset.lessonCard)).toEqual(['1', '2', '3', '4', '5', '6']);
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')).toBeNull();
-      const line = q('[data-lesson-card="1"] [data-lesson-note-line]')!;
-      expect(line.textContent).toContain('돋보기');
-      expect(line.textContent).not.toContain('모둠 활동');
-      expect(line.title).toContain('모둠 활동');
+      expect(q('[data-lesson-card="1"]')?.textContent).not.toContain('돋보기');
       expect(q('[data-lesson-card="1"] [data-lesson-subject]')?.dataset.lessonSubject).toBe('국어');
       fireEvent.click(q('[data-lessons-view-toggle="list"]')!);
       expect(useDayView.getState().lessons).toBe('card');
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')).not.toBeNull();
     } finally {
       useDayView.setState({ lessons: 'card' });
     }
@@ -135,30 +129,19 @@ describe('하루 수업 칸 - 카드 열 · 목록 줄 펴기 (#206)', () => {
     }
   });
 
-  it('목록 줄 맨 앞 ▶ = 그 줄 아래에 비고 전체(이 기기에 기억) · ▼ = 다시 한 줄 · 펼 것이 없는 교시는 자리만', () => {
+  it('목록 줄 맨 앞 ▶ - 펼 것(진도 줄·지난 시간)이 없는 교시는 자리만 · 옛 비고만으로는 펴지 않는다 (P91-2)', () => {
     useDayView.setState({ lessons: 'list' });
     useEntryOpen.setState({ open: {} });
     seed('timetables', 'live', TT);
     seed('lessonDays', 'live', new Map([[DAY, { ...base, periods: { '1': { supplies: '돋보기\n모둠 활동' } } }]]));
     try {
       render(<DayLessons date={DAY} />);
-      const btn = () => q('[data-lesson-row-expand="lesson:2026-10-12:1"]')!;
       expect(qa('[data-lesson-row-expand]')).toHaveLength(qa('[data-lesson-card]').length);
-      expect(btn().getAttribute('aria-expanded')).toBe('false');
-      expect(q('[data-lesson-card="1"] [data-lesson-note-line]')).not.toBeNull();
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')).toBeNull();
-      fireEvent.click(btn());
-      expect(useEntryOpen.getState().open['lesson:2026-10-12:1']).toBe(true);
-      expect(btn().getAttribute('aria-expanded')).toBe('true');
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')?.textContent).toContain('모둠 활동');
-      expect(q('[data-lesson-card="1"] [data-lesson-note-line]')).toBeNull();
-      fireEvent.click(btn());
-      expect(q('[data-lesson-card="1"] [data-lesson-note]')).toBeNull();
-      expect(q('[data-lesson-card="1"] [data-lesson-note-line]')).not.toBeNull();
-      // 2교시는 펼 것(진도 줄·지난 시간·비고)이 없다 - 줄 머리를 맞추는 자리만
-      const empty = q('[data-lesson-row-expand="lesson:2026-10-12:2"]')!;
-      expect(empty.className).toContain('invisible');
-      expect(empty).toBeDisabled();
+      for (const n of [1, 2]) {
+        const btn = q(`[data-lesson-row-expand="lesson:2026-10-12:${n}"]`)!;
+        expect(btn.className).toContain('invisible');
+        expect(btn).toBeDisabled();
+      }
     } finally {
       useDayView.setState({ lessons: 'card' });
       useEntryOpen.setState({ open: {} });

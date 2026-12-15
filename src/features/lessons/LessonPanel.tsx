@@ -1,5 +1,5 @@
 // 수업 수정 칸 'N교시 수정' (V4 components/DetailEditModal.tsx 수업 갈래). 쓰는 칸 'lesson' = { sid, date, n }.
-//   과목(교과 모드는 학년-반 + 과목)·비고(준비물)(P10-2 - 수업 메모와 한 칸), 🔗 링크 추가·📑 연결된 링크, 📊 조사표(P7-4 - 그 교시), 📘 진도 줄·진도 만들기(개인 공간), 삭제 = 그 교시 비우기.
+//   과목(교과 모드는 학년-반 + 과목 - P91-2부터 비고 칸 없음: 수업에 메모를 잇는다), 🔗 링크 추가·📑 연결된 링크, 📊 조사표(P7-4 - 그 교시), 📘 진도 줄·진도 만들기(개인 공간), 삭제 = 그 교시 비우기.
 //   ✕ 칸 비우기(10-29) = 칸의 글만 지운다(저장 전) - 다른 수업으로 바꿀 때.
 //   칸은 그 교시의 **지금 내용**을 따라간다 - 연 채로 하루 화면이나 다른 기기에서 고치면 칸도 바뀐다(고치는 중이면 적던 것을 둔다 - V4 10-04).
 //   저장·Ctrl+S, 좁은 화면에서 배경을 누르면 고친 것을 저장하고 닫는다(닫기·✕·ESC는 저장하지 않는다).
@@ -20,7 +20,6 @@ import { useCommonSettings } from '../../app/prefs';
 import { useDocs } from '../../data/select';
 import { usePersonalSpaceId } from '../../data/session';
 import { slotId } from '../../domain/progress';
-import AutoTextarea from '../../ui/AutoTextarea';
 import PopoutButton from '../../ui/PopoutButton';
 import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
@@ -55,10 +54,10 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
   const inPersonal = sid === usePersonalSpaceId();
   const mark = useProgressMarks(date).marks[slotId(date, n)];
 
-  const live: LessonEdit = { subject: cell?.subject ?? '', note: cell?.note ?? '' };
+  const live: LessonEdit = { subject: cell?.subject ?? '' };
   // 고치기 시작하면 적던 것을 들고, 아니면 지금 내용을 따라간다
   const [typed, setTyped] = useState<LessonEdit | null>(null);
-  /** 고치기 시작한 때의 내용 - 저장은 이 기기가 바꾼 칸만(P14-6 ■3: 그새 다른 기기가 고친 과목·비고를 되돌리지 않게) */
+  /** 고치기 시작한 때의 내용 - 저장은 이 기기가 바꾼 칸만(P14-6 ■3: 그새 다른 기기가 고친 과목을 되돌리지 않게) */
   const [typedFrom, setTypedFrom] = useState<LessonEdit | null>(null);
   const form = typed ?? live;
   const startTyping = (next: LessonEdit) => {
@@ -96,7 +95,6 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
       const from = typedFrom ?? live;
       const mine: LessonEdit = {
         subject: edit.subject !== subjectToSave(from.subject) ? edit.subject : cell.subject,
-        note: edit.note.trim() !== from.note.trim() ? edit.note : cell.note,
       };
       await saveLesson(sid, date, dayDoc, cell, mine, view.hiddenOld);
       // 저장한 모양을 칸에도 (적은 '403과학'이 아니라 '4-3 과학') - 이제 지금 내용을 따라간다
@@ -110,11 +108,11 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
     }
   };
 
-  // ✕ 칸 비우기 (10-29 메모 요청 #122·#123 - 수업을 바꿀 때 학년-반·과목·비고를 하나씩 지우지 않게): 칸에서만 지운다(저장 전 - 새로 적고 저장).
+  // ✕ 칸 비우기 (10-29 메모 요청 #122·#123 - 수업을 바꿀 때 학년-반·과목을 하나씩 지우지 않게): 칸에서만 지운다(저장 전 - 새로 적고 저장).
   const fieldsRef = useRef<HTMLDivElement>(null);
-  const formEmpty = !form.subject.trim() && !form.note.trim();
+  const formEmpty = !form.subject.trim();
   const clearForm = () => {
-    startTyping({ subject: '', note: '' });
+    startTyping({ subject: '' });
     fieldsRef.current?.querySelector('input')?.focus();
   };
 
@@ -224,7 +222,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 data-lesson-panel-reset
                 onClick={clearForm}
                 disabled={formEmpty}
-                title={`${isClassUnit ? '학년-반·과목' : '과목'}·비고를 한 번에 지웁니다 - 새로 적고 저장하세요`}
+                title={`${isClassUnit ? '학년-반·과목을' : '과목을'} 한 번에 지웁니다 - 새로 적고 저장하세요`}
                 className="tap-area px-2 py-0.5 text-xs font-bold text-slate-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-slate-500"
               >
                 ✕ 칸 비우기
@@ -251,16 +249,6 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             )}
-          </div>
-          <div>
-            <span className="block text-xs font-bold text-slate-500 mb-1">비고</span>
-            <AutoTextarea
-              data-lesson-panel-note
-              value={form.note}
-              onChange={(e) => set({ note: e.target.value })}
-              aria-label="비고"
-              className="w-full min-h-[68px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary"
-            />
           </div>
         </div>
 

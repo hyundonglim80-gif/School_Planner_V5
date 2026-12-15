@@ -82,21 +82,17 @@ describe('수업 찾기 (계산한 수업 칸 - P6-1)', () => {
   };
   const q = (term: string, kinds: SearchKind[] = [], range: { start: string; end: string } | null = null) => ({ term, kinds: new Set(kinds), range });
 
-  it('과목·비고(준비물)를 따로, 날짜 내림차순 - 옛 수업 메모는 비고에 이어서', () => {
-    expect(searchLessons(src, q('과학')).map((h) => [h.kind, h.date, h.n, h.text])).toEqual([
-      ['lessonNote', '2026-10-06', 2, '비커\n과학실 실험'],
-      ['lesson', '2026-10-05', 1, '과학'],
-    ]);
-    expect(searchLessons(src, q('비커')).map((h) => h.key)).toEqual(['lesson:2026-10-06:2:lessonNote']);
+  it('과목에서 찾는다, 날짜 내림차순 - 비고는 찾지 않는다 (P91-2 - 이은 메모로 옮긴다)', () => {
+    expect(searchLessons(src, q('과학')).map((h) => [h.kind, h.date, h.n, h.text])).toEqual([['lesson', '2026-10-05', 1, '과학']]);
+    expect(searchLessons(src, q('비커'))).toEqual([]);
   });
 
   it('갈래·기간으로 거르고, 전체 기간은 시간표·수업 칸이 있는 범위', () => {
     expect(searchLessons(src, q('과학', ['event']))).toEqual([]);
-    // 갈래 '수업' 하나가 과목과 비고를 다 찾는다 (P91 - '비고' 칩을 뺐다) · 설명서만 고르면 수업은 없다
-    expect(searchLessons(src, q('과학', ['lesson'])).map((h) => h.kind)).toEqual(['lessonNote', 'lesson']);
-    expect(searchLessons(src, q('비커', ['lesson'])).map((h) => h.kind)).toEqual(['lessonNote']);
+    // 설명서만 고르면 수업은 없다 (P91)
+    expect(searchLessons(src, q('과학', ['lesson'])).map((h) => h.kind)).toEqual(['lesson']);
     expect(searchLessons(src, q('과학', ['help']))).toEqual([]);
-    expect(searchLessons(src, q('', [], { start: '2026-10-06', end: '2026-10-06' })).map((h) => h.text)).toEqual(['국어', '비커\n과학실 실험']);
+    expect(searchLessons(src, q('', [], { start: '2026-10-06', end: '2026-10-06' })).map((h) => h.text)).toEqual(['국어']);
     expect(lessonSpan(src)).toEqual({ start: '2026-10-05', end: '2026-10-09' });
     expect(lessonSpan({ timetables: [], days: {}, count: 6 })).toBeNull();
   });

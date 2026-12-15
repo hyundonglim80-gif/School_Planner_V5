@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classOffReason, eventSkipsClass, gridSubject, lessonsOn, subjectsBetween, timetableOn, type LessonSource, type TimetableLike } from './lessons';
+import { classOffReason, eventSkipsClass, gridSubject, lessonNote, lessonsOn, subjectsBetween, timetableOn, type LessonSource, type TimetableLike } from './lessons';
 import { readTerms } from './semester';
 
 // 수업 칸 계산 (DESIGN 5-2) - V4 classDays.test의 수업 없는 날 + 기간별 시간표 + 그날 바꾼 칸
@@ -98,7 +98,7 @@ describe('그날 수업 칸 (lessonsOn)', () => {
 
   it('그날 바꾼 과목이 이긴다 - 빈 글자면 그 교시 수업 없음', () => {
     const v = lessonsOn('2026-10-12', source({ days: { '2026-10-12': { periods: { '1': { subject: '국어' }, '2': { subject: '' }, '3': { memo: '실험' } } } } }));
-    expect(v.cells.slice(0, 3).map((c) => [c.subject, c.base, c.changed, c.note])).toEqual([
+    expect(v.cells.slice(0, 3).map((c) => [c.subject, c.base, c.changed, lessonNote(c.doc)])).toEqual([
       ['국어', '영어', true, ''],
       ['', '수학', true, ''],
       ['', '', false, '실험'],
@@ -114,22 +114,22 @@ describe('그날 수업 칸 (lessonsOn)', () => {
     ]);
   });
 
-  it('방학·공휴일·수업X 날은 시간표가 비고, 그날 적은 과목·메모는 남는다', () => {
+  it('방학·공휴일·수업X 날은 시간표가 비고, 그날 적은 과목은 남는다', () => {
     const v = lessonsOn('2026-10-09', source({ days: { '2026-10-09': { periods: { '2': { subject: '보강 수학', supplies: '자' } } } } })); // 금, 한글날
     expect(v.off).toBe('holiday');
     expect(v.cells[0]).toMatchObject({ subject: '', base: '' });
-    expect(v.cells[1]).toMatchObject({ subject: '보강 수학', note: '자', changed: true });
+    expect(v.cells[1]).toMatchObject({ subject: '보강 수학', changed: true });
     expect(lessonsOn('2026-07-27', source()).off).toBe('vacation');
     expect(lessonsOn('2026-07-27', source()).cells[0].subject).toBe('');
   });
 
-  it('수업 없는 날의 V4 옛 과목(날마다 적힌 옛 시간표)은 보이지 않는다 - 비고는 남고, V5에서 적은 과목은 보인다 (P38)', () => {
+  it('수업 없는 날의 V4 옛 과목(날마다 적힌 옛 시간표)은 보이지 않는다 - V5에서 적은 과목은 보인다 (P38)', () => {
     const old = { src: { from: 'v4' }, periods: { '1': { subject: '401' }, '2': { subject: '402', supplies: '교과서' }, '7': { subject: '407' } } };
     // 방학 (월요일 - 2학기 시간표가 있는 날)
     const v = lessonsOn('2027-01-11', source({ days: { '2027-01-11': old } }));
     expect(v.off).toBe('vacation');
     expect(v.cells.map((c) => c.subject)).toEqual(['', '', '', '', '', '']); // 7교시 옛 과목으로 늘리지도 않는다
-    expect(v.cells[1]).toMatchObject({ subject: '', base: '', changed: false, note: '교과서' });
+    expect(v.cells[1]).toMatchObject({ subject: '', base: '', changed: false });
     expect(v.hiddenOld).toEqual(['1', '2', '7']);
     // 공휴일·수업X 날도 같다
     expect(lessonsOn('2026-10-09', source({ days: { '2026-10-09': old } })).cells[0].subject).toBe('');
@@ -154,7 +154,7 @@ describe('그날 수업 칸 (lessonsOn)', () => {
   it('설정보다 뒤 교시에 적어 둔 것이 있으면 그만큼 늘린다', () => {
     const v = lessonsOn('2026-10-12', source({ days: { '2026-10-12': { periods: { '8': { memo: '보충' }, '9': {} } } } }));
     expect(v.cells).toHaveLength(8);
-    expect(v.cells[7].note).toBe('보충');
+    expect(lessonNote(v.cells[7].doc)).toBe('보충');
   });
 
   it('주말은 시간표가 없고 그날 적은 것만', () => {
