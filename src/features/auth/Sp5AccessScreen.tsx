@@ -1,6 +1,7 @@
 // SP5 사용 권한 화면 (P65 - 11-30 사용자 'SP5는 관리자가 권한을 주거나 사용자가 신청해 승인받아야').
 //   구글로 들어왔지만 권한을 확인하는 중이거나 권한이 없다(data/session pending·gate·access). 승인되면 data/session이 저절로 들인다.
 //   상태: 신청 전 · 기다림 · 거절 · 빠짐. 신청 = 관리자에게 남길 한 줄(선택).
+//   거절·빠짐은 붉은 상자에 '⛔ … 거절되었습니다' 제목 (P90 - 쓰는 중에 승인이 거두어지면 이 화면으로 곧바로 바뀐다 - data/session, 앱을 닫아 두었으면 휴대폰 알림 - sw.js).
 //   'SPL5로 쓰기'(P84) = 같은 사이트의 SPL5('/lite/') - 이 기기는 이제 맨 위 주소에서 SPL5를 연다(app/appRoute). 승인되면 SPL5의 'SP5 로그인'으로 다시 온다.
 import { useState } from 'react';
 import { showErrorToast } from '../../app/toast';
@@ -14,8 +15,13 @@ import { logout } from './login';
 const STATUS_LINE = {
   requested: '신청했습니다. 관리자가 승인하면 이 화면이 저절로 열립니다.',
   denied: '관리자가 신청을 받지 않았습니다. 다시 신청할 수 있습니다.',
-  revoked: 'SP5 사용 권한이 빠졌습니다. 다시 신청할 수 있습니다.',
+  revoked: '관리자가 승인을 거두어 SP5 서버를 쓸 수 없습니다. 자료는 지우지 않았고, 다시 신청할 수 있습니다.',
 } as const;
+/** 거절·빠짐은 눈에 띄게 - 제목 줄 (P90) */
+const STATUS_HEAD: Partial<Record<keyof typeof STATUS_LINE, string>> = {
+  denied: '⛔ SP5 사용 신청이 거절되었습니다',
+  revoked: '⛔ SP5 사용 승인이 거절되었습니다',
+};
 
 export default function Sp5AccessScreen() {
   const who = useSession((s) => s.pending);
@@ -55,12 +61,20 @@ export default function Sp5AccessScreen() {
         <p data-sp5-gate-email className="mt-1 truncate text-sm text-slate-600">
           {who.email}
         </p>
-        {status && (
+        {status && STATUS_HEAD[status] ? (
+          <div data-sp5-gate-status role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p data-sp5-gate-head className="font-bold">
+              {STATUS_HEAD[status]}
+              {access?.decidedAt ? <span className="font-normal"> ({sp5When(access.decidedAt)})</span> : null}
+            </p>
+            <p className="mt-0.5">{STATUS_LINE[status]}</p>
+          </div>
+        ) : status ? (
           <p data-sp5-gate-status className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
             {STATUS_LINE[status]}
             {status === 'requested' && access?.at ? <span className="text-slate-500"> ({sp5When(access.at)})</span> : null}
           </p>
-        )}
+        ) : null}
         {canRequest && (
           <form
             className="mt-4"

@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 일정 알림 서버 푸시 (P8-2 - functions/index.js의 v5SendDueAlarms가 FCM으로 보낸다, V4 sw.js 그대로).
-// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'claude'·'sp5-request'인 것만 다룬다
+// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'claude'·'sp5-request'·'sp5-revoked'인 것만 다룬다
 // (쪽지 'mail'은 P41-3 11-17에 걷었다 - 함수 v5MailPush도 지웠다).
 // 앱 화면을 보고 있는 창이 있으면 그 창에 넘겨 알림 창·소리로 울리고(src/features/events/EventAlarms - 같은 일정은 한 번만),
 // 없으면(앱을 닫았거나 다른 앱을 보는 중) 휴대폰·PC 알림을 띄운다. 알림 tag는 앱이 띄우는 알림과 같다(겹치면 하나로).
@@ -243,6 +243,10 @@ self.addEventListener('push', (event) => {
   }
   if (d.type === 'sp5-request') {
     event.waitUntil(showSp5RequestNotice(d));
+    return;
+  }
+  if (d.type === 'sp5-revoked') {
+    event.waitUntil(showSp5RevokedNotice());
     return;
   }
   if (d.type !== 'event-alarm') return;
@@ -372,6 +376,21 @@ async function showSp5RequestNotice(d) {
   await self.registration.showNotification('🙋 새 SP5 사용 신청', {
     body: `기다리는 신청 ${n > 999 ? '999+' : n}건 - 환경설정 › 관리자에서 승인합니다.`,
     tag: 'sp5-access-request',
+    renotify: true,
+    icon: `${self.registration.scope}icon-192.png`,
+    badge: `${self.registration.scope}icon-192.png`,
+    data: { url: self.registration.scope },
+  });
+}
+
+// SP5 승인 거둠 서버 푸시 (P90 - functions/index.js v5Sp5RequestPush, data = { type: 'sp5-revoked' } - 누가 뺐는지·메일은 없다).
+// 승인을 거둔 그 사람 기기에만 온다. 앱 화면을 보고 있으면 없음(앱이 곧바로 권한 화면 '⛔ SP5 사용 승인이 거절되었습니다'로 바뀐다 - src/data/session).
+// 없으면 알림 하나(tag sp5-access-revoked) - 누르면 앱을 연다(열면 권한 화면).
+async function showSp5RevokedNotice() {
+  if (await appWindowShown()) return;
+  await self.registration.showNotification('⛔ SP5 사용 승인이 거절되었습니다', {
+    body: '관리자가 승인을 거두어 SP5 서버를 쓸 수 없습니다. 자료는 지우지 않았고, 다시 신청할 수 있습니다.',
+    tag: 'sp5-access-revoked',
     renotify: true,
     icon: `${self.registration.scope}icon-192.png`,
     badge: `${self.registration.scope}icon-192.png`,

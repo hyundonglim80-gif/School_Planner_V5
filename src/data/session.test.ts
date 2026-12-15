@@ -100,6 +100,49 @@ describe('로그인 상태 문지기 - SP5 사용 권한 (P65)', () => {
     expect(localStorage.getItem('sp5-access:u1')).toBe('blocked');
   });
 
+  it('들어와 쓰는 동안 관리자가 승인을 거두면 곧바로 권한 화면으로 (P90) - 한 번 더 확인하고', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'ok' });
+    authCb.fn!(fbUser);
+    await flush();
+    expect(useSession.getState().user?.uid).toBe('u1');
+    expect(gate.watchMyAccess).toHaveBeenCalledWith('new@example.com');
+    gate.watch!({ email: 'new@example.com', status: 'approved', via: 'request' });
+    expect(useSession.getState().user?.uid).toBe('u1');
+    const revoked = { email: 'new@example.com', status: 'revoked', via: 'request', decidedAt: 5 };
+    gate.checkSp5.mockResolvedValue({ kind: 'blocked', access: revoked });
+    gate.watch!(revoked);
+    await flush();
+    expect(gate.checkSp5).toHaveBeenCalledTimes(2);
+    expect(useSession.getState()).toMatchObject({ user: null, gate: 'blocked', access: { status: 'revoked' } });
+    expect(localStorage.getItem('sp5-access:u1')).toBe('blocked');
+    // 다시 승인되면 다시 들인다
+    gate.watch!({ ...revoked, status: 'approved' });
+    expect(useSession.getState().user?.uid).toBe('u1');
+  });
+
+  it('승인이 거두어져도 관리자 목록에 있으면(다시 확인 = ok) 그대로 쓴다 · 처음부터 뺌인데 들어온 관리자는 건드리지 않는다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'ok' });
+    authCb.fn!(fbUser);
+    await flush();
+    gate.watch!({ email: 'new@example.com', status: 'revoked', via: 'request' });
+    await flush();
+    expect(gate.checkSp5).toHaveBeenCalledTimes(1);
+    expect(useSession.getState().user?.uid).toBe('u1');
+    gate.watch!({ email: 'new@example.com', status: 'approved', via: 'request' });
+    gate.watch!({ email: 'new@example.com', status: 'revoked', via: 'request' });
+    await flush();
+    expect(gate.checkSp5).toHaveBeenCalledTimes(2);
+    expect(useSession.getState().user?.uid).toBe('u1');
+  });
+
+  it('슈퍼 관리자는 권한 문서를 듣지 않는다', async () => {
+    gate.checkSp5.mockResolvedValue({ kind: 'ok' });
+    authCb.fn!({ ...fbUser, uid: 'su', email: 'Admin.SchoolPlanner@gmail.com' });
+    await flush();
+    expect(useSession.getState().user?.uid).toBe('su');
+    expect(gate.watchMyAccess).not.toHaveBeenCalled();
+  });
+
   it('확인하지 못하면(연결 없음) 이 기기 기억대로 - 기억이 없으면 들인다(서버 자료는 규칙이 지킨다)', async () => {
     gate.checkSp5.mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
     vi.spyOn(console, 'warn').mockImplementation(() => {});

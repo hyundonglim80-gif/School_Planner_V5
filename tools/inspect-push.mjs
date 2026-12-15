@@ -175,8 +175,24 @@ try {
   shows.delete(0);
   r.check(shows.size === 3, `10초 = 3번 띄운다 (같은 tag를 다시 - renotify, ${shows.size}번)`);
   await sw?.evaluate(async (tag) => (await self.registration.getNotifications({ tag })).forEach((n) => n.close()), `sp5-alarm-${ITEM}`);
+
+  // P90 - 관리자가 승인을 거두면 그 사람 기기에 '⛔ SP5 사용 승인이 거절되었습니다' (함수 v5Sp5RequestPush → { type: 'sp5-revoked' })
+  r.section('승인 거둠 푸시 (P90) - 앱 창이 없으면 OS 알림, 보고 있으면 없음(앱이 권한 화면으로)');
+  const REVOKED_TAG = 'sp5-access-revoked';
+  const revokedTitles = () => sw?.evaluate(async (tag) => (await self.registration.getNotifications({ tag })).map((n) => n.title), REVOKED_TAG);
+  const sendRevoked = () =>
+    cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId: reg.registrationId, data: JSON.stringify({ data: { type: 'sp5-revoked' } }) });
+  await sendRevoked();
+  r.check(
+    !!sw && (await waitFor(async () => ((await revokedTitles()) ?? []).includes('⛔ SP5 사용 승인이 거절되었습니다'), 8000)),
+    "앱 창이 없으면 OS 알림 '⛔ SP5 사용 승인이 거절되었습니다'",
+  );
+  await sw?.evaluate(async (tag) => (await self.registration.getNotifications({ tag })).forEach((n) => n.close()), REVOKED_TAG);
   await page.goto(origin);
   await page.locator('[data-session=signed-in]').waitFor({ timeout: 15000 });
+  await sendRevoked();
+  await page.waitForTimeout(2000);
+  r.check(((await revokedTitles()) ?? []).length === 0, '앱을 보고 있으면 OS 알림은 없다');
 
   r.section('로그아웃하면 이 기기 토큰을 지운다');
   await page.locator(sel('account')).click();
