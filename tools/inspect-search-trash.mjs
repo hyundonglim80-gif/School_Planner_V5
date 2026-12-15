@@ -147,6 +147,26 @@ try {
     r.check(await waitFor(async () => (await featureKeys()).length === total), '더 보기 = 모두');
   }
   r.check(await waitFor(feature('help:timetable'), 5000), '설명서 시간표 항목도 (처음 칠 때 받는다)');
+  // 검색 항목 (P91 - '비고' 칩을 수업에 합치고 '설명서' 칩)
+  r.check(
+    (await page.locator(sel('search-kind', 'lessonNote')).count()) === 0 && (await page.locator(sel('search-kind', 'help')).count()) === 1,
+    "검색 항목에 '비고'가 없고 '설명서'가 있다 (P91)",
+  );
+  await page.locator(sel('search-kind', 'help')).click();
+  r.check(
+    await waitFor(async () => {
+      const k = await featureKeys();
+      return k.length > 0 && k.every((x) => x.startsWith('help:'));
+    }, 5000),
+    `설명서만 고르면 설명서 줄만 (${(await featureKeys()).join(', ')})`,
+  );
+  r.check((await page.locator(sel('search-results')).count()) === 0 && (await page.locator(sel('search-features-more')).count()) === 0, '자료 결과 칸 없이 설명서 줄을 모두');
+  await page.locator(sel('search-kind', 'memo')).click();
+  r.check(await waitFor(async () => (await page.locator(sel('search-results')).count()) === 1), '메모를 더하면 자료 결과 칸이 다시 선다');
+  await page.locator(sel('search-kind', 'help')).click();
+  r.check(await waitFor(async () => (await page.locator(sel('search-features')).count()) === 0), '설명서를 빼면(메모만) 기능 묶음이 서지 않는다');
+  await page.locator(sel('search-kind', 'all')).click();
+  await waitFor(feature('help:timetable'), 5000);
   await feature('help:timetable').click();
   r.check(await waitFor(page.locator(`#side-column ${sel('help-detail', 'timetable')}`), 6000), '설명서 줄 = 설명서가 그 항목으로');
   await page.evaluate(() => window.sp5.closeAllWindows());

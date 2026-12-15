@@ -1,7 +1,8 @@
 // 검색 창 맨 위 '⚙️ 기능' 묶음 (P89-7 - featureIndex). 치는 말이 있을 때만, 찾은 것이 있을 때만 선다.
 //   앞 세 줄 + '더 보기' · 누르면 기능 = ⋮ 메뉴·단축키와 같은 일, 환경설정 = 그 탭의 그 구역을 짚는다, 설명서 = 그 항목.
 //   설명서 주제는 처음 칠 때 나눠 받는다(설명서 글 전체가 검색 창 몫이 되지 않게 - 받은 뒤에는 이 탭에서 다시 받지 않는다).
-import { useEffect, useMemo, useState } from 'react';
+//   검색 항목(P91): '전체'면 세 갈래 모두, 고르면 고른 것만 - 설명서는 '설명서' 칩, 기능·환경설정은 칩이 없어 '전체'일 때만(SearchWindow가 show로 넘긴다).
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { detectDeviceKind } from '../../app/deviceKind';
 import { canRun, runFromButton } from '../../app/keys';
 import { getWindowDef, openWindow } from '../../app/windows';
@@ -41,22 +42,47 @@ const LEAD_PICTO = /^\p{Extended_Pictographic}/u;
 const iconOf = (h: FeatureHit): string =>
   LEAD_PICTO.test(h.title) ? '' : h.t === 'run' ? (getWindowDef(h.id)?.icon ?? '') : h.t === 'help' ? h.topic.icon : '';
 
-export default function FeatureHits({ term, onPicked }: { term: string; onPicked: () => void }) {
+/** 어느 줄을 보이나 - features = 기능·환경설정, help = 설명서 */
+export interface FeatureShow {
+  features: boolean;
+  help: boolean;
+}
+const SHOW_ALL: FeatureShow = { features: true, help: true };
+
+export default function FeatureHits({
+  term,
+  onPicked,
+  show = SHOW_ALL,
+  expand = false,
+  empty = null,
+}: {
+  term: string;
+  onPicked: () => void;
+  show?: FeatureShow;
+  /** 앞 세 줄로 자르지 않고 모두 (설명서만 고른 때 - 이 묶음이 결과 전부다) */
+  expand?: boolean;
+  /** 찾은 것이 없을 때 대신 그릴 것 (설명서만 고른 때의 빈 안내) */
+  empty?: ReactNode;
+}) {
   const admin = useIsAdmin();
   const [topics, setTopics] = useState<readonly TopicRef[]>(() => topicCache ?? []);
   const [all, setAll] = useState(false);
   const typed = term.trim() !== '';
   useEffect(() => {
-    if (!typed || topicCache) return;
+    if (!typed || topicCache || !show.help) return;
     let alive = true;
     void loadTopics().then((t) => alive && setTopics(t));
     return () => {
       alive = false;
     };
-  }, [typed]);
+  }, [typed, show.help]);
+  const { features: showFeatures, help: showHelp } = show;
   const hits = useMemo(
-    () => findFeatures(term, { runnable: canRun, lite: LITE, phone: detectDeviceKind() === 'mobile', admin, topics }),
-    [term, admin, topics],
+    () =>
+      findFeatures(term, { runnable: canRun, lite: LITE, phone: detectDeviceKind() === 'mobile', admin, topics }).filter((h) =>
+        h.t === 'help' ? showHelp : showFeatures,
+      ),
+    [term, admin, topics, showFeatures, showHelp],
   );
   // 말을 바꾸면 다시 앞 세 줄만
   const [shownFor, setShownFor] = useState(term);
@@ -64,7 +90,8 @@ export default function FeatureHits({ term, onPicked }: { term: string; onPicked
     setShownFor(term);
     setAll(false);
   }
-  if (!hits.length) return null;
+  // 설명서를 받는 동안은 빈 안내를 내지 않는다 (받고 나면 찾은 것이 생길 수 있다)
+  if (!hits.length) return typed && showHelp && !topicCache ? null : empty;
 
   const pick = (h: FeatureHit) => {
     onPicked();
@@ -72,12 +99,20 @@ export default function FeatureHits({ term, onPicked }: { term: string; onPicked
     else if (h.t === 'setting') openWindow('settings', { tab: h.entry.tab, section: h.entry.section });
     else openWindow('help', { topic: h.topic.id });
   };
-  const shown = all ? hits : hits.slice(0, FIRST);
+  const shown = all || expand ? hits : hits.slice(0, FIRST);
 
   return (
     <div data-search-features={hits.length} className="p-2 bg-white border border-slate-200 rounded-xl space-y-1">
       <div className="flex items-center gap-1.5 px-1 text-xs font-bold text-slate-700">
-        <Glyph e="⚙️" /> 기능 · 설정 · 설명서
+        {showFeatures ? (
+          <>
+            <Glyph e="⚙️" /> {showHelp ? '기능 · 설정 · 설명서' : '기능 · 설정'}
+          </>
+        ) : (
+          <>
+            <Glyph e="📖" /> 설명서
+          </>
+        )}
         <span className="font-semibold text-slate-500">{hits.length}</span>
       </div>
       {shown.map((h) => {
@@ -105,7 +140,7 @@ export default function FeatureHits({ term, onPicked }: { term: string; onPicked
           </div>
         );
       })}
-      {hits.length > FIRST && (
+      {!expand && hits.length > FIRST && (
         <button
           type="button"
           data-search-features-more

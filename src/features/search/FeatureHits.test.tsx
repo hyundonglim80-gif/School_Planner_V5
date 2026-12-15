@@ -25,6 +25,24 @@ beforeEach(() => {
 });
 
 describe('검색 기능 묶음', () => {
+  it('검색 항목을 따른다 (P91) - 설명서만이면 설명서 줄만 모두, 빈 안내 · 설명서를 빼면 설명서 줄이 없다', async () => {
+    const { container, rerender } = render(
+      <FeatureHits term="" onPicked={vi.fn()} show={{ features: false, help: true }} expand empty={<p data-empty>빈 안내</p>} />,
+    );
+    expect(container.querySelector('[data-empty]')).not.toBeNull();
+    rerender(<FeatureHits term="시간표" onPicked={vi.fn()} show={{ features: false, help: true }} expand empty={<p data-empty>빈 안내</p>} />);
+    await waitFor(() => expect(document.querySelector('[data-search-feature="help:timetable"]')).not.toBeNull());
+    expect(rows().every((r) => r.dataset.searchFeature!.startsWith('help:'))).toBe(true);
+    expect(rows()).toHaveLength(Number(document.querySelector('[data-search-features]')!.getAttribute('data-search-features')));
+    expect(document.querySelector('[data-search-features-more]')).toBeNull();
+    expect(textWithGlyphs(document.querySelector('[data-search-features]')!)).toContain('설명서');
+    rerender(<FeatureHits term="시간표" onPicked={vi.fn()} show={{ features: true, help: false }} />);
+    expect(rows().some((r) => r.dataset.searchFeature!.startsWith('help:'))).toBe(false);
+    expect(rows()[0].dataset.searchFeature).toBe('run:timetable');
+    rerender(<FeatureHits term="시간표" onPicked={vi.fn()} show={{ features: false, help: false }} />);
+    expect(rows()).toHaveLength(0);
+  });
+
   it('치는 말이 없거나 찾은 것이 없으면 서지 않는다', () => {
     const { container, rerender } = render(<FeatureHits term="" onPicked={vi.fn()} />);
     expect(container.innerHTML).toBe('');
