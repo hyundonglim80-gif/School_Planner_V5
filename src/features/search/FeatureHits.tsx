@@ -1,7 +1,7 @@
 // 검색 창 맨 위 '⚙️ 기능' 묶음 (P89-7 - featureIndex). 치는 말이 있을 때만, 찾은 것이 있을 때만 선다.
 //   앞 세 줄 + '더 보기' · 누르면 기능 = ⋮ 메뉴·단축키와 같은 일, 환경설정 = 그 탭의 그 구역을 짚는다, 설명서 = 그 항목.
 //   설명서 주제는 처음 칠 때 나눠 받는다(설명서 글 전체가 검색 창 몫이 되지 않게 - 받은 뒤에는 이 탭에서 다시 받지 않는다).
-//   검색 항목(P90): '전체'면 세 갈래 모두, 고르면 고른 것만 - 설명서는 '설명서' 칩, 기능·환경설정은 칩이 없어 '전체'일 때만(SearchWindow가 show로 넘긴다).
+//   검색 항목(P91): '전체'면 세 갈래 모두, 고르면 고른 것만 - 설명서는 '설명서' 칩, 기능·환경설정은 칩이 없어 '전체'일 때만(SearchWindow가 show로 넘긴다).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { detectDeviceKind } from '../../app/deviceKind';
 import { canRun, runFromButton } from '../../app/keys';

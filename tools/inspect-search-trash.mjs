@@ -147,10 +147,10 @@ try {
     r.check(await waitFor(async () => (await featureKeys()).length === total), '더 보기 = 모두');
   }
   r.check(await waitFor(feature('help:timetable'), 5000), '설명서 시간표 항목도 (처음 칠 때 받는다)');
-  // 검색 항목 (P90 - '비고' 칩을 수업에 합치고 '설명서' 칩)
+  // 검색 항목 (P91 - '비고' 칩을 수업에 합치고 '설명서' 칩)
   r.check(
     (await page.locator(sel('search-kind', 'lessonNote')).count()) === 0 && (await page.locator(sel('search-kind', 'help')).count()) === 1,
-    "검색 항목에 '비고'가 없고 '설명서'가 있다 (P90)",
+    "검색 항목에 '비고'가 없고 '설명서'가 있다 (P91)",
   );
   await page.locator(sel('search-kind', 'help')).click();
   r.check(

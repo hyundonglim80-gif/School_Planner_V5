@@ -62,7 +62,7 @@ describe('검색', () => {
   });
 });
 
-describe('검색 항목 (P90 - 비고 칩을 빼고 설명서)', () => {
+describe('검색 항목 (P91 - 비고 칩을 빼고 설명서)', () => {
   it('칩 차례 - 비고는 수업에 합치고 설명서는 맨 끝', () => {
     expect(SEARCH_KINDS.map((k) => k.label)).toEqual(['메모', '일정', '수업', '조사표', '첨부파일', '설명서']);
   });
@@ -92,7 +92,7 @@ describe('수업 찾기 (계산한 수업 칸 - P6-1)', () => {
 
   it('갈래·기간으로 거르고, 전체 기간은 시간표·수업 칸이 있는 범위', () => {
     expect(searchLessons(src, q('과학', ['event']))).toEqual([]);
-    // 갈래 '수업' 하나가 과목과 비고를 다 찾는다 (P90 - '비고' 칩을 뺐다) · 설명서만 고르면 수업은 없다
+    // 갈래 '수업' 하나가 과목과 비고를 다 찾는다 (P91 - '비고' 칩을 뺐다) · 설명서만 고르면 수업은 없다
     expect(searchLessons(src, q('과학', ['lesson'])).map((h) => h.kind)).toEqual(['lessonNote', 'lesson']);
     expect(searchLessons(src, q('비커', ['lesson'])).map((h) => h.kind)).toEqual(['lessonNote']);
     expect(searchLessons(src, q('과학', ['help']))).toEqual([]);

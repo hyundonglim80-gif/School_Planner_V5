@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe('검색 기능 묶음', () => {
-  it('검색 항목을 따른다 (P90) - 설명서만이면 설명서 줄만 모두, 빈 안내 · 설명서를 빼면 설명서 줄이 없다', async () => {
+  it('검색 항목을 따른다 (P91) - 설명서만이면 설명서 줄만 모두, 빈 안내 · 설명서를 빼면 설명서 줄이 없다', async () => {
     const { container, rerender } = render(
       <FeatureHits term="" onPicked={vi.fn()} show={{ features: false, help: true }} expand empty={<p data-empty>빈 안내</p>} />,
     );

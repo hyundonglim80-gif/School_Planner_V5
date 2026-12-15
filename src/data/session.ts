@@ -8,7 +8,8 @@ import { chooseSpace, useMySpaces, useSpaceChoice } from './spaceChoice';
 import { rememberApp } from '../app/appRoute';
 import { forgetSp5Asked, noteSp5Gate } from '../app/sp5Asked';
 import { showErrorToast } from '../app/toast';
-import type { Sp5Access } from '../domain/sp5Access';
+import { isSuperAdmin } from '../domain/admins';
+import { sp5Key, type Sp5Access, type Sp5Status } from '../domain/sp5Access';
 import { checkSp5, watchMyAccess } from './sp5Access';
 import { LITE, LITE_USER } from './lite';
 
@@ -117,29 +118,61 @@ function block(su: SessionUser, access: Sp5Access | null) {
   noteSp5Gate(su.email, access?.status, access?.at);
 }
 
-/** 이 계정의 권한을 보고 들이거나 막는다. 막힌 동안은 내 문서를 듣다가 승인되면 들인다. 끊는 함수를 돌려준다 */
+/** 쓰는 중에 승인이 거두어졌나 (P90) - 승인이던 내 권한 문서가 뺌·거절이 됐다 */
+export const lostApproval = (prev: Sp5Status | undefined, now: Sp5Access | null): boolean =>
+  prev === 'approved' && (now?.status === 'revoked' || now?.status === 'denied');
+
+/**
+ * 이 계정의 권한을 보고 들이거나 막는다. 끊는 함수를 돌려준다.
+ * 내 권한 문서를 늘 듣는다(문서 하나): 막힌 동안은 승인되면 들이고, 들어와 쓰는 동안 관리자가 승인을 거두면(P90 - 12-15 사용자
+ * '승인을 거절했을 때 사용자 화면에 알림') 곧바로 권한 화면 '⛔ SP5 사용 승인이 거절되었습니다'로 바꾼다 - 다음에 열 때까지 기다리지 않는다.
+ */
 function startGate(su: SessionUser): () => void {
   let stopped = false;
   let stopWatch: (() => void) | null = null;
+  // 내 권한 문서에서 마지막으로 본 상태 - 승인 → 뺌을 알아본다(처음부터 뺌인데 들어온 관리자는 건드리지 않는다)
+  let seen: Sp5Status | undefined;
   const remembered = recallGate(su.uid);
   if (remembered === 'ok') admit(su);
   else useSession.setState({ loading: false, user: null, pending: su, gate: 'checking', access: null });
+
+  /** 승인이 거두어졌다 - 한 번 더 확인하고(관리자 목록에 있으면 그대로 쓴다) 막히면 권한 화면으로 */
+  const recheck = () =>
+    checkSp5(su)
+      .then((r) => {
+        if (!stopped && r.kind === 'blocked' && useSession.getState().user) block(su, r.access);
+      })
+      .catch((e: unknown) => console.warn('[sp5] 승인이 거두어졌는지 확인하지 못했습니다 - 다음에 열 때 다시 봅니다.', e));
+
+  const watch = () => {
+    if (stopWatch) return;
+    stopWatch = watchMyAccess(su.email, (access) => {
+      if (stopped) return;
+      const prev = seen;
+      seen = access?.status;
+      const inside = !!useSession.getState().user;
+      if (access?.status === 'approved') {
+        if (!inside) admit(su);
+      } else if (!inside) {
+        useSession.setState({ access });
+        noteSp5Gate(su.email, access?.status, access?.at);
+      } else if (lostApproval(prev, access)) {
+        void recheck();
+      }
+    });
+  };
+
   checkSp5(su)
     .then((r) => {
       if (stopped) return;
-      if (r.kind === 'ok') return admit(su);
+      if (r.kind === 'ok') {
+        admit(su);
+        // 슈퍼 관리자는 권한 문서가 없다(늘 쓴다) - 듣지 않는다
+        if (!isSuperAdmin(sp5Key(su.email))) watch();
+        return;
+      }
       block(su, r.access);
-      stopWatch = watchMyAccess(su.email, (access) => {
-        if (stopped) return;
-        if (access?.status === 'approved') {
-          stopWatch?.();
-          stopWatch = null;
-          admit(su);
-        } else if (!useSession.getState().user) {
-          useSession.setState({ access });
-          noteSp5Gate(su.email, access?.status, access?.at);
-        }
-      });
+      watch();
     })
     .catch((e: unknown) => {
       // 연결이 없거나 모르는 오류 - 이 기기 기억대로, 기억이 없으면 들인다(서버 자료는 규칙이 지킨다)
