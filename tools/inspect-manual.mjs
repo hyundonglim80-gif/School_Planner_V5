@@ -628,11 +628,6 @@ try {
     await go(`#/day/${DAY}`, 'day');
   });
 
-  await topic('keep', async () => {
-    await win('backup', { tab: 'import' });
-    r.check(await has(sel('keep-pick')), "백업 창 '가져오기' 탭의 Keep 파일 고르기");
-  });
-
   // ════════ 6장 첨부 · 캡처 · 링크 ════════
   await topic('attach', async () => {
     await editNote('insp_man_n1');
@@ -876,7 +871,7 @@ try {
     await q(sel('menu-item', 'backup')).click();
     r.check(await has(sel('backup-window')), '⋮ 💾 백업 · 가져오기 · 보내기');
     const tabs = await page.locator(sel('backup-tab-btn')).evaluateAll((els) => els.map((e) => e.getAttribute('data-backup-tab-btn')));
-    r.check(tabs.join(',') === 'backup,import,send,tidy', `탭 넷 (${tabs.join('·')})`);
+    r.check(tabs.join(',') === 'backup,send,tidy', `탭 셋 (${tabs.join('·')})`);
     r.check((await has(sel('backup-files-attach'))) && (await has(sel('backup-files-photos'))), "백업 탭 '파일도 함께' - 📎 첨부·그림 · 📷 학생 사진 (P67)");
   });
 

@@ -9,7 +9,7 @@
 //   3) 수정 칸을 열면 비율 그대로 접힌다(수업/일정 위아래) · ◀▶ 한 주
 //   4) '스크롤로 페이지 이동'을 켜도 칸 안 휠은 날짜를 넘기지 않는다
 //   5) 좁은 폭(본문 780 밑)은 두 무리를 쌓는다
-//   6) 넓이·모양 한 번씩(P24-3 ■3): 태블릿 가로 1280 · 1920(쌓지 않음·비율·칸에 글자·넘침 없음) · 어둡게 + 부드럽게 + 꾸미기(빈 칸 그림) · 고대비 + 색약 배려
+//   6) 넓이·모양 한 번씩(P24-3 ■3): 태블릿 가로 1280 · 1920(쌓지 않음·비율·칸에 글자·넘침 없음) · 어둡게 + 부드럽게 · 고대비 + 색약 배려
 //      (고른 칸 테두리가 남는다) - SHOTS=<폴더>면 그림을 남긴다(눈으로 본다). 휴대폰 390은 inspect-mobile, Ctrl+P는 inspect-print.
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → node tools/inspect-board.mjs
@@ -26,7 +26,7 @@ const undo = restorer();
 const browser = await launch();
 
 const DAY = '2026-10-08'; // 목
-// 아무것도 심지 않은 날 - 일정·메모 칸이 비어 꾸미기 빈 칸 그림이 뜬다 (inspect-decor와 같은 날)
+// 아무것도 심지 않은 날 - 일정·메모 칸이 비어 빈 칸 안내가 뜬다
 const EMPTY_DAY = '2031-02-03';
 const SHOTS = process.env.SHOTS || '';
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -418,10 +418,10 @@ try {
     await ctx.close();
   }
 
-  r.section('어둡게 + 부드럽게 + 꾸미기 (빈 칸 그림) · 고대비 + 색약 배려 (P24-3)');
+  r.section('어둡게 + 부드럽게 · 고대비 + 색약 배려 (P24-3)');
   {
     const { ctx, page: p, errors: errs } = await newPage(browser);
-    // 화면 밝기·부드럽게·고대비는 이 기기(localStorage), 색약 배려·꾸미기는 계정 - 꾸미기는 계정에 쓰고 끝에 끈다
+    // 화면 밝기·부드럽게·고대비는 이 기기(localStorage), 색약 배려는 계정
     await p.addInitScript(() => {
       try {
         localStorage.setItem('sp5_theme', 'dark');
@@ -445,14 +445,11 @@ try {
     const cls = await p.evaluate(() => document.documentElement.className);
     r.check(/\bdark\b/.test(cls) && /\bdim\b/.test(cls), `어둡게 + 부드럽게 (${cls})`);
     try {
-      await prefs((m, k) => m.setCommonSetting('decor', k), 'animal');
-      const evSpot = p.locator(`${sel('board-pane', 'events')} ${sel('event-empty')} ${sel('decor-spot')}`);
-      const memoSpot = p.locator(`${sel('board-pane', 'memo')} ${sel('journal-empty')} ${sel('decor-spot')}`);
-      r.check(await waitFor(evSpot, 6000), '꾸미기: 빈 일정 칸에 그림');
-      r.check(await waitFor(memoSpot, 6000), '꾸미기: 빈 메모 칸에 그림');
+      // (꾸미기 빈 칸 그림은 P93-4에 걷었다)
+      r.check(await waitFor(p.locator(`${sel('board-pane', 'events')} ${sel('event-empty')}`), 6000), '빈 일정 칸 안내');
       r.check(((await p.locator(`${sel('board-pane', 'events')} ${sel('event-empty')}`).textContent()) ?? '').includes('일정이 없습니다'), '안내 글은 그대로');
       r.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1), '넘치지 않고 창 높이에 맞음');
-      if (SHOTS) await p.screenshot({ path: `${SHOTS}/board-dark-dim-decor.png` });
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/board-dark-dim.png` });
 
       // 고대비(이 기기 - 켜면 부드럽게는 쉰다) + 색약 배려(계정 값은 두고 그 모양만 - 그림만 본다)
       await p.evaluate(async () => {
@@ -471,7 +468,6 @@ try {
       r.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '넘치지 않는다');
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/board-contrast-cvd.png` });
     } finally {
-      await prefs((m, k) => m.setCommonSetting('decor', k), 'off');
       await p.evaluate(async () => (await import(window.__appModule('/src/app/viewAids.ts'))).setContrast(false));
       await p.waitForTimeout(3000); // 계정에 올라가는 설정 (CLAUDE.md 2장)
     }

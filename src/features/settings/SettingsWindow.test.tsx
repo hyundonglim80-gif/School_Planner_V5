@@ -267,8 +267,8 @@ describe('환경설정 창', () => {
     const saved = (sel: string) => q(`${sel} [data-settings-saved]`).dataset.settingsSaved;
     // 기기 종류마다 계정에(app/prefs DevicePrefs - 위 시험의 주말·시작 화면·글자 크기)
     for (const id of ['display', 'fontScale', 'popupStyle', 'startupScope']) expect(saved(`[data-settings-section="${id}"]`), id).toBe('split');
-    // 계정에 하나(common) - 색 테마·꾸미기·겹쳐 볼 캘린더
-    for (const id of ['palette', 'decor', 'gcalOverlay']) expect(saved(`[data-settings-section="${id}"]`), id).toBe('all');
+    // 계정에 하나(common) - 색 테마·겹쳐 볼 캘린더 (꾸미기는 P93-4에 걷었다)
+    for (const id of ['palette', 'gcalOverlay']) expect(saved(`[data-settings-section="${id}"]`), id).toBe('all');
     // 이 기기에만(localStorage) - 화면 밝기·고대비·어둡게를 부드럽게 / 색약 배려는 계정(위 시험)
     expect(saved('[data-settings-section="theme"]')).toBe('device');
     const rowSaved = (id: string) => q(`[data-settings-toggle="${id}"]`).closest('label')!.querySelector<HTMLElement>('[data-settings-saved]')!.dataset.settingsSaved;
@@ -366,7 +366,7 @@ describe('환경설정 창', () => {
 
   it('기본값으로 = 묻고 바로 (창 안 탭 키도 빠진다) + 되돌리기', () => {
     setShortcutOverrides({ help: { ctrl: true, alt: true, shift: false, key: 'H' } });
-    setTabShortcuts({ 'backup:import': { ctrl: false, alt: true, shift: false, key: 'I' } });
+    setTabShortcuts({ 'backup:tidy': { ctrl: false, alt: true, shift: false, key: 'I' } });
     openSettings('shortcuts');
     const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     fireEvent.click(q('[data-shortcut-reset]'));
@@ -376,7 +376,7 @@ describe('환경설정 창', () => {
     expect(useShortcutOverrides.getState()).toMatchObject({ overrides: {}, tabs: {} });
     expect(rowIds()).not.toContain('help');
     act(() => fireEvent.click(q('[data-toast-action="되돌리기"]')));
-    expect(useShortcutOverrides.getState().tabs).toHaveProperty('backup:import');
+    expect(useShortcutOverrides.getState().tabs).toHaveProperty('backup:tidy');
     ask.mockRestore();
   });
 
@@ -439,7 +439,7 @@ describe('환경설정 창', () => {
     expect(q('[data-choice="theme:light"]')).toHaveAttribute('data-shortcut-target', 'opt.theme.light');
     expect(q('[data-choice="startupScope:week"]')).toHaveAttribute('data-shortcut-target', 'opt.startupScope.week');
     expect(q('[data-palette-pick="default"]')).toHaveAttribute('data-shortcut-target', 'opt.palette.default');
-    expect(q('[data-decor-pick="animal"]')).toHaveAttribute('data-shortcut-target', 'opt.decor.animal');
+    expect(q('[data-decor-pick]')).toBeNull();
     expect(q('[data-settings-toggle="contrast"]').closest('label')).toHaveAttribute('data-shortcut-target', 'opt.contrast');
     expect(q('[data-settings-toggle="enableScrollNav"]').closest('label')).toHaveAttribute('data-shortcut-target', 'opt.enableScrollNav');
     expect(q('[data-settings-toggle="showWeekend"]').closest('label')).toHaveAttribute('data-shortcut-target', 'toggleWeekend');

@@ -33,7 +33,7 @@ import { join } from 'node:path';
 const CI_PROBES = [
   ...['shell', 'memo', 'notes', 'progress', 'lessons', 'settings', 'events', 'week'],
   ...['month-year', 'board', 'gcal', 'forward', 'print'],
-  ...['popout', 'search-trash', 'claude-request', 'chat'],
+  ...['popout', 'search-trash', 'chat'],
   'table',
   ...['clipboard-popup', 'attach', 'evaluations', 'side-left'],
   'manual',

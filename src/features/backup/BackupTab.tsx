@@ -8,7 +8,6 @@ import { useCommonSettings } from '../../app/prefs';
 import { showErrorToast, showToast, ShownError } from '../../app/toast';
 import { BACKUP_COLLS, BACKUP_KINDS, countBackup, csvRowsOf, describeCounts, isV4Backup, LITE_SPACE_ID, otherSpaceQuestion, planRestore, readBackupFile, restorableFile, type BackupFile, type BackupKind, type DateRange } from '../../domain/backup';
 import { academicYearOf, addDays, todayStr } from '../../domain/dateUtils';
-import { fileLooksLikeKeep } from '../../domain/keepImport';
 import { lessonsOn } from '../../domain/lessons';
 import { classIdOf, describeClass, genderToText } from '../../domain/roster';
 import { schoolYearSpan } from '../../domain/semester';
@@ -29,9 +28,7 @@ import { rangeForScope } from '../gcal/manual';
 import { useLessonSource } from '../lessons/useLessons';
 import { Section } from '../settings/parts';
 import AutoBackupSection from './AutoBackupSection';
-import { sendToKeep } from './keep';
 import { moveLiteToSp5, readLiteToMove } from './liteMove';
-import { openBackup } from './open';
 import { Glyph } from '../../ui/Icon';
 import { BTN_MAIN, BTN_SUB, PICK_ON } from '../../ui/buttons';
 
@@ -204,7 +201,6 @@ export default function BackupTab() {
 
   const pickFiles = async (list: FileList | null) => {
     const next: Array<{ name: string; file: BackupFile; zip?: Blob }> = [];
-    const keep: File[] = [];
     for (const f of Array.from(list ?? [])) {
       try {
         // 압축 백업(P67) - 안의 backup.json을 읽고, 파일은 되살릴 때 꺼낸다
@@ -216,11 +212,6 @@ export default function BackupTab() {
           continue;
         }
         const text = await f.text();
-        // Keep 파일을 넣는 일이 잦다 - '가져오기' 탭의 Keep 칸으로 넘긴다 (V4 그대로)
-        if (fileLooksLikeKeep(text)) {
-          keep.push(f);
-          continue;
-        }
         const raw = JSON.parse(text) as unknown;
         if (isV4Backup(raw)) {
           showToast(`${f.name}: V4 백업 파일입니다. V5에서는 되살리지 않습니다.`);
@@ -239,11 +230,6 @@ export default function BackupTab() {
     setFiles(next);
     setResult('');
     setNeedDrive(false);
-    if (keep.length > 0) {
-      showToast(`구글 Keep 파일 ${keep.length}개 - '가져오기' 탭의 Keep 메모 가져오기로 넘깁니다.`);
-      sendToKeep(keep);
-      openBackup('import');
-    }
   };
 
   /** skipFiles = '파일 빼고 자료만 되살리기' (첨부는 옛 주소 그대로) */
