@@ -996,7 +996,7 @@ try {
     const csv = readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '');
     const lines = csv.trim().split(/\r?\n/);
     r.check(
-      lines[0] === '학년도,학년,반,번호,이름,성별,상태,특이사항' && lines.length === 26 && lines[1] === `${YEAR},3,2,1,가상하늘,여,재학,` && ['연습용_가상_명렬표_3학년_2반.csv', 'download'].includes(dl.suggestedFilename()),
+      lines[0] === '학년도,학년,반,번호,이름,성별,상태,특이사항,생일' && lines.length === 26 && lines[1] === `${YEAR},3,2,1,가상하늘,여,재학,,` && ['연습용_가상_명렬표_3학년_2반.csv', 'download'].includes(dl.suggestedFilename()),
       `받기 = 명렬표 CSV 모양, 3학년 2반 25명 (${dl.suggestedFilename()})`,
     );
     await tourOpen('tour-day2', 'roster');
