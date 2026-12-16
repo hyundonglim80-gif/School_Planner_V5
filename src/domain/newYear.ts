@@ -86,7 +86,7 @@ export function staleImportedSubjects(days: Record<string, DayDocLike>, year: nu
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** 그날 문서에서 과목만 빼는 칸 바꾸기 - 비고·첨부·링크가 남으면 과목 칸만, 없으면 그 교시 칸째 (lessonOps와 같은 꼴) */
+/** 그날 문서에서 과목만 빼는 칸 바꾸기 - 첨부·링크(옛 비고)가 남으면 과목 칸만, 없으면 그 교시 칸째 (lessonOps와 같은 꼴) */
 export function dropSubjectChanges(doc: DayDocLike, periods: readonly string[]): Record<string, undefined> {
   const changes: Record<string, undefined> = {};
   for (const n of periods) {

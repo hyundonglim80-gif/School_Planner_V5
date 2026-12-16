@@ -333,7 +333,7 @@ export default function NewYearWindow({ params, close, raise }: WindowProps<NewY
                 {staleDays.length > 4 ? ' …' : ''}). V4가 1년 앞까지 적어 둔 옛 시간표라, 그날은 새 시간표 대신 옛 과목이 보입니다.
               </p>
               <button type="button" data-new-year-clear-stale onClick={() => void clearStale()} disabled={busy} className={`${btn} bg-white border border-amber-300 hover:bg-amber-100`}>
-                <Glyph e="🧹" /> 옛 과목 지우기 (비고·첨부는 남김)
+                <Glyph e="🧹" /> 옛 과목 지우기 (첨부·링크는 남김)
               </button>
             </div>
           )}

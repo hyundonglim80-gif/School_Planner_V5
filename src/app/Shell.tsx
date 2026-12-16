@@ -22,6 +22,7 @@ import { useSearchFocusRunner } from '../features/search/focus';
 import { useTrashAutoEmpty } from '../features/trash/auto';
 import { useGcalOverlayAuto } from '../features/gcal/overlayAuto';
 import { LITE } from '../data/lite';
+import BigoMoveRunner from '../features/lessons/BigoMoveRunner';
 import { LiteRunners } from './LiteRunners';
 import { ServerRunners } from './ServerRunners';
 import { useWeekShortcuts } from '../features/week/prefs';
@@ -212,6 +213,8 @@ export default function Shell() {
       <WindowHost />
       {!LITE && <ServerRunners />}
       {LITE && <LiteRunners />}
+      {/* 수업 비고 → 그 수업에 이은 메모 (P91-2 - 남아 있을 때만) */}
+      <BigoMoveRunner />
       {/* ⏰ 일정 알림 (앱 안 - 서버 푸시는 P8-2) */}
       <EventAlarms />
       {/* 이월: 처음 따라오는 일정에 carrying 한 번 (DESIGN 5-1) */}

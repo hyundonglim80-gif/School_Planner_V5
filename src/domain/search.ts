@@ -1,5 +1,5 @@
 // 검색 (V4 components/SearchModal.tsx의 셈). V5는 서버를 기간마다 읽지 않고 기기 사본에서 치는 대로 찾는다(원칙 6) - 그리는 것은 features/search.
-//   - 갈래: 메모(날짜를 단 메모 'journal'도 - P10-4)·일정·수업(과목 + 비고(준비물) - P6-1 계산한 수업 칸, searchLessons · P91 '비고' 칩을 수업에 합침)·조사표(P7-4 - 제목·교과, searchEvals)·첨부파일·설명서(P91 - 자료가 아니라 검색 창 '⚙️ 기능' 묶음의 설명서 줄, features/search/FeatureHits). '전체'는 모두.
+//   - 갈래: 메모(날짜를 단 메모 'journal'도 - P10-4)·일정·수업(과목 - P6-1 계산한 수업 칸, searchLessons · P91 '비고' 칩을 뺐다 - 수업 비고는 이은 메모로 옮겨 '메모'로 찾는다)·조사표(P7-4 - 제목·교과, searchEvals)·첨부파일·설명서(P91 - 자료가 아니라 검색 창 '⚙️ 기능' 묶음의 설명서 줄, features/search/FeatureHits). '전체'는 모두.
 //   - 기간: 전체 기간(처음 값 - 날짜 제한 없음)·학년도·1학기·2학기·해당 월·해당 주(월~금)·해당 일·직접 지정 - 보고 있는 날 기준.
 //     메모는 날짜 대신 만든 날로 거른다(만든 날을 모르면 남긴다 - V4). 기간 일정은 범위가 걸치면.
 //   - 검색어가 비면(또는 '*') 고른 기간의 모든 것(V4). 메모 제목·글·붙인 표의 칸 글을 본다(대소문자 무시).
@@ -9,14 +9,14 @@ import { academicYearOf, addDays, formatDate, monthEnd, weekMonday } from './dat
 import { lessonsOn, type LessonSource } from './lessons';
 import { schoolYearSpan, semesterSpan, type SemesterConfig } from './semester';
 
-export type LessonSearchKind = 'lesson' | 'lessonNote';
+export type LessonSearchKind = 'lesson';
 export type SearchKind = 'memo' | 'event' | 'journal' | LessonSearchKind | 'evaluation' | 'attachment' | 'help';
 export type SearchScope = 'all' | 'year' | 'sem1' | 'sem2' | 'month' | 'week' | 'day' | 'custom';
 
 export const SEARCH_KINDS: ReadonlyArray<{ id: SearchKind; label: string }> = [
   { id: 'memo', label: '메모' },
   { id: 'event', label: '일정' },
-  // 수업 = 과목과 비고 (P91 사용자 - '비고' 칩을 뺐다, 결과 배지는 걸린 칸대로 '수업'·'비고')
+  // 수업 = 과목 (P91 사용자 - '비고' 칩을 뺐다, 비고는 그 수업에 이은 메모로 옮겼다)
   { id: 'lesson', label: '수업' },
   { id: 'evaluation', label: '조사표' },
   // 첨부는 갈래가 아니라 '붙은 파일만 모아 보기' - 검색어를 비우고 이것만 고르면 그 기간의 파일이 한눈에 (V4)
@@ -165,8 +165,7 @@ export function searchItems<T extends Searchable>(items: readonly T[], q: Search
   return out.sort((a, b) => (a.date && b.date ? b.date.localeCompare(a.date) : a.date ? -1 : b.date ? 1 : 0));
 }
 
-// ── 수업 (P6-1) - 계산한 수업 칸(domain/lessons)에서 과목·비고(준비물)를 찾는다 (V4는 날마다 적힌 schedules 문서를 읽었다) ──
-//    갈래 '수업' 하나가 둘을 다 찾는다(P91) - 걸린 칸은 결과 갈래(lesson·lessonNote)로 나눠 배지를 단다
+// ── 수업 (P6-1) - 계산한 수업 칸(domain/lessons)에서 과목을 찾는다 (V4는 날마다 적힌 schedules 문서를 읽었다 · P91-2 비고 없음) ──
 
 export interface LessonHit {
   /** 'lesson:날짜:교시:갈래' */
@@ -174,7 +173,7 @@ export interface LessonHit {
   kind: LessonSearchKind;
   date: string;
   n: number;
-  /** 걸린 글 (과목·메모·준비물) */
+  /** 걸린 글 (과목) */
   text: string;
   subject: string;
 }
@@ -201,13 +200,7 @@ export function searchLessons(src: LessonSource, q: SearchQuery): LessonHit[] {
   let d = span.end;
   for (let i = 0; i < LESSON_SEARCH_MAX_DAYS && d >= span.start; i++, d = addDays(d, -1)) {
     for (const c of lessonsOn(d, src).cells) {
-      const fields: Array<[LessonSearchKind, string]> = [
-        ['lesson', c.subject],
-        ['lessonNote', c.note],
-      ];
-      for (const [kind, text] of fields) {
-        if (match(text)) out.push({ key: `lesson:${d}:${c.n}:${kind}`, kind, date: d, n: c.n, text, subject: c.subject });
-      }
+      if (match(c.subject)) out.push({ key: `lesson:${d}:${c.n}:lesson`, kind: 'lesson', date: d, n: c.n, text: c.subject, subject: c.subject });
     }
   }
   return out;

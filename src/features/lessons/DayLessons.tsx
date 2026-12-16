@@ -1,11 +1,11 @@
 // 하루 화면 ⏰ 수업 칸 (V4 features/day/DaySchedule.tsx). 교시마다 카드 - 과목 굵고 크게(PC 18px·휴대폰 16px), 과목이 있으면 왼쪽 교시 색 막대.
 //   - 수업 칸은 계산이다(domain/lessons): 그날 바꾼 칸(lessonDays) → 수업 없는 날 → 그 기간 시간표. '바뀜'은 그날만 바꾼 과목(과목이 보이는 칸만 - 비운 칸은 '수업 없음', P11-1 · 10-16 ✎ → 글자 '바뀜' - 휴대폰은 title이 안 보여 뜻을 몰랐다).
-//   - 카드: 첫 줄 교시·반·과목·내용(쪽수), 둘째 줄 단원·차시·준비물(진도 줄), 셋째 줄 비고(10-22 사용자 의견).
-//   - 교시를 누르면 오른쪽 칸(LessonPanel)에서 고친다(과목·비고 - 일정·메모와 같게, 10-22 사용자 의견). 저장·Ctrl+S는 그 칸이 한다.
+//   - 카드: 첫 줄 교시·반·과목·내용(쪽수), 둘째 줄 단원·차시·준비물(진도 줄)(10-22 사용자 의견). 비고는 없다(P91-2 12-14 사용자 - 수업에 메모를 잇는다, 옛 비고는 이은 메모로 옮긴다).
+//   - 교시를 누르면 오른쪽 칸(LessonPanel)에서 고친다(과목 - 일정·메모와 같게, 10-22 사용자 의견). 저장·Ctrl+S는 그 칸이 한다.
 //     고친 것은 lessonDays의 그 칸만(field path) - 시간표와 같은 과목은 적지 않는다(features/lessons/lessonOps).
-//   - 지금 몇 교시: 교시 시각(시간표 창 '교시')을 적어 두면 오늘은 '지금 · N분 남음' / '다음 · N분 뒤', 머리줄에 다음 교시와 비고 첫 줄.
+//   - 지금 몇 교시: 교시 시각(시간표 창 '교시')을 적어 두면 오늘은 '지금 · N분 남음' / '다음 · N분 뒤'(머리줄).
 //     카드에는 교시 시각을 적지 않는다(P11-1 사용자 의견 - 수업 종 설정에서만 본다, 카드 title에만).
-//   - 교과 모드(전담·(중등) 전담 + 담임): 반을 크게·반 색 막대, 수정 칸은 학년-반 + 과목 두 칸, '⏪ 지난 시간' 줄(같은 반·과목의 바로 앞 수업 비고).
+//   - 교과 모드(전담·(중등) 전담 + 담임): 반을 크게·반 색 막대, 수정 칸은 학년-반 + 과목 두 칸, '⏪ 지난 시간' 줄(같은 반·과목의 바로 앞 수업에 이은 메모 첫 줄 - P91-2, 옛 비고 첫 줄).
 //   - ▲▼ 위아래 교시와 맞바꾸기, 🔗 링크 추가, 📑 n 연결된 것. 머리줄 ⚙️ = 시간표 창.
 //     카드 ✏️는 없다(11-24 메모 요청 #200 - 교시를 누르면 곧바로 수정 칸이라 같은 일을 하는 단추가 둘이었다).
 //   - 📘 진도 줄(features/progress - P6-2): 진도를 넣은 과목이면 그 교시의 차시·준비물, 수정 칸에서 진도가 없으면 '📘 진도 만들기'(개인 공간만).
@@ -13,9 +13,9 @@
 //   - 🍚 급식·📚 학사(features/school - P6-3): 카드 아래, 환경설정 '우리 학교'를 골랐을 때만.
 // 교과 모드 칸의 🙋 = 그 반·그 교시 교과 출결(P7-2 - 개인 공간에서, 칸의 반이 그 학년도 명렬표에 있을 때). 교시 카드의 반 도구 = 🪑 자리표·🎯 뽑기(P7-3 - 그 반으로 연다).
 // 교시마다 📊n = 그 교시 조사표(P7-4). 반 도구·🙋·📊는 적힌 것(출결·조사표 수)이 없으면 마우스를 올려야 보인다(P10-2), 수정 칸에도 같은 단추 줄.
-// 카드 / 목록(11-25 메모 요청 #204 - 머리 ☰/▦, 이 기기에 기억 day/dayView): 목록은 교시 하나 = 한 줄 - 교시·반·과목·내용 + 📌 비고 첫 줄(말줄임),
-//   진도 줄·지난 시간·비고 전체는 카드에서(교시를 누르면 수정 칸). 누르기·▲▼·끌기·떠 있는 단추는 카드와 같다.
-//   목록 줄 맨 앞 ▶/▼(11-25 메모 요청 #206 - 메모 화면 목록 줄과 같다) = 그 줄 아래에 진도 줄·지난 시간·비고 전체를 펴고 접는다(이 기기에 기억 - notes/entryOpen).
+// 카드 / 목록(11-25 메모 요청 #204 - 머리 ☰/▦, 이 기기에 기억 day/dayView): 목록은 교시 하나 = 한 줄 - 교시·반·과목·내용,
+//   진도 줄·지난 시간은 카드에서(교시를 누르면 수정 칸). 누르기·▲▼·끌기·떠 있는 단추는 카드와 같다.
+//   목록 줄 맨 앞 ▶/▼(11-25 메모 요청 #206 - 메모 화면 목록 줄과 같다) = 그 줄 아래에 진도 줄·지난 시간을 펴고 접는다(이 기기에 기억 - notes/entryOpen).
 // 카드 열(#206 - 환경설정 화면 배치 '카드 열', 이 기기에만): 자동 = 휴대폰 2열(일정·메모 칸과 같게)·PC 1열, 1~5열을 고르면 어디서나 그 수.
 //   한 줄에 둘 이상이면 카드가 좁아 첫 줄(교시·과목·내용·칩)이 줄을 바꾸고 여백이 준다.
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -26,11 +26,12 @@ import { listWindows, openWindow } from '../../app/windows';
 import { academicYearOf, addDays, shortDateLabel } from '../../domain/dateUtils';
 import { classLabelOf } from '../../domain/roster';
 import { periodSummary, readSubjectPeriods, subjectAttendanceDocId } from '../../domain/subjectAttendance';
-import { firstLine, lessonNote, lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
+import { lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
+import { titleKey } from '../../domain/noteTitle';
 import { periodLabel, periodRangeLabel, periodStateAt, timesOf, validPeriods } from '../../domain/periodTimes';
 import { normalizeSlotText, parseSlot, previousSlotOf } from '../../domain/teachingSlot';
 import { useHolidayName } from '../../data/holidays';
-import { useDocs } from '../../data/select';
+import { isLive, useDocs, type Docs } from '../../data/select';
 import { useCurrentSpaceId, usePersonalSpaceId } from '../../data/session';
 import { useClock } from '../../ui/useClock';
 import { useToday } from '../../ui/useToday';
@@ -114,6 +115,8 @@ export default function DayLessons({ date }: { date: string }) {
   // 시간표를 받기 전에는 교시 카드 대신 '받는 중' (P32-2 - 새 기기에서 모든 교시가 '과목 미등록'으로 보였다)
   const loading = useLessonsLoading(sid);
   const dayDoc = useDocs('lessonDays', sid)[date];
+  // 지난 시간 줄 = 그 수업에 이은 메모 (P91-2)
+  const items = useDocs('items', sid);
   const periods = useCommonSettings((s) => s.periods);
   const times = useMemo(() => timesOf(periods), [periods]);
   const holidayName = useHolidayName();
@@ -157,7 +160,7 @@ export default function DayLessons({ date }: { date: string }) {
   }, [menuFor]);
   useFocusReveal((t) => t.kind === 'lesson' && t.date === date, () => setCollapsed(false));
 
-  // 교과 모드: 같은 반·과목의 바로 앞 수업 (그 수업에 적은 비고 첫 줄을 보인다)
+  // 교과 모드: 같은 반·과목의 바로 앞 수업 (그 수업에 이은 메모 첫 줄을 보인다 - P91-2, 옛 비고 첫 줄)
   const recent = isClassUnit ? cachedSubjects(src, addDays(date, -PREV_LOOKBACK_DAYS), date) : null;
   // 진도는 개인 공간 수업으로 센다 - 그룹 공간에서는 겹치지 않는다
   const { marks } = useProgressMarks(date);
@@ -200,12 +203,7 @@ export default function DayLessons({ date }: { date: string }) {
     }
     if (nowState.kind === 'break' || nowState.kind === 'before') {
       const p = nowState.next;
-      const note = firstLine(cellOf(p)?.note ?? '');
-      return (
-        (nowState.kind === 'break' ? '쉬는 시간 · ' : '') +
-        `다음 ${p}교시${subjectOf(p) ? ' ' + subjectOf(p) : ''} ${nowState.minutes}분 뒤` +
-        (note ? ` · 📌 ${note}` : '')
-      );
+      return (nowState.kind === 'break' ? '쉬는 시간 · ' : '') + `다음 ${p}교시${subjectOf(p) ? ' ' + subjectOf(p) : ''} ${nowState.minutes}분 뒤`;
     }
     return '';
   })();
@@ -372,16 +370,15 @@ export default function DayLessons({ date }: { date: string }) {
               ['link', '🔗', '링크', () => sid && openLinker({ sid, id })] as const,
             ];
 
-            // 빈 비고(준비물)는 그리지 않는다(비면 한 줄 카드 - 휴대폰에서도 아래 일정 칸이 금방 나온다)
             const isNow = nowState?.kind === 'during' && nowState.period === n;
             const isNext = (nowState?.kind === 'break' || nowState?.kind === 'before') && nowState.next === n;
             const range = periodRangeLabel(times, n);
             const slotColor = slot?.cls ? classColorOf(slot.cls) : null;
             const prev = slot?.cls && recent ? previousSlotOf(recent, c.subject, date, n) : null;
-            const prevNote = prev ? firstLine(lessonNote(src.days[prev.date]?.periods?.[prev.period])) : '';
+            const prevNote = prev ? prevMemoLine(src.days[prev.date]?.periods?.[prev.period]?.linkIds, items) : '';
             const mark = marks[slotId(date, n)];
-            const hasDetails = !!(c.note || prevNote || mark);
-            // 목록 줄을 폈나 (#206) - 편 줄은 카드처럼 진도 줄·지난 시간·비고 전체
+            const hasDetails = !!(prevNote || mark);
+            // 목록 줄을 폈나 (#206) - 편 줄은 카드처럼 진도 줄·지난 시간
             const open = list && hasDetails && isRowExpanded(opened, id);
             const oneLine = list && !open;
             return (
@@ -402,7 +399,7 @@ export default function DayLessons({ date }: { date: string }) {
                 } ${isNow ? 'ring-2 ring-primary/60 bg-blue-50/40' : isNext ? 'ring-1 ring-primary/30' : ''}`}
               >
                 <div className={`flex ${list ? 'gap-2' : shape.gap} h-full items-stretch`}>
-                  {/* 목록 줄 맨 앞 ▶/▼ (#206) - 펼 것(진도 줄·지난 시간·비고)이 없는 교시는 자리만 (줄 머리를 맞춘다) */}
+                  {/* 목록 줄 맨 앞 ▶/▼ (#206) - 펼 것(진도 줄·지난 시간)이 없는 교시는 자리만 (줄 머리를 맞춘다) */}
                   {list && (
                     <button
                       type="button"
@@ -415,7 +412,7 @@ export default function DayLessons({ date }: { date: string }) {
                         e.stopPropagation();
                         setEntryOpen(id, !open);
                       }}
-                      title={open ? '접기' : '펼치기 (진도 줄·지난 시간·비고)'}
+                      title={open ? '접기' : '펼치기 (진도 줄·지난 시간)'}
                       aria-label={open ? '접기' : '펼치기'}
                       className={`tap-area text-slate-500 hover:text-slate-700 text-xs w-5 h-5 -ml-1 flex items-center justify-center rounded hover:bg-slate-100 shrink-0 cursor-pointer ${open ? 'self-start mt-0.5' : 'self-center'} ${hasDetails ? '' : 'invisible'}`}
                     >
@@ -483,12 +480,6 @@ export default function DayLessons({ date }: { date: string }) {
                         {mark && !mark.bumped && mark.lesson?.content && (
                           <span data-lesson-content className="min-w-0 truncate text-sm sm:text-base font-extrabold text-indigo-700">
                             {mark.lesson.content}
-                          </span>
-                        )}
-                        {/* 목록(#204): 비고는 첫 줄만 과목·내용 뒤에 (진도 줄·지난 시간은 카드에서 - 편 줄은 아래에 전체) */}
-                        {oneLine && c.note && (
-                          <span data-lesson-note-line title={c.note} className="min-w-0 truncate text-xs font-medium text-amber-700">
-                            <Glyph e="📌" /> {firstLine(c.note)}
                           </span>
                         )}
                         {slotClass && attSummary && (
@@ -694,26 +685,15 @@ export default function DayLessons({ date }: { date: string }) {
                           e.stopPropagation();
                           setDate(prev.date);
                         }}
-                        title={`지난 시간 비고 - 누르면 ${shortDateLabel(prev.date)}로 갑니다`}
-                        className={`self-start max-w-full truncate text-left text-xs text-slate-500 hover:text-primary hover:underline cursor-pointer ${mark || c.note ? 'mb-1.5' : ''}`}
+                        title={`지난 시간에 이은 메모 - 누르면 ${shortDateLabel(prev.date)}로 갑니다`}
+                        className={`self-start max-w-full truncate text-left text-xs text-slate-500 hover:text-primary hover:underline cursor-pointer ${mark ? 'mb-1.5' : ''}`}
                       >
                         <Glyph e="⏪" /> 지난 시간 {shortDateLabel(prev.date)} {prev.period}교시: <span className="text-slate-700">{prevNote}</span>
                       </button>
                     )}
 
-                    {!oneLine && mark && (
-                      <div className={c.note ? 'mb-2' : ''}>
-                        <ProgressMarkLine mark={mark} date={date} period={n} hideContent narrow={narrowCard} />
-                      </div>
-                    )}
-
-                    {/* 차례: 교시·반·과목·내용 / 단원·준비물(진도 줄) / 비고 */}
-                    {!oneLine && c.note && (
-                      <div className="flex flex-col text-xs" data-lesson-note>
-                        <span className="text-slate-500 text-xs mb-0.5"><Glyph e="📌" /> 비고</span>
-                        <p className="text-amber-700 font-medium whitespace-pre-wrap leading-relaxed">{c.note}</p>
-                      </div>
-                    )}
+                    {/* 차례: 교시·반·과목·내용 / 단원·준비물(진도 줄) */}
+                    {!oneLine && mark && <ProgressMarkLine mark={mark} date={date} period={n} hideContent narrow={narrowCard} />}
                   </div>
                 </div>
               </div>
@@ -725,4 +705,15 @@ export default function DayLessons({ date }: { date: string }) {
       {!collapsed && <DayMeals date={date} />}
     </section>
   );
+}
+
+/** 그 교시에 이은 메모 가운데 첫 것의 첫 줄 (⏪ 지난 시간 줄 - P91-2, 옛 비고 첫 줄 자리) */
+function prevMemoLine(linkIds: readonly string[] | undefined, items: Docs<'items'>): string {
+  for (const id of linkIds ?? []) {
+    const it = items[id];
+    if (!it || !isLive(it) || it.kind !== 'note') continue;
+    const line = titleKey(it);
+    if (line) return line;
+  }
+  return '';
 }

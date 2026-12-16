@@ -6,7 +6,7 @@
 //   5) ✅ 준비 끝 = common.newYearDone · 띠 닫기(할 것이 다시 생겨도 그 학년도에는 띄우지 않는다) · 시간표 창 머리줄 🌱
 //   6) 3/2 = 지난 학년에 고른 학급을 믿지 않는다(학급 화면·학급 도구) · 올해 고른 지난 학급은 남는다 · 넘어온 지난 학급은 '고름'이 되지 않는다(P22-4)
 //   7) 실제 자료 모양(P26-3 - 사용자 백업 사본으로 찾은 것, 실제 자료는 넣지 않는다): 같은 날 시작한 표 둘이면 나중에 만든 것을 베낀다 ·
-//      V4에서 가져온 새 학년도 날짜의 과목 = 알림 → 🧹 옛 과목 지우기(비고·V5에서 바꾼 날은 남김) → 되돌리기
+//      V4에서 가져온 새 학년도 날짜의 과목 = 알림 → 🧹 옛 과목 지우기(첨부·링크·V5에서 바꾼 날은 남김) → 되돌리기
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → npm run seed → node tools/inspect-new-year.mjs
 // 에뮬레이터 teacher의 classes·timetables·lessonDays(심은 날만)·settings/common을 바꾸고 끝에 되돌린다.
@@ -51,7 +51,7 @@ try {
   await setDoc(ref('timetables', 'ny_old0'), { name: '2학기', from: '2026-08-17', to: '2027-02-28', grid: { 1: { 1: '501' } }, ...tracked, createdAt: tracked.createdAt - 60000 });
   // V4가 1년 앞까지 적어 둔 옛 시간표 (가져오기가 '그날 바꾼 과목'으로 옮겼다) + V5에서 바꾼 날 하나 (P26-3)
   const v4src = (d) => ({ from: 'v4', path: `schedules/${d}`, id: d, h: 'inspect' });
-  const plantedDays = { '2027-03-08': { periods: { 2: { subject: '502' }, 3: { subject: '503', supplies: '줄넘기' } }, src: v4src('2027-03-08') }, '2027-03-09': { periods: { 1: { subject: '보강' } } } };
+  const plantedDays = { '2027-03-08': { periods: { 2: { subject: '502' }, 3: { subject: '503', linkIds: ['ny_memo'] } }, src: v4src('2027-03-08') }, '2027-03-09': { periods: { 1: { subject: '보강' } } } };
   for (const [d, data] of Object.entries(plantedDays)) {
     const before = await read(ref('lessonDays', d));
     undo.add(() => (before ? setDoc(ref('lessonDays', d), before) : deleteDoc(ref('lessonDays', d))));
@@ -121,7 +121,7 @@ try {
   r.check((await stale.getAttribute('data-new-year-stale')) === '1' && ((await stale.textContent()) ?? '').includes('3/8'), 'V4에서 가져온 날만 (V5에서 바꾼 3/9는 빼고) - 날짜를 보인다');
   await page.locator(sel('new-year-clear-stale')).click();
   const day8 = await serverUntil(() => read(ref('lessonDays', '2027-03-08')), (d) => !d?.periods?.['2'] && d?.periods?.['3'] && !('subject' in d.periods['3']), 8000);
-  r.check(!day8?.periods?.['2'] && day8?.periods?.['3']?.supplies === '줄넘기', '🧹 옛 과목 지우기 = 과목만 빼고 비고(준비물)는 남긴다', JSON.stringify(day8?.periods));
+  r.check(!day8?.periods?.['2'] && day8?.periods?.['3']?.linkIds?.[0] === 'ny_memo', '🧹 옛 과목 지우기 = 과목만 빼고 이은 메모 링크는 남긴다', JSON.stringify(day8?.periods));
   r.check((await read(ref('lessonDays', '2027-03-09')))?.periods?.['1']?.subject === '보강', 'V5에서 바꾼 날은 그대로');
   r.check(await waitFor(async () => (await stale.count()) === 0, 5000), '알림이 내려간다');
   await page.locator('[data-toast]').filter({ hasText: '옛 과목' }).locator('[data-toast-action="되돌리기"]').click();

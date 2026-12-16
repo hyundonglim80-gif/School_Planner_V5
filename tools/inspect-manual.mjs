@@ -490,7 +490,7 @@ try {
     await card.click();
     r.check(await has(sel('lesson-panel')), "교시를 누르면 오른쪽 'N교시 수정' 칸 (#94)");
     r.check((await count(sel('lesson-editor'))) === 0, '카드 자리에서 고치는 칸은 없다');
-    r.check((await count(sel('lesson-panel-subject'))) === 1 && (await count(sel('lesson-panel-note'))) === 1, '과목 + 비고 한 칸');
+    r.check((await count(sel('lesson-panel-subject'))) === 1 && (await count(sel('lesson-panel-note'))) === 0, '과목 한 칸 (비고 칸 없음 - P91-2)');
     r.check((await count(sel('lesson-panel-link'))) === 1 && (await count(sel('lesson-panel-evals'))) === 1, '수정 칸에도 🔗 링크 추가 · 📊 조사표');
     await page.keyboard.press('Escape');
     r.check(await waitFor(async () => (await count(sel('lesson-panel'))) === 0, 3000), 'ESC로 닫는다');

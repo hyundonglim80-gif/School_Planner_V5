@@ -2,7 +2,7 @@
 //   npm run emu · npm run seed · npm run dev:emu (켜 둔다) → node tools/inspect-two-devices.mjs
 //   1) 메모: A가 글을 고치는 동안 B가 제목을 달아 저장 → A 저장 = A의 글 + B의 제목 (B의 제목을 되돌리지 않는다)
 //   2) 메모: 같은 글을 둘 다 고침 → A 저장 때 묻는다 · 아니오 = 적지 않음(서버는 B 글) · 예 = A 글로 덮기
-//   3) 수업 칸: A가 비고를 고치는 동안 B가 같은 교시 과목을 바꿈 → A 저장 = B의 과목 + A의 비고
+//   3) 수업 칸: A가 손대지 않은 채 연 칸은 B가 바꾼 과목을 따라가고, A가 저장해도 B의 과목을 되돌리지 않는다 (P91-2 - 비고 칸을 없애 과목 한 칸)
 //   4) 진도 창(■4): 손대기 전에는 B가 고친 시작일을 따라간다(💾가 켜지지 않는다) · A가 차시를 고치는 동안 B가 시작일 → A 저장 = A의 차시 + B의 시작일 ·
 //      같은 차시 목록을 둘 다 고침 → 묻는다 · 아니오 = 적지 않음 · 예 = A 목록으로 덮기
 //   5) P22-3: B의 앱이 꺼진 사이 A가 지우고 영구로 지움 → 하루 뒤 B를 열면 사본에서 빠진다 (B는 지운 표시도 받지 못했다)
@@ -80,14 +80,13 @@ try {
     await p.page.evaluate(() => window.sp5.closeAllWindows());
   }
 
-  r.section('수업 칸 - 같은 교시의 다른 칸');
+  r.section('수업 칸 - 손대지 않은 칸은 다른 기기 고침을 따라간다');
   const openLesson = (p) => p.page.evaluate(([s, d, n]) => window.sp5.openWindow('lesson', { sid: s, date: d, n }), [sid, DAY, N]);
   const lessonPanel = (p) => p.page.locator(sel('lesson-panel', `lesson:${DAY}:${N}`));
   await openLesson(A);
   await openLesson(B);
   await lessonPanel(A).waitFor({ timeout: 15000 });
   await lessonPanel(B).waitFor({ timeout: 15000 });
-  await lessonPanel(A).locator(sel('lesson-panel-note')).fill('A의 비고');
   await lessonPanel(B).locator(sel('lesson-panel-subject')).fill('B과목');
   await lessonPanel(B).locator(sel('lesson-panel-save')).click();
   await serverUntil(() => read(dayRef), (d) => d?.periods?.[N]?.subject === 'B과목');
@@ -95,9 +94,12 @@ try {
     await waitFor(async () => (await A.page.locator(sel('lesson-card', N)).locator('[data-lesson-subject]').first().getAttribute('data-lesson-subject').catch(() => '')) === 'B과목', 10000),
     'A 화면 수업 카드에 B의 과목이 들어온다',
   );
+  r.check(await waitFor(async () => (await lessonPanel(A).locator(sel('lesson-panel-subject')).inputValue()) === 'B과목', 10000), 'A의 열린 칸(손대지 않음)도 B의 과목을 따라간다');
+  const v0 = (await read(dayRef))?.v;
   await lessonPanel(A).locator(sel('lesson-panel-save')).click();
-  const d1 = await serverUntil(() => read(dayRef), (d) => d?.periods?.[N]?.supplies === 'A의 비고');
-  r.check(d1?.periods?.[N]?.subject === 'B과목' && d1?.periods?.[N]?.supplies === 'A의 비고', `A 저장 = B의 과목 + A의 비고 (과목: ${d1?.periods?.[N]?.subject ?? '없음'})`);
+  await A.page.waitForTimeout(1500);
+  const d1 = await read(dayRef);
+  r.check(d1?.periods?.[N]?.subject === 'B과목', `A 저장 = B의 과목 그대로 (과목: ${d1?.periods?.[N]?.subject ?? '없음'} · 판 ${v0} → ${d1?.v})`);
   for (const p of [A, B]) await p.page.evaluate(() => window.sp5.closeAllWindows());
 
   r.section('진도 창 - 손대기 전에는 다른 기기 고침을 따라간다');

@@ -3,8 +3,9 @@
 //   그날 n교시 = lessonDays[date].periods[n].subject (있으면 - ''이면 그 교시 수업 없음)
 //             → 없으면 수업 없는 날(방학·공휴일·수업X 일정·'휴업')이면 없음
 //             → 아니면 그 날짜가 든 적용된 시간표(기간이 겹치면 늦게 시작한 것 - P37부터 '✅ 적용'은 겹치지 않게 쓴다)의 grid[요일][n]
-//   비고(준비물)·첨부·링크는 lessonDays에만 있다.
-//   비고(준비물)는 한 칸이다(P10-2 사용자 의견) - supplies에 적고, 옛 수업 메모(memo)는 읽을 때 그 뒤에 이어 보인다(lessonNote).
+//   첨부·링크는 lessonDays에만 있다.
+//   비고는 없다(P91-2 12-14 사용자 - 수업에 메모를 이으면 된다): 남은 비고(supplies·옛 수업 메모 memo - lessonNote)는
+//   앱이 그 수업에 이은 메모로 옮긴다(features/lessons/bigoMove). 수업 칸 셈은 비고를 보이지 않는다.
 //
 // V4는 '⚡ 이 기간에 시간표 일괄 덮어쓰기'로 날마다 과목을 적어 두었다 - 시간표를 고치면 다시 덮어써야 했고, 그날 고친 과목도 덮였다.
 // V5는 날마다 적지 않고 기간 문서 하나로 셈한다 - 그날 바꾼 칸(lessonDays)은 그대로 남는다.
@@ -28,9 +29,9 @@ export interface TimetableLike {
 /** 그날 바꾼 칸 하나 (lessonDays 문서의 periods[n]) */
 export interface LessonCellDoc {
   subject?: string;
-  /** 옛 '수업 메모' (P10-2 전·V4 가져오기) - 새로 적지 않는다, 그 칸을 고쳐 저장하면 supplies로 합친다 */
+  /** 옛 '수업 메모' (P10-2 전·V4 가져오기) - 새로 적지 않는다, 앱이 메모로 옮긴다(P91-2 bigoMove) */
   memo?: string;
-  /** 비고(준비물) */
+  /** 옛 비고(준비물) - 새로 적지 않는다, 앱이 그 수업에 이은 메모로 옮긴다(P91-2 bigoMove) */
   supplies?: string;
   attachments?: readonly unknown[];
   linkIds?: readonly string[];
@@ -127,8 +128,6 @@ export interface LessonCell {
   base: string;
   /** 그날 과목을 바꿨나 (lessonDays에 적힌 과목이 그날 시간표와 다르다 - 시간표를 나중에 고쳐 같아지면 false, P11-1) */
   changed: boolean;
-  /** 비고(준비물) - 옛 수업 메모가 있으면 이어 붙인 것 (lessonNote) */
-  note: string;
   attachments: readonly unknown[];
   linkIds: readonly string[];
   /** lessonDays의 그 칸 (없으면 undefined) */
@@ -154,15 +153,21 @@ export const hidesOldSubjects = (off: ClassOffReason | null, day: LessonDayLike 
 
 const EMPTY: readonly never[] = [];
 
-/** 비고(준비물) 한 칸 - 준비물 다음 줄에 옛 수업 메모 (둘 중 하나만 있으면 그것) */
+/** 옛 비고 글 - 준비물 다음 줄에 옛 수업 메모 (둘 중 하나만 있으면 그것). 메모로 옮길 글(P91-2 bigoMove) */
 export function lessonNote(doc: Pick<LessonCellDoc, 'memo' | 'supplies'> | undefined): string {
   return [doc?.supplies?.trim(), doc?.memo?.trim()].filter(Boolean).join('\n');
 }
 
-/** 비고(준비물)의 첫 줄 (좁은 자리 - 주간·지난 시간·머리줄) */
-export const firstLine = (text: string) => text.split('\n').find((l) => l.trim())?.trim() ?? '';
+/** 옛 비고(준비물·옛 수업 메모)가 남은 교시가 있나 - 있으면 앱이 메모로 옮긴다 (P91-2 BigoMoveRunner) */
+export function hasBigo(days: Readonly<Record<string, LessonDayLike & { deletedAt?: unknown }>>): boolean {
+  for (const day of Object.values(days)) {
+    if (day.deletedAt) continue;
+    for (const cell of Object.values(day.periods ?? {})) if (cell?.supplies?.trim() || cell?.memo?.trim()) return true;
+  }
+  return false;
+}
 
-/** 칸에 적은 것이 있나 (과목을 바꿨거나 비고(준비물)·옛 메모·첨부·링크) */
+/** 칸에 적은 것이 있나 (과목을 바꿨거나 옛 비고(준비물)·옛 메모·첨부·링크) */
 export function cellHasContent(doc: LessonCellDoc | undefined): boolean {
   if (!doc) return false;
   return (
@@ -204,7 +209,6 @@ export function lessonsOn(date: string, src: LessonSource): LessonDayView {
       subject: stored ?? base,
       base,
       changed,
-      note: lessonNote(doc),
       attachments: doc?.attachments ?? EMPTY,
       linkIds: doc?.linkIds ?? EMPTY,
       doc,

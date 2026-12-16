@@ -60,7 +60,7 @@ describe('링크 연결 창 목록', () => {
 });
 
 describe('🏫 수업 탭 (계산한 수업 칸)', () => {
-  it('범위 안의 과목·비고(준비물)가 있는 칸 - 최근 날짜부터, 같은 날은 교시 차례, 키워드', () => {
+  it('범위 안의 과목이 있는 칸 - 최근 날짜부터, 같은 날은 교시 차례, 키워드 · 비고만 있는 칸은 없다 (P91-2)', () => {
     const src: LessonSource = {
       timetables: [{ id: 't', from: '2026-03-01', to: '2027-02-28', grid: { '4': { '1': '국어', '2': '수학' } } }],
       days: { '2026-10-08': { periods: { '3': { memo: '실험 준비' } } } },
@@ -70,11 +70,11 @@ describe('🏫 수업 탭 (계산한 수업 칸)', () => {
     expect(list.map((c) => [c.id, c.text])).toEqual([
       ['lesson:2026-10-08:1', '1교시 국어'],
       ['lesson:2026-10-08:2', '2교시 수학'],
-      ['lesson:2026-10-08:3', '3교시 (과목 없음) · 실험 준비'],
       ['lesson:2026-10-01:1', '1교시 국어'],
       ['lesson:2026-10-01:2', '2교시 수학'],
     ]);
-    expect(lessonCandidatesOf(src, { start: '2026-10-01', end: '2026-10-08' }, '실험').map((c) => c.id)).toEqual(['lesson:2026-10-08:3']);
+    expect(lessonCandidatesOf(src, { start: '2026-10-01', end: '2026-10-08' }, '실험')).toEqual([]);
+    expect(lessonCandidatesOf(src, { start: '2026-10-01', end: '2026-10-08' }, '수학').map((c) => c.id)).toEqual(['lesson:2026-10-08:2', 'lesson:2026-10-01:2']);
   });
 });
 

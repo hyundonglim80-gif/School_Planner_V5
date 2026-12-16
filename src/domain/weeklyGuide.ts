@@ -1,13 +1,11 @@
 // 주간학습안내 (V4 lib/weeklyGuide.ts) - 순수 셈. 재료는 계산한 수업 칸(domain/lessons - guideDaysOf), 화면은 features/weeklyGuide.
 //
-//   한 주(월~금)의 요일 × 교시 표: 과목 + 비고(준비물), 날마다 알림장 줄.
-//   P10-2: 수업 메모와 준비물이 '비고(준비물)' 한 칸이 되어 교시 칸에 함께 적는다 - 따로 모으던 '준비물' 줄은 같은 글이 두 번 나와 뺐다.
+//   한 주(월~금)의 요일 × 교시 표: 과목, 날마다 알림장 줄.
+//   P91-2(12-14 사용자): 수업 '비고'를 없애 교시 칸은 과목만(옛 P10-2 '과목 + 비고(준비물)' - 비고는 그 수업에 이은 메모로 옮겼다).
 //   인쇄(lib/print)와 표 복사(엑셀·한글·워드에 붙여넣기 - HTML 표와 탭 글 둘 다)에 같은 표를 쓴다.
 
 export interface GuidePeriod {
   subject: string;
-  /** 비고(준비물) */
-  note: string;
 }
 
 export interface GuideDay {
@@ -19,8 +17,6 @@ export interface GuideDay {
 }
 
 export interface GuideOptions {
-  /** 교시 칸에 비고(준비물) */
-  note: boolean;
   notices: boolean;
 }
 
@@ -73,17 +69,17 @@ export function weekRangeText(dates: string[]): string {
   return `${f(dates[0])} ~ ${f(dates[dates.length - 1])}`;
 }
 
-/** 계산한 수업 칸 → 교시 표 (과목·비고가 다 빈 교시는 뺀다). notices = 날짜 → 그날 알림장 줄 */
+/** 계산한 수업 칸 → 교시 표 (과목이 빈 교시는 뺀다). notices = 날짜 → 그날 알림장 줄 */
 export function guideDaysOf(
   dates: string[],
-  lessons: (date: string) => { cells: ReadonlyArray<{ n: number; subject: string; note: string }> },
+  lessons: (date: string) => { cells: ReadonlyArray<{ n: number; subject: string }> },
   notices: (date: string) => string[] = () => [],
 ): GuideDay[] {
   return dates.map((date) => {
     const periods: Record<number, GuidePeriod> = {};
     for (const c of lessons(date).cells) {
-      const p = { subject: c.subject.trim(), note: c.note.trim() };
-      if (p.subject || p.note) periods[c.n] = p;
+      const subject = c.subject.trim();
+      if (subject) periods[c.n] = { subject };
     }
     return { date, periods, notices: notices(date) };
   });
@@ -111,9 +107,7 @@ export function guideTable(days: GuideDay[], periodNames: string[], opts: GuideO
     rows.push([
       periodNames[n - 1] || `${n}교시`,
       ...days.map((d) => {
-        const p = d.periods[n];
-        if (!p) return '';
-        return [p.subject, opts.note ? p.note : ''].filter(Boolean).join('\n');
+        return d.periods[n]?.subject ?? '';
       }),
     ]);
   }
