@@ -21,8 +21,6 @@ import { isImageAttachment } from '../../domain/attachments';
 import { attachmentImageSrc } from '../../data/google/drive';
 import { openImageViewer } from '../../ui/imageViewerStore';
 import type { ItemDoc } from '../events/eventOps';
-import ClaudeRequestBadge from './ClaudeRequestBadge';
-import ClaudeRequestNote from './ClaudeRequestNote';
 import { bodyAfterHeading, noteHeading } from '../../domain/noteTitle';
 import EntryBody from './EntryBody';
 import { EntryStudents } from './StudentTags';
@@ -223,7 +221,6 @@ export default function EntryCard(props: EntryCardProps) {
             </span>
           )}
           {(item.studentIds?.length ?? 0) > 0 && <EntryStudents studentIds={item.studentIds ?? []} />}
-          <ClaudeRequestBadge itemId={item.id} />
           {/* 이은 항목 - 누르면 📑 연결된 데이터 */}
           {links > 0 && (
             <button
@@ -348,8 +345,6 @@ export default function EntryCard(props: EntryCardProps) {
             <EntryBody item={item} onToggleCheckLine={props.onToggleCheckLine} skipLine={heading.line} />
           </ScrollCap>
         ))}
-      {/* Claude 요청 결과 - 바꾼 것·바꾸지 않은 까닭 (10-19) */}
-      <ClaudeRequestNote itemId={item.id} short />
     </div>
   );
 }

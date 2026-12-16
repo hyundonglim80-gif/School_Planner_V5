@@ -1,5 +1,5 @@
 // '💾 백업 · 가져오기 · 보내기' 창 (P8-3 - MENU 2-3, V4 BackupModal·KeepImportModal·CalendarSyncModal·환경설정 가져오기를 한 창에).
-// 탭: 백업(JSON·CSV·되살리기·드라이브 자동 백업) / 가져오기(구글 Keep) / 보내기(구글 캘린더·구글 시트) / 정리(첨부 모으기). 탭을 바꿔도 적던 것이 남게 숨기기만 한다.
+// 탭: 백업(JSON·CSV·되살리기(= 가져오기)·드라이브 자동 백업) / 보내기(구글 캘린더·구글 시트) / 정리(첨부 모으기). 탭을 바꿔도 적던 것이 남게 숨기기만 한다.
 import { useEffect, useRef, useState } from 'react';
 import type { WindowProps } from '../../app/windows';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
@@ -7,14 +7,12 @@ import CalendarSyncSection from '../gcal/CalendarSyncSection';
 import BackupTab from './BackupTab';
 import type { BackupParams, BackupTabId } from './open';
 import CollectSection from './CollectSection';
-import KeepImportSection from './KeepImportSection';
 import SheetsSection from './SheetsSection';
 import { useTabTarget } from '../../app/keys';
 import { glyphText } from '../../ui/glyphText';
 
 const TABS: ReadonlyArray<{ id: BackupTabId; label: string }> = [
   { id: 'backup', label: '💾 백업' },
-  { id: 'import', label: '📥 가져오기' },
   { id: 'send', label: '📤 보내기' },
   { id: 'tidy', label: '🧹 정리' },
 ];
@@ -23,7 +21,7 @@ export default function BackupWindow({ params, close, raise }: WindowProps<Backu
   // 창 안 탭 단축키(P18-2) - 단축키 설정이 고르는 표시 + 키가 있으면 툴팁
   const tabTarget = useTabTarget();
   const [tab, setTab] = useState<BackupTabId>(params?.tab ?? 'backup');
-  // 열린 창을 탭을 정해 다시 열면 그 탭으로 (단축키 '구글 캘린더로 보내기', 백업 탭에 넣은 Keep 파일 등).
+  // 열린 창을 탭을 정해 다시 열면 그 탭으로 (단축키 '구글 캘린더로 보내기' 등). 구글 Keep 가져오기 탭은 P93-4에 걷었다.
   // 같은 탭으로 다시 열어도(그새 다른 탭을 눌렀어도) 넘어가게 탭 이름이 아니라 params를 견준다 - openWindow는 열 때마다 새 params
   const [asked, setAsked] = useState(params);
   if (params !== asked) {
@@ -60,9 +58,6 @@ export default function BackupWindow({ params, close, raise }: WindowProps<Backu
         </div>
         <div role="tabpanel" data-backup-panel="backup" hidden={tab !== 'backup'}>
           <BackupTab />
-        </div>
-        <div role="tabpanel" data-backup-panel="import" hidden={tab !== 'import'}>
-          <KeepImportSection />
         </div>
         <div role="tabpanel" data-backup-panel="send" hidden={tab !== 'send'}>
           <CalendarSyncSection />

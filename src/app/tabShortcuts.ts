@@ -42,7 +42,6 @@ export const TAB_SHORTCUTS: TabShortcut[] = [
   // '보내기' = 단축키 '구글 캘린더로 보내기'(ALIAS)
   ...tabsOf<Exclude<BackupTabId, 'send'>>('backup', '백업', [
     ['backup', '백업'],
-    ['import', '가져오기'],
     ['tidy', '정리'],
   ]),
   // '교사 유형' = 단축키 '교사 유형 바꾸기'(ALIAS)

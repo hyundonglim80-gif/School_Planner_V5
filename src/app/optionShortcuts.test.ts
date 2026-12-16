@@ -24,7 +24,7 @@ beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
   useLayoutPrefs.setState({ popupStyle: 'side', sideAt: 'right', fontSizes: {} });
-  useCommonSettings.setState({ alarmSound: 10, autoBackup: { ...DEFAULT_AUTO_BACKUP }, cvd: false, decor: 'off' });
+  useCommonSettings.setState({ alarmSound: 10, autoBackup: { ...DEFAULT_AUTO_BACKUP }, cvd: false });
   useNav.setState({ startupScope: 'last', enableScrollNav: false });
   setShortcutOverrides({});
   setTabShortcuts({});
@@ -47,32 +47,31 @@ describe('환경설정 값 단축키 (P28-2)', () => {
   });
 
   it('이름: 고르기 = 제목 → 값 · 켜기/끄기 = 제목 켜기 / 끄기 · 모르는 것은 없음(그대로 id)', () => {
-    expect(shortcutLabel('opt.decor.spring')).toBe('꾸미기 → 봄');
     expect(shortcutLabel('opt.alarmSound.-1')).toBe('알림 소리 → 확인할 때까지');
     expect(shortcutLabel('opt.autoBackupKeep.12')).toBe('자동 백업 남길 개수 → 최근 12개');
     expect(shortcutLabel('opt.contrast')).toBe('고대비 켜기 / 끄기');
     // 옛 글자 크기 단계 키(opt.fontScale.…)는 메모 요청 #145로 없어졌다 - 화면마다 %(단축키 글자 작게 / 크게 / 초기화)
-    for (const id of ['opt.alarmSound.7', 'opt.nothing', 'opt.contrast.x', 'opt.decor', 'opt.fontScale.lg', 'press.ab12'] as const) {
+    for (const id of ['opt.alarmSound.7', 'opt.nothing', 'opt.contrast.x', 'opt.alarmSound', 'opt.decor.spring', 'opt.fontScale.lg', 'press.ab12'] as const) {
       expect(customShortcutOf(id)).toBeUndefined();
       expect(isKnownShortcut(id)).toBe(false);
     }
     expect(shortcutLabel('opt.nothing')).toBe('opt.nothing');
-    expect(isKnownShortcut('opt.decor.spring')).toBe(true);
+    expect(isKnownShortcut('opt.alarmSound.30')).toBe(true);
     expect(isKnownShortcut('settings:notify')).toBe(true);
     expect(isKnownShortcut('search')).toBe(true);
   });
 
   it('고르기 키: 그 값으로 + 안내, 다시 누르면 앞 값 (번갈아)', () => {
-    expect(runCustomShortcut('opt.decor.spring')).toBe(true);
-    expect(useCommonSettings.getState().decor).toBe('spring');
-    expect(toast).toHaveBeenLastCalledWith('⚙️ 꾸미기: 봄');
-    useCommonSettings.setState({ decor: 'winter' });
-    runCustomShortcut('opt.decor.spring');
-    expect(useCommonSettings.getState().decor).toBe('spring');
-    // 앞 값 = 키로 바꾸기 전 값(겨울)
-    runCustomShortcut('opt.decor.spring');
-    expect(useCommonSettings.getState().decor).toBe('winter');
-    expect(toast).toHaveBeenLastCalledWith('⚙️ 꾸미기: 겨울');
+    expect(runCustomShortcut('opt.alarmSound.30')).toBe(true);
+    expect(useCommonSettings.getState().alarmSound).toBe(30);
+    expect(toast).toHaveBeenLastCalledWith('⚙️ 알림 소리: 30초');
+    useCommonSettings.setState({ alarmSound: 60 });
+    runCustomShortcut('opt.alarmSound.30');
+    expect(useCommonSettings.getState().alarmSound).toBe(30);
+    // 앞 값 = 키로 바꾸기 전 값(1분)
+    runCustomShortcut('opt.alarmSound.30');
+    expect(useCommonSettings.getState().alarmSound).toBe(60);
+    expect(toast).toHaveBeenLastCalledWith('⚙️ 알림 소리: 1분');
   });
 
   it('카드 열 키 (#206): 칸마다 그 열 수 - 다시 누르면 앞 값(자동), 다른 칸은 그대로', () => {

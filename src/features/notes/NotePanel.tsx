@@ -2,7 +2,7 @@
 //
 // - 어느 화면에서든 이 칸 하나로 새로 쓰고 고친다. 칸을 연 순간의 공간에 저장한다.
 // - 있는 메모는 먼저 **보기 칸**(11-09 사용자 요청 - 연결된 데이터 창처럼 내용만): 라벨 칩 = 완료, ☆, 📅 날짜(누르면 그날 하루 화면), 글(체크 줄은 눌러서 체크)·그림·파일·표,
-//   🔗 연결된 항목, Claude 대화. **✏️ 수정**을 누르면 아래의 수정 칸이 된다(한 번 수정 칸이 되면 같은 메모를 다시 열어도 수정 칸 - 적던 글이 숨지 않게).
+//   🔗 연결된 항목. **✏️ 수정**을 누르면 아래의 수정 칸이 된다(한 번 수정 칸이 되면 같은 메모를 다시 열어도 수정 칸 - 적던 글이 숨지 않게).
 //   곧바로 수정 칸 = 새 메모·params.edit(카드 ✏️·연결 창 ✏️ 수정·남은 글 목록). 보기 칸에 파일을 놓거나 '되살리기'를 누르면 수정 칸이 된다.
 // - 머리: 제목 · ☐ 완료 · ☆ 즐겨찾기(고치던 항목은 누르는 즉시 그 칸만 저장, 새 항목은 처음 저장 때 함께) · 📅 날짜 링크.
 //   날짜 칩 여러 개(+ 날짜 = 작은 달력, 칩 × = 그 날짜 빼기) - 그 날마다 하루 '메모' 칸에 보인다. 다 빼면 메모 화면에만(domain/noteDates).
@@ -46,11 +46,6 @@ import LinkPreviewCards from '../../ui/LinkPreviewCards';
 import PopoutButton from '../../ui/PopoutButton';
 import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
-import ClaudeAskButton from './ClaudeAskButton';
-import type { ChatComposerHandle } from '../chat/ChatComposer';
-import ClaudeFollowBox from './ClaudeFollowBox';
-import ClaudeThread from './ClaudeThread';
-import { useClaudeTagged, useClaudeThread } from './useClaudeThread';
 import LabelPicker from '../labels/LabelPicker';
 import { orderAfter } from '../events/eventOps';
 import { memoOrderBefore } from './noteOps';
@@ -72,7 +67,6 @@ import type { NotePanelParams } from './open';
 import NoteTemplateMenu, { NoteTemplateButton } from './NoteTemplateMenu';
 import { applyTemplate, formHasBody, type NoteTemplate } from '../../domain/noteTemplate';
 import { newId } from '../../data/id';
-import { LITE } from '../../data/lite';
 import { Glyph } from '../../ui/Icon';
 
 /** 빈 글 칸에만 보인다 - 치면 사라져 자리를 차지하지 않는다(P50-2: 늘 보이던 안내 줄을 걷고 짧게 여기로).
@@ -92,9 +86,6 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   const status = useMirrorStatus('items', sid);
   const tree = useLabelTree('note', sid);
   const personal = sid.startsWith('u_');
-  const claude = useClaudeThread(sid, item);
-  const claudeTagged = useClaudeTagged(sid, item);
-  const claudeBox = useRef<ChatComposerHandle>(null);
   // 보기 칸 / 수정 칸 (11-09). 한 번 수정 칸이 되면 그대로 - 같은 메모를 다시 열어(params가 바뀌어) 보기 칸으로 돌아가면 적던 글이 숨는다
   const [editMode, setEditMode] = useState(() => !isEditing || !!params.edit);
   if (params.edit && !editMode) setEditMode(true);
@@ -731,7 +722,6 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                 <Glyph e="📑" /> 연결된 항목 {item.linkIds?.length}개 보기
               </button>
             )}
-            {claude && claude.turns.length > 0 && <ClaudeThread turns={claude.turns} onRefill={claudeTagged ? (text) => claudeBox.current?.fill(text) : undefined} />}
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-6" data-scroll-lock>
@@ -1001,13 +991,9 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
               )}
             </div>
 
-            {/* Claude와 주고받은 글 - 바꾼 것·바꾸지 않은 까닭을 다 (10-19 → P23 말풍선) */}
-            {claude && claude.turns.length > 0 && <ClaudeThread turns={claude.turns} onRefill={claudeTagged ? (text) => claudeBox.current?.fill(text) : undefined} />}
           </div>
         )}
 
-        {/* 이어서 요청 - 늘 보이게 스크롤 칸 밖 (P23). 턴을 받은 뒤에(앞 요청을 알아야 한다), 라벨을 떼면 지난 대화만 남는다 */}
-        {item && claude && claude.turns.length > 0 && claudeTagged && <ClaudeFollowBox ref={claudeBox} sid={sid} item={item} busy={claude.busy} />}
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50/50">
           {isEditing && item ? (
             <div className="flex items-center gap-2">
@@ -1020,8 +1006,6 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
               >
                 삭제
               </button>
-              {/* 🤖 Claude 요청은 서버 기능 - SPL5(라이트)에는 없다 (P66-2) */}
-              {personal && !LITE && <ClaudeAskButton sid={sid} item={item} dirty={!untouched || saving} />}
             </div>
           ) : (
             <div />
