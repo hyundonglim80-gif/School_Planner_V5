@@ -11,7 +11,7 @@ import { setScreenPref, useScreenPrefs } from '../../app/screenPrefs';
 import { setCardCols, useCardCols } from '../../app/cardCols';
 import { CARD_COLS_OPTIONS, CARD_COLS_PANES, MEMO_NAV_OPTIONS, ORDER_ARROWS_OPTIONS, POPUP_STYLE_OPTIONS, STARTUP_OPTIONS, WEEK_START_OPTIONS, WEEK_LESSONS_OPTIONS, MONTH_LESSONS_OPTIONS } from '../../app/optionShortcuts';
 import { setCommonSetting, useCommonSettings } from '../../app/prefs';
-import { ChoiceRow, Choices, Section, ToggleRow } from './parts';
+import { AdvancedFold, ChoiceRow, Choices, Section, ToggleRow } from './parts';
 
 const POPUP_STYLE_DESC: Record<'pc' | 'mobile', string> = {
   pc: '오른쪽·왼쪽 칸 = 화면을 나눠 그쪽에 · 팝업창 = 창마다 브라우저 새 창(다른 모니터로 옮길 수 있고 자리·크기는 창마다 기억)',
@@ -76,80 +76,6 @@ export default function LayoutTab() {
         />
       </Section>
 
-
-      {/* P59-2 - 달력 모양. 한 주의 시작은 계정에 하나(사람을 따른다) - 한눈에 작은 달력·주간은 늘 월요일 */}
-      <Section id="calendarLayout" title="달력">
-        <ChoiceRow
-          saved="all"
-          label="한 주의 시작"
-          hint="월간·년간·📅 작은 달력 (주간·한눈에는 늘 월요일)"
-          name="weekStart"
-          option="weekStart"
-          value={weekStart}
-          onChange={(v) => setCommonSetting('weekStart', v)}
-          options={WEEK_START_OPTIONS}
-        />
-        <ToggleRow
-          id="monthFit"
-          option="monthFit"
-          saved="split"
-          label="월간 칸을 화면 높이에 맞추기"
-          hint="달력 아래가 비지 않게 주마다 칸을 늘립니다"
-          checked={screen.monthFit}
-          onChange={(v) => setScreenPref('monthFit', v)}
-        />
-        <ChoiceRow
-          saved="split"
-          label="주간 수업"
-          hint="주간·한눈에 요일 칸 - 머리줄 '수업'을 켠 때의 모양"
-          name="weekLessons"
-          option="weekLessons"
-          value={screen.weekLessons}
-          onChange={(v) => setScreenPref('weekLessons', v)}
-          options={WEEK_LESSONS_OPTIONS}
-        />
-        <ChoiceRow
-          saved="split"
-          label="월간 수업"
-          name="monthLessons"
-          option="monthLessons"
-          value={screen.monthLessons}
-          onChange={(v) => setScreenPref('monthLessons', v)}
-          options={MONTH_LESSONS_OPTIONS}
-        />
-      </Section>
-
-      {/* #206 - 카드로 볼 때 한 줄의 카드 수, 칸마다 (목록 ☰은 늘 한 줄에 하나) · 자동 = 고르기 전 모습 · PC·휴대폰 모두, 이 기기에만 */}
-      <Section id="cardCols" title="카드 열" saved="device" desc="카드로 볼 때 한 줄의 카드 수 - 자동은 휴대폰 2열, PC는 수업·일정 1열·메모 2~4열(칸 폭에 따라)">
-        {CARD_COLS_PANES.map(({ key, label }) => (
-          <ChoiceRow key={key} label={label} name={key} option={key} value={cardCols[key]} onChange={(v) => setCardCols(key, v)} options={CARD_COLS_OPTIONS} />
-        ))}
-      </Section>
-
-      {/* P59-1 - 휴대폰(손가락 화면)에서만 듣는 것. 고르지 않으면 P59 전 모습 */}
-      {device === 'mobile' && (
-        <Section id="phoneCards" title="휴대폰 카드·메모" saved="split">
-          <ChoiceRow
-            label="카드 차례 단추 (▲▼)"
-            hint="⇅ 누를 때만 = 칸 머리 ⇅를 누르면 그 칸 카드에 섭니다"
-            name="orderArrows"
-            option="orderArrows"
-            value={screen.orderArrows}
-            onChange={(v) => setScreenPref('orderArrows', v)}
-            options={ORDER_ARROWS_OPTIONS}
-          />
-          <ChoiceRow
-            label="메모 화면 라벨 칸"
-            name="memoNavAt"
-            option="memoNavAt"
-            value={screen.memoNavAt}
-            onChange={(v) => setScreenPref('memoNavAt', v)}
-            options={MEMO_NAV_OPTIONS}
-          />
-          <ToggleRow id="cardTime" option="cardTime" label="메모 카드에 쓴 시각" checked={screen.cardTime} onChange={(v) => setScreenPref('cardTime', v)} />
-        </Section>
-      )}
-
       <Section
         id="popupStyle"
         title="창 위치"
@@ -163,6 +89,81 @@ export default function LayoutTab() {
         <Choices name="startupScope" option="startupScope" value={nav.startupScope} onChange={setStartupScope} options={STARTUP_OPTIONS} />
       </Section>
 
+      {/* P93-7 - 처음엔 자주 바꾸는 것(화면 표시·창 위치·시작 화면)만, 나머지는 고급 */}
+      <AdvancedFold names={`달력 · 카드 열${device === 'mobile' ? ' · 휴대폰 카드·메모' : ''}`}>
+        {/* P59-2 - 달력 모양. 한 주의 시작은 계정에 하나(사람을 따른다) - 한눈에 작은 달력·주간은 늘 월요일 */}
+        <Section id="calendarLayout" title="달력">
+          <ChoiceRow
+            saved="all"
+            label="한 주의 시작"
+            hint="월간·년간·📅 작은 달력 (주간·한눈에는 늘 월요일)"
+            name="weekStart"
+            option="weekStart"
+            value={weekStart}
+            onChange={(v) => setCommonSetting('weekStart', v)}
+            options={WEEK_START_OPTIONS}
+          />
+          <ToggleRow
+            id="monthFit"
+            option="monthFit"
+            saved="split"
+            label="월간 칸을 화면 높이에 맞추기"
+            hint="달력 아래가 비지 않게 주마다 칸을 늘립니다"
+            checked={screen.monthFit}
+            onChange={(v) => setScreenPref('monthFit', v)}
+          />
+          <ChoiceRow
+            saved="split"
+            label="주간 수업"
+            hint="주간·한눈에 요일 칸 - 머리줄 '수업'을 켠 때의 모양"
+            name="weekLessons"
+            option="weekLessons"
+            value={screen.weekLessons}
+            onChange={(v) => setScreenPref('weekLessons', v)}
+            options={WEEK_LESSONS_OPTIONS}
+          />
+          <ChoiceRow
+            saved="split"
+            label="월간 수업"
+            name="monthLessons"
+            option="monthLessons"
+            value={screen.monthLessons}
+            onChange={(v) => setScreenPref('monthLessons', v)}
+            options={MONTH_LESSONS_OPTIONS}
+          />
+        </Section>
+
+        {/* #206 - 카드로 볼 때 한 줄의 카드 수, 칸마다 (목록 ☰은 늘 한 줄에 하나) · 자동 = 고르기 전 모습 · PC·휴대폰 모두, 이 기기에만 */}
+        <Section id="cardCols" title="카드 열" saved="device" desc="카드로 볼 때 한 줄의 카드 수 - 자동은 휴대폰 2열, PC는 수업·일정 1열·메모 2~4열(칸 폭에 따라)">
+          {CARD_COLS_PANES.map(({ key, label }) => (
+            <ChoiceRow key={key} label={label} name={key} option={key} value={cardCols[key]} onChange={(v) => setCardCols(key, v)} options={CARD_COLS_OPTIONS} />
+          ))}
+        </Section>
+
+        {/* P59-1 - 휴대폰(손가락 화면)에서만 듣는 것. 고르지 않으면 P59 전 모습 */}
+        {device === 'mobile' && (
+          <Section id="phoneCards" title="휴대폰 카드·메모" saved="split">
+            <ChoiceRow
+              label="카드 차례 단추 (▲▼)"
+              hint="⇅ 누를 때만 = 칸 머리 ⇅를 누르면 그 칸 카드에 섭니다"
+              name="orderArrows"
+              option="orderArrows"
+              value={screen.orderArrows}
+              onChange={(v) => setScreenPref('orderArrows', v)}
+              options={ORDER_ARROWS_OPTIONS}
+            />
+            <ChoiceRow
+              label="메모 화면 라벨 칸"
+              name="memoNavAt"
+              option="memoNavAt"
+              value={screen.memoNavAt}
+              onChange={(v) => setScreenPref('memoNavAt', v)}
+              options={MEMO_NAV_OPTIONS}
+            />
+            <ToggleRow id="cardTime" option="cardTime" label="메모 카드에 쓴 시각" checked={screen.cardTime} onChange={(v) => setScreenPref('cardTime', v)} />
+          </Section>
+        )}
+      </AdvancedFold>
     </div>
   );
 }

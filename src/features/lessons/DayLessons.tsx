@@ -97,6 +97,8 @@ const CARD_LOOK = {
   phone: { grid: 'grid-cols-2 gap-2 sm:grid-cols-1 sm:gap-3', row: 'flex-wrap gap-y-1 sm:flex-nowrap', gap: 'gap-1.5 sm:gap-3', pad: 'px-2 py-2.5 sm:px-3.5 sm:py-3.5', padShort: 'px-2 py-2 sm:px-3.5', slot: 'min-w-0 sm:shrink-0' },
   narrow: { grid: 'gap-2 pointer-fine:gap-x-3', row: 'flex-wrap gap-y-1', gap: 'gap-1.5', pad: 'px-2 py-2.5', padShort: 'px-2 py-2', slot: 'min-w-0' },
 } as const;
+/** 수업 머리 단추 글 - 좁은 칸(휴대폰 · 37.5rem 아래)은 그림만 한 줄 (P93-7 - 다섯 단추가 두 줄을 차지해 첫 화면에 수업 카드가 덜 보였다. 이름은 title·aria-label) */
+const NARROW_HIDE = 'hidden @min-[37.5rem]:inline';
 /** 지난 시간을 거슬러 찾는 날 수 */
 const PREV_LOOKBACK_DAYS = 60;
 
@@ -156,6 +158,8 @@ export default function DayLessons({ date }: { date: string }) {
   const recent = isClassUnit ? cachedSubjects(src, addDays(date, -PREV_LOOKBACK_DAYS), date) : null;
   // 진도는 개인 공간 수업으로 센다 - 그룹 공간에서는 겹치지 않는다
   const { marks } = useProgressMarks(date);
+  // PC 자동 열에서 진도가 없는 날은 두 열 (P93-7 - 과목만 있는 교시가 칸 폭 전체를 한 줄씩 써 오른쪽이 비었다). 교과 모드는 지난 시간 줄이 붙어 그대로
+  const roomy = cardCols === 0 && !list && !isMobile && !isClassUnit && view.cells.every((c) => !marks[slotId(date, c.n)]);
   const personalSid = usePersonalSpaceId();
   const inPersonal = !!sid && sid === personalSid;
   // 교시마다 조사표 수 (📊n - P7-4)
@@ -172,6 +176,10 @@ export default function DayLessons({ date }: { date: string }) {
   const homeroomClass = preset === 'subjectHomeroom' ? classes.find((k) => k.year === schoolYear && classLabelOf(k) === normalizeSlotText(mode.homeroomClass)) : undefined;
 
   const cellOf = (n: number) => view.cells.find((c) => c.n === n);
+  // 시간표가 없는 날 (P93-7 - '과목 미등록' 여섯 줄 대신 한 줄 안내): 쉬는 날이 아니고, 그날 시간표가 없고, 어느 교시에도 적은 것이 없다
+  const noTimetable = !view.off && !view.timetable && view.cells.every((c) => !c.subject && !c.linkIds.length && !c.attachments.length);
+  const [blankShownFor, setBlankShownFor] = useState<string | null>(null);
+  const blankFolded = noTimetable && blankShownFor !== date;
 
   /** 교시를 누르면 오른쪽 칸에서 고친다 (일정·메모와 같게) - 칸을 연 순간의 공간·날짜에 저장 */
   const startEdit = (c: LessonCell) => {
@@ -238,8 +246,9 @@ export default function DayLessons({ date }: { date: string }) {
               bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
             }`}
             title="수업 종 - 교시 시작·끝 시각에 종을 울립니다"
+            aria-label="수업 종"
           >
-            <Glyph e={bell.enabled ? '🔔' : '🔕'} /> 종
+            <Glyph e={bell.enabled ? '🔔' : '🔕'} /> <span className={NARROW_HIDE}>종</span>
           </button>
           {offText && (
             <span data-lessons-off={view.off} className="whitespace-nowrap text-2xs font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100" title="이날은 시간표 수업이 없습니다 (그날 따로 적은 과목은 보입니다)">
@@ -254,9 +263,11 @@ export default function DayLessons({ date }: { date: string }) {
                 data-lessons-tool={d.id}
                 {...(isShortcutId(d.id) ? shortcutTarget(d.id) : {})}
                 onClick={() => openWindow(d.id, { date, ...(sid ? { sid } : {}) })}
+                title={d.title}
+                aria-label={d.title}
                 className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
               >
-                <Glyph e={d.icon} /> {d.title}
+                <Glyph e={d.icon} /> <span className={NARROW_HIDE}>{d.title}</span>
               </button>
             ))}
           {!collapsed && showHomeroomTools && inPersonal && (
@@ -266,9 +277,10 @@ export default function DayLessons({ date }: { date: string }) {
               {...shortcutTarget('drawStudent')}
               onClick={() => openSeating({ draw: true, classId: homeroomClass?.id })}
               title="발표자 뽑기 - 자리표가 뽑기 칸을 펴서 열립니다"
+              aria-label="뽑기"
               className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
-              <Glyph e="🎯" /> 뽑기
+              <Glyph e="🎯" /> <span className={NARROW_HIDE}>뽑기</span>
             </button>
           )}
           {!collapsed && (
@@ -337,8 +349,19 @@ export default function DayLessons({ date }: { date: string }) {
           수업을 받는 중…
         </p>
       )}
-      {!collapsed && !loading && (
-        <div ref={gridRef} className={`grid ${gridClass}`}>
+      {!collapsed && !loading && blankFolded && (
+        <div data-lessons-no-timetable className="flex flex-wrap items-center gap-2 py-2 text-xs text-slate-500">
+          <span>이날은 시간표가 없습니다.</span>
+          <button type="button" data-lessons-add-timetable onClick={() => openWindow('timetable')} className={`tap-area px-2.5 py-1 rounded-lg text-xs font-bold ${BTN_SUB} cursor-pointer`}>
+            <Glyph e="⏰" /> 시간표 넣기
+          </button>
+          <button type="button" data-lessons-show-blank onClick={() => setBlankShownFor(date)} title="이날만 과목을 적을 교시 칸을 펼칩니다" className="tap-area px-1.5 py-1 rounded-lg text-xs font-bold text-slate-500 hover:text-primary cursor-pointer">
+            이날만 적기
+          </button>
+        </div>
+      )}
+      {!collapsed && !loading && !blankFolded && (
+        <div ref={gridRef} data-lessons-roomy={roomy || undefined} className={`grid ${roomy ? 'grid-cols-1 gap-3 @min-[37.5rem]:grid-cols-2' : gridClass}`}>
           {view.cells.map((c) => {
             const n = c.n;
             const subjectTone = subjectColor(c.subject);

@@ -100,9 +100,9 @@ export default function SecondRow() {
               onClick={() => setToggle(t.key, !on)}
               title={withShortcut(`${t.label} ${on ? '숨기기' : '보이기'}`, t.shortcut)}
               className={`px-1.5 py-0.5 text-2xs sm:px-3 sm:py-1 sm:text-xs rounded-lg font-bold border transition-all whitespace-nowrap ${
-                // 켜짐 = 흰 바탕 + 강조색 글·테(P53-1 - 꽉 찬 파랑 셋이 화면에서 내용보다 먼저 눈에 들어왔다), 꺼짐 = 회색·줄긋기 그대로.
+                // 켜짐 = 옅은 강조 바탕(고르기 켜짐 PICK_ON과 같은 색 - P93-7: 흰 바탕 테두리만이라 켜짐·꺼짐이 잘 갈리지 않았다, 꽉 찬 파랑은 P53-1이 뺐다), 꺼짐 = 흰 바탕·점선 테·줄긋기.
                 // 바탕은 불투명하게 - 비치는 옅은 바탕(bg-primary/10)은 꾸미기 띠(P93-4에 걷었다) 위에서 글 대비가 2.1~3.6:1로 떨어졌다
-                on ? 'bg-white text-primary border-primary/50' : 'bg-white text-slate-500 border-slate-200 line-through decoration-slate-300'
+                on ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-white text-slate-500 border-slate-200 border-dashed line-through decoration-slate-300'
               }`}
             >
               {t.label}

@@ -177,6 +177,15 @@ export async function newPage(browser, { width = 1400, height = 900, ...context 
   await ctx.addInitScript(() => {
     window.__appModule = (path) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => new URL(n).pathname === path) ?? path;
   });
+  // 환경설정 고급 구역은 펼친 채로 (P93-7 - 점검들이 고급 구역의 줄을 누른다. 접힌 모양은 inspect-settings가 지우고 본다)
+  // 앱 파일 미리 보기(inspect-lite 4178)는 빼다: 맨 위 index.html이 'sp5'로 시작하는 기억을 SP5를 쓴 흔적으로 읽어 처음 오는 기기를 SPL5로 보내지 않는다
+  await ctx.addInitScript(() => {
+    try {
+      if (location.port !== '4178' && localStorage.getItem('sp5-settings-advanced') === null) localStorage.setItem('sp5-settings-advanced', '1');
+    } catch {
+      /* about:blank 등 */
+    }
+  });
   if (FAKE_SHIFT) await ctx.addInitScript(`(${shiftDate})(${FAKE_SHIFT})`);
   const page = await ctx.newPage();
   trackPage(page);

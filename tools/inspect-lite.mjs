@@ -19,6 +19,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
+/** 수업 칸이 섰다 = 교시 카드 또는 시간표가 없는 날 한 줄 안내 (P93-7) */
+const LESSONS_SHOWN = '[data-lesson-card], [data-lessons-no-timetable]';
 
 const BASE = '/lite/'; // vite.config LITE_BASE (P84 - SP5 사이트 안)
 const LITE_SITE = process.env.LITE_SITE || `http://localhost:5176${BASE}`;
@@ -80,7 +82,7 @@ try {
   const A = await litePage(browser);
   const { page, ctx } = A;
   r.check(await openLite(page), '로그인 화면 없이 곧바로 하루 화면');
-  r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다');
+  r.check(await waitFor(page.locator(LESSONS_SHOWN).first(), 15000), '수업 칸이 뜬다');
   r.check(await page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'sp5-mirror-lite')), "기기 사본 'sp5-mirror-lite'를 연다");
 
   r.section("처음 여는 기기 '어떻게 시작할까요?' (P89-1)");
@@ -168,6 +170,9 @@ try {
     "SPL5 자료가 있는 기기 = '어떻게 시작할까요?'를 묻지 않고 고른 것으로 (P89-1)",
   );
 
+  // 시간표가 없는 새 기기 = '이날만 적기'로 교시 칸을 편다 (P93-7)
+  await page.locator(LESSONS_SHOWN).first().waitFor({ timeout: 30000 });
+  if (await page.locator('[data-lessons-show-blank]').count()) await page.locator('[data-lessons-show-blank]').click();
   await page.locator(sel('lesson-card', 1)).click();
   const lp = page.locator(sel('lesson-panel'));
   r.check(await waitFor(lp), '1교시 → 수정 칸');
@@ -412,7 +417,7 @@ async function checkBuilt() {
   r.check(first.pathname === BASE && first.hash === `#/day/${DAY}`, `SPL5 자리로 넘어간다 · 주소 뒤 # 그대로 (${first.pathname}${first.hash})`);
   r.check((await page.locator(sel('app-name')).getAttribute('data-app-name')) === 'SPL5', '머리줄 SPL5');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-app'))) === 'lite', "이 기기 기억 'lite'");
-  r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 /lite/에서 받는다)');
+  r.check(await waitFor(page.locator(LESSONS_SHOWN).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 /lite/에서 받는다)');
   r.check(await waitFor(page.locator(sel('lite-welcome')), 10000), "'어떻게 시작할까요?' 창 - 나눠 받는 조각도 /lite/에서 (P89-1)");
   r.check((await page.locator(sel('lite-welcome-sp5')).getAttribute('href')) === '/?sp5', "🔑 SP5 계정이 있어요 = 맨 위 '/?sp5'");
   const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '');
@@ -485,7 +490,7 @@ async function checkBuilt() {
   r.check(await waitFor(page.locator(sel('session', 'signed-in')), 20000), '인터넷이 끊긴 채 맨 위 주소를 열어도 SPL5가 열린다');
   await page.reload().catch(() => {});
   r.check(await waitFor(page.locator(sel('session', 'signed-in')), 20000), '끊긴 채 /lite/ 다시 열기');
-  r.check(await waitFor(page.locator(sel('lesson-card')).first(), 15000), '끊긴 채 수업 칸');
+  r.check(await waitFor(page.locator(LESSONS_SHOWN).first(), 15000), '끊긴 채 수업 칸');
   await ctx.setOffline(false);
 
   const violations = await page.evaluate(() => window.__csp);

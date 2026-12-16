@@ -181,7 +181,7 @@ try {
   r.check(await waitFor(card3), '학생 칸 = 3 박세나');
   await card3.locator(sel('seat-att-kind', 'late')).click();
   let att = await serverUntil(attDoc, (d) => d?.records?.a3?.kind === 'late');
-  r.check(same(att?.records?.a3, { kind: 'late', reason: 'sick' }) && att?.classId === CLASS_ID, '지각 = 출석부 문서의 그 학생 칸 (질병)');
+  r.check(same(att?.records?.a3, { kind: 'late', reason: 'sick', paper: false }) && att?.classId === CLASS_ID, '지각 = 출석부 문서의 그 학생 칸 (질병 · 서류 안 받음 - P93-3)');
   await card3.locator(sel('seat-att-period', 2)).click();
   att = await serverUntil(attDoc, (d) => d?.records?.a3?.periods?.length === 1);
   r.check(same(att?.records?.a3?.periods, [2]), '교시 2');

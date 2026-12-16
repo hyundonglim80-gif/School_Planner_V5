@@ -58,11 +58,15 @@ describe('하루 수업 칸 - 받는 중 (P32-2)', () => {
     expect(q('[data-lesson-card="1"] [data-lesson-subject]')?.dataset.lessonSubject).toBe('국어');
   });
 
-  it('둘 다 서버에서 받았는데 없으면(처음 쓰는 사람) 지금처럼 빈 교시', () => {
+  it('둘 다 서버에서 받았는데 없으면(처음 쓰는 사람) 한 줄 안내 - 이날만 적기를 누르면 빈 교시 (P93-7)', () => {
     seed('timetables', 'live');
     seed('lessonDays', 'live');
     render(<DayLessons date={DAY} />);
     expect(q('[data-lessons-loading]')).toBeNull();
+    expect(q('[data-lessons-no-timetable]')).not.toBeNull();
+    expect(qa('[data-lesson-card]').length).toBe(0);
+    act(() => (q('[data-lessons-show-blank]') as HTMLButtonElement).click());
+    expect(q('[data-lessons-no-timetable]')).toBeNull();
     expect(qa('[data-lesson-card]').length).toBeGreaterThan(0);
     expect(q('[data-lesson-card="1"]')?.textContent).toContain('과목 미등록');
   });
@@ -108,7 +112,9 @@ describe('하루 수업 칸 - 카드 열 · 목록 줄 펴기 (#206)', () => {
     seed('lessonDays', 'live');
     try {
       render(<DayLessons date={DAY} />);
-      expect(grid()).toContain('grid-cols-2 gap-2 sm:grid-cols-1');
+      // PC(시험 창 폭) 자동 + 진도 없는 날 = 칸이 넓으면 두 열 (P93-7)
+      expect(grid()).toContain('grid-cols-1 gap-3 @min-[37.5rem]:grid-cols-2');
+      expect(q('[data-lessons-roomy]')).not.toBeNull();
       const firstRow = () => q('[data-lesson-card="1"] [data-lesson-subject]')!.parentElement!.className;
       expect(firstRow()).toContain('flex-wrap gap-y-1 sm:flex-nowrap');
       act(() => setCardCols('lessonCols', 3));
