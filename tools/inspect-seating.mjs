@@ -460,6 +460,22 @@ try {
   await phone.page.evaluate(() => localStorage.removeItem('sp5-photo-size'));
   r.check(phone.errors.length === 0, '휴대폰 화면 오류 없음', phone.errors.join(' | '));
   await phone.page.context().close();
+  // 손가락으로 쓰는 넓은 화면(태블릿 가로·교실 전자칠판 - P93-1): 폭은 PC만 한데 올릴 마우스가 없다 → 휴대폰처럼 ⋯ 메뉴, 떠 있는 묶음은 없다
+  const tab = await newPage(browser, { width: 1280, height: 800, isMobile: true, hasTouch: true });
+  await open(tab.page, `#/day/${D3}`, { as: 3 });
+  r.check(await tab.page.evaluate(() => matchMedia('(pointer: coarse)').matches), '태블릿 흉내 = 손가락 화면 (pointer: coarse)');
+  const tabCard = tab.page.locator(sel('lesson-card', 3));
+  r.check(await waitFor(tabCard, 10000), '태블릿 하루 화면 3교시 카드');
+  r.check(!(await tabCard.locator(sel('lesson-tools', 3)).isVisible()), '태블릿 카드에는 떠 있는 묶음이 없다 (올릴 마우스가 없다)');
+  const tabMenuBtn = tabCard.locator(sel('lesson-menu-open', 3));
+  r.check(await tabMenuBtn.isVisible(), '태블릿 카드에 ⋯ 도구 단추 (휴대폰과 같다)');
+  await tabMenuBtn.tap();
+  const tabMenu = tabCard.locator(sel('lesson-menu', 3));
+  r.check(await waitFor(tabMenu, 3000), '태블릿 ⋯를 누르면 카드 안에 도구 메뉴');
+  const tabItems = await tabMenu.locator('[data-lesson-menu-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-lesson-menu-item')).join());
+  r.check(tabItems.endsWith('photos,link'), `태블릿 메뉴 = 휴대폰과 같은 단추 (${tabItems})`);
+  r.check(tab.errors.length === 0, '태블릿 화면 오류 없음', tab.errors.join(' | '));
+  await tab.page.context().close();
   r.check(p3.errors.length === 0, '화면 오류 없음', p3.errors.join(' | '));
 } catch (e) {
   r.bad(`점검이 멈췄다: ${e?.stack ?? e}`);

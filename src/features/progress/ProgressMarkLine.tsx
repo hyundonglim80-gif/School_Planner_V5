@@ -142,7 +142,7 @@ export default function ProgressMarkLine({ mark, date, period, alwaysShowAction 
           </button>
         )}
         {!(narrow && floating) && (
-          <span data-progress-actions className={floating ? `${FLOAT_LINE} ${hasLinks ? 'sm:mr-1' : 'sm:-mr-1'}` : 'flex items-center gap-2'}>
+          <span data-progress-actions className={floating ? `${FLOAT_LINE} ${hasLinks ? 'sm:pointer-fine:mr-1' : 'sm:pointer-fine:-mr-1'}` : 'flex items-center gap-2'}>
             {!mark.bumped && sid && mark.row !== null && (
               <button
                 type="button"

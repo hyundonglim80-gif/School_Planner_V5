@@ -2,7 +2,8 @@
 //   - 마우스를 카드에 올리거나 키보드 초점이 그 단추에 들 때만 보이고, 숨어 있는 동안 **자리를 차지하지 않는다**(카드 오른쪽 위에 뜬다 - 일정·메모 카드는 위 테두리에 걸쳐, P57-3).
 //     예전에는 안 보이는 단추가 자리를 차지해 좁은 칸(한눈에 오른쪽 하루 칸 277px)에서 수업 카드 첫 줄의 절반이 빈칸이었다(11-17 PC 확인).
 //   - 바탕을 깔아 그 밑 글을 덮는다(올린 동안만).
-//   - 휴대폰(sm 아래)에는 없다 - 마우스가 없으니 카드를 눌러 연 수정 칸에서 같은 단추를 누른다. 숫자·요약이 적힌 단추(📊 2·출결 요약·📑 n)는 이 묶음에 넣지 않고 카드에 늘 둔다.
+//   - 휴대폰(sm 아래)과 손가락 화면(pointer: coarse - 태블릿·교실 전자칠판, P93-1)에는 없다 - 마우스가 없으니 카드를 눌러 연 수정 칸(수업은 카드 ⋯ 메뉴)에서 같은 단추를 누른다.
+//     예전에는 폭(sm)만 보아 넓은 손가락 화면에서는 올릴 마우스가 없는데 묶음이 숨은 채 자리에 있었다(12-16 교사 관점 점검). 숫자·요약이 적힌 단추(📊 2·출결 요약·📑 n)는 이 묶음에 넣지 않고 카드에 늘 둔다.
 //   - 숨어도 DOM에 있다(opacity) - 단추 대신 누르기 단축키가 `data-*`로 찾아 누르고(CLAUDE.md 3장), Tab 차례도 그대로다.
 /**
  * 카드 왼쪽 ▲▼ 순서 단추 묶음 (P53-1): 마우스 화면(pointer: fine)에서는 카드에 올렸을 때·키보드 초점이 들 때만 보인다 - 카드마다 늘 보이던 ▲▼가
@@ -33,7 +34,7 @@ export const ORDER_ARROWS_EDGE_HEAD = `${ORDER_ARROWS_EDGE_BASE} pointer-fine:to
 
 // 떠 있는 묶음의 바탕은 불투명(P58-1 - 덮은 글이 비치지 않게. 어두운 화면의 bg-white는 카드 바탕색)
 const FLOAT_BASE =
-  'hidden sm:flex items-center gap-0.5 absolute z-10 px-0.5 rounded-lg border border-slate-200 bg-white shadow-xs opacity-0 transition-opacity group-hover:opacity-100 has-[:focus-visible]:opacity-100';
+  'hidden sm:pointer-fine:flex items-center gap-0.5 absolute z-10 px-0.5 rounded-lg border border-slate-200 bg-white shadow-xs opacity-0 transition-opacity group-hover:opacity-100 has-[:focus-visible]:opacity-100';
 
 /**
  * 일정·메모 카드의 떠 있는 묶음 (P57-3): 카드 **위 테두리에 걸쳐** 오른쪽에 뜬다(수업 카드 ▲▼가 왼쪽 테두리에 걸친 것과 같은 꼴 - P58-1).
@@ -60,7 +61,7 @@ export const FLOAT_TOOLS_LIST = `${FLOAT_BASE} top-1/2 -translate-y-1/2 right-1.
  * 부르는 쪽은 줄 끝 묶음(relative - 늘 보이는 🔗 n이 든다)에 넣는다 - 그 왼쪽(right-full)에 떠서 🔗 n을 덮지 않는다.
  * 🔗 n이 없으면 그 묶음 폭이 0이라 w-max가 없으면 글이 묶음 밖으로 넘친다(11-23 그림 - '이 교시 밀기'가 칸 밖으로).
  * 오른쪽 끝은 부르는 쪽이 정한다(🔗 n이 있으면 sm:mr-1 - 덮지 않게, 없으면 sm:-mr-1 - 수업 카드 위 묶음과 끝을 맞춘다).
- * 휴대폰은 흐름 안에 늘 보인다(올릴 마우스가 없다).
+ * 휴대폰·손가락 화면(P93-1)은 흐름 안에 늘 보인다(올릴 마우스가 없다).
  */
 export const FLOAT_LINE =
-  'flex items-center gap-2 sm:absolute sm:right-full sm:w-max sm:-top-1 sm:z-10 sm:gap-0.5 sm:p-0.5 sm:rounded-lg sm:border sm:border-slate-200 sm:bg-white sm:shadow-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:has-[:focus-visible]:opacity-100';
+  'flex items-center gap-2 sm:pointer-fine:absolute sm:pointer-fine:right-full sm:pointer-fine:w-max sm:pointer-fine:-top-1 sm:pointer-fine:z-10 sm:pointer-fine:gap-0.5 sm:pointer-fine:p-0.5 sm:pointer-fine:rounded-lg sm:pointer-fine:border sm:pointer-fine:border-slate-200 sm:pointer-fine:bg-white sm:pointer-fine:shadow-xs sm:pointer-fine:opacity-0 sm:pointer-fine:transition-opacity sm:pointer-fine:group-hover:opacity-100 sm:pointer-fine:has-[:focus-visible]:opacity-100';
