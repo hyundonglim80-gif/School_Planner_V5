@@ -27,8 +27,8 @@ import { LiteRunners } from './LiteRunners';
 import { ServerRunners } from './ServerRunners';
 import { useWeekShortcuts } from '../features/week/prefs';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
-import { useClipboardCapture } from '../features/clipboard/capture';
-import ClipboardColumn from '../features/clipboard/ClipboardColumn';
+import { retireOldClipboard } from '../data/clipboardRetire';
+import { useSession } from '../data/session';
 import AutoBackupBanner from '../features/backup/AutoBackupBanner';
 import StorageAttachBanner from '../features/backup/StorageAttachBanner';
 import DraftsBanner from '../features/drafts/DraftsBanner';
@@ -121,8 +121,11 @@ export default function Shell() {
   // 겹쳐 볼 구글 캘린더 받기 (P36-3 - 고른 것이 없으면 하는 일 없음)
   useGcalOverlayAuto();
   // 구글 캘린더 자동 보내기·Claude 요청·💬 대화 듣기는 서버가 있어야 한다 - 아래 <ServerRunners />(SP5만, P66-2)
-  // 복사한 것 모으기 (📋 클립보드 탭 - 닫혀 있어도 모은다)
-  useClipboardCapture();
+  // 📋 클립보드 탭은 P93-9에 걷었다 - 이 기기에 남은 옛 복사 목록(비밀번호·캡처가 지나간 것)을 지운다
+  const uid = useSession((s) => s.user?.uid);
+  useEffect(() => {
+    if (uid) void retireOldClipboard(uid);
+  }, [uid]);
   // 서버가 아직 받지 않은 저장이 있으면 탭을 닫기 전에 묻는다 (P14-6 ■1 - 끊긴 동안 쓰기는 메모리에만)
   usePendingWritesGuard();
 
@@ -224,8 +227,6 @@ export default function Shell() {
       <ForwardMarks />
       {/* '구글 로그인이 필요합니다' - 드라이브·캘린더를 쓰다 토큰이 만료됐는데 로그인 창이 막힐 때 (data/google) */}
       <GoogleLoginPrompt />
-      {/* 📋 단추 - 클립보드는 창 칸의 탭 (P47-1, 이 기기에만) */}
-      <ClipboardColumn />
       {/* 사진 크게 보기 (ui/imageViewer) - 열 때만 나눠 받는다 (P44-2) */}
       {viewerOpen && (
         <Suspense fallback={null}>

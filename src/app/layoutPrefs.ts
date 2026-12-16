@@ -1,4 +1,4 @@
-// 화면 보기 설정 (V4 useAppStore의 popupStyle·rightPanelWidth·fontScale - leftPanelWidth(왼쪽 클립보드 칸)는 P47-1에 없앴다).
+// 화면 보기 설정 (V4 useAppStore의 popupStyle·rightPanelWidth·fontScale - leftPanelWidth(왼쪽 클립보드 칸)는 P47-1에, 📋 클립보드 탭은 P93-9에 없앴다).
 //   popupStyle: 환경설정 '창 위치' - 오른쪽 칸(side) / 팝업창(popup - PC만, 11-09) / 가운데 창(center - 휴대폰만).
 //     PC의 옛 '가운데 창'은 팝업창으로 본다(11-09 사용자 요청 - PC 고르기에서 가운데 창을 팝업창으로 바꿨다). 실제로 쓰는 값은 windowMode().
 //   fontSizes: 글자 크기 - 화면마다 %(메모 요청 #145 - 옛 다섯 단계 fontScale을 바꿨다). 팝업창은 'popout' 하나.
@@ -127,7 +127,7 @@ export function setWindowPlace(place: WindowPlace) {
 
 /**
  * 이 창에서 창 칸이 왼쪽에 서는가 - 새 창(ui/popout) 안의 분할 칸은 늘 오른쪽(새 창을 오른쪽으로 넓힌다 - P43·P47 ⓔ).
- * 창 칸·탭·경계선·화면 밀기·📋 단추·▶ 손잡이가 이것을 본다(ui/sideColumn·app/Shell·features/clipboard/ClipboardColumn).
+ * 창 칸·탭·경계선·화면 밀기·▶ 손잡이가 이것을 본다(ui/sideColumn·app/Shell).
  */
 export const sideLeftNow = (): boolean => !POPOUT && sideOf(useLayoutPrefs.getState().sideAt) === 'left';
 export const useSideLeft = (): boolean => useLayoutPrefs((s) => !POPOUT && sideOf(s.sideAt) === 'left');

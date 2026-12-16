@@ -41,7 +41,6 @@ try {
   const shellPad = () => page.evaluate(() => getComputedStyle(document.querySelector('main').parentElement).paddingLeft);
 
   r.section('왼쪽 칸 - 창 칸이 왼쪽에, 화면은 오른쪽으로');
-  r.check((await page.locator(sel('clipboard-toggle')).getAttribute('data-clipboard-edge')) === 'left' && (await box(page.locator(sel('clipboard-toggle')))).x < 2, '칸이 없을 때 📋 = 화면 왼쪽 가장자리');
   await page.locator(sel('journal-add')).click();
   await page.locator(sel('note-text-input')).waitFor({ timeout: 8000 });
   await page.waitForTimeout(400); // 화면 밀기 움직임(0.2초)
@@ -54,8 +53,6 @@ try {
   const grip = page.locator(sel('close-column', 'left'));
   const g = await box(grip);
   r.check((await glyphTextOf(grip)).trim() === '◀' && Math.abs(g.x - c0.width) < 2, `◀ 손잡이 = 칸 오른쪽 가장자리 (${Math.round(g.x)})`);
-  const clipBtn = await box(page.locator(sel('clipboard-toggle')));
-  r.check(Math.abs(clipBtn.x - c0.width) < 2 && clipBtn.y + clipBtn.height <= g.y + 1, `📋 = 그 바로 위 (${Math.round(clipBtn.x)}, 아래 끝 ${Math.round(clipBtn.y + clipBtn.height)} ≤ ${Math.round(g.y)})`);
   r.check((await page.locator(sel('column-resizer', 'right')).count()) === 0, '오른쪽 경계선은 없다');
 
   r.section('경계선 끌기 · 두 번 누르기');
@@ -70,10 +67,9 @@ try {
   const w2 = (await box(col)).width;
   r.check(w1 > c0.width + 100 && Math.abs(w2 - c0.width) < 2, `오른쪽으로 끌면 넓어진다 ${Math.round(c0.width)} → ${Math.round(w1)}, 두 번 누르면 ${Math.round(w2)}`);
 
-  r.section('📋 클립보드 탭도 같은 칸 · ESC');
-  await page.evaluate(async () => (await import(window.__appModule('/src/data/clipboard.ts'))).addClipText('점검 왼쪽 칸 클립'));
-  await page.locator(sel('clipboard-toggle')).click();
-  r.check(await waitFor(page.locator(`#side-column ${sel('clipboard-panel')}`), 5000), '📋 = 왼쪽 칸에 클립보드 탭');
+  r.section('다른 창도 같은 칸 · ESC');
+  await page.evaluate(() => window.sp5.openWindow('search'));
+  r.check(await waitFor(page.locator(`#side-column ${sel('search-input')}`), 5000), '검색 창도 왼쪽 칸의 탭으로');
   r.check((await page.locator(sel('side-tab')).count()) === 2, `탭 둘 (${await page.locator(sel('side-tab')).count()})`);
   // 휠 가두기 - 칸 위의 휠은 가운데 화면을 움직이지 않는다
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -82,15 +78,13 @@ try {
   await page.mouse.wheel(0, 600);
   await page.waitForTimeout(300);
   r.check((await page.evaluate(() => window.scrollY)) === 0, `칸 위의 휠은 화면을 움직이지 않는다 (scrollY ${await page.evaluate(() => window.scrollY)})`);
-  await page.locator('[data-clip-paste]').filter({ hasText: '점검 왼쪽 칸 클립' }).click();
-  r.check(await waitFor(async () => (await page.locator(sel('note-text-input')).inputValue()).includes('점검 왼쪽 칸 클립'), 5000), '항목을 누르면 메모 칸에 붙고 그 탭으로');
   await page.locator('main').click({ position: { x: 5, y: 5 } });
-  dialogs.answer = true; // 저장 안 한 메모 글 - ESC가 먼저 묻는다
+  dialogs.answer = true; // 저장 안 한 글이 있으면 ESC가 먼저 묻는다
   await page.keyboard.press('Escape');
   r.check(await waitFor(async () => (await page.locator('#side-column > *').count()) === 0, 5000), `ESC = 칸 모두 닫기 (${dialogs.seen.at(-1) ?? '묻지 않음'})`);
   dialogs.answer = false;
   await page.waitForTimeout(400);
-  r.check(parseFloat(await shellPad()) === 0 && (await box(page.locator(sel('clipboard-toggle')))).x < 2, '화면 밀기가 걷히고 📋는 왼쪽 가장자리로');
+  r.check(parseFloat(await shellPad()) === 0, '화면 밀기가 걷힌다');
 
   r.section('한눈에 화면 - 남은 폭 안에');
   await page.goto(page.url().replace(/#.*/, `#/board/${DAY}`));

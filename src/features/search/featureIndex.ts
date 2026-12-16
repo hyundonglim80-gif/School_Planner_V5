@@ -35,6 +35,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'layout', section: 'calendarLayout', title: '달력', words: '한 주의 시작 월요일 일요일 월간 칸 화면 높이에 맞추기 주간 수업 월간 수업 과목 칩' },
   { tab: 'layout', section: 'cardCols', title: '카드 열', words: '열 수 한 줄 카드 수 하루 수업 칸 일정 칸 메모 칸 메모 화면' },
   { tab: 'layout', section: 'phoneCards', title: '휴대폰 카드·메모', words: '카드 차례 단추 ▲▼ 순서 메모 화면 라벨 칸 쓴 시각', phone: true },
+  { tab: 'layout', section: 'spaceOverlay', title: '공간 겹쳐 보기', words: '공간 칩 Ctrl 누르기 길게 누르기 개인 그룹 일정 섞어 보기 겹쳐' },
   { tab: 'layout', section: 'popupStyle', title: '창 위치', words: '오른쪽 칸 왼쪽 칸 팝업창 가운데 창 새 창 창 열리는 곳' },
   { tab: 'layout', section: 'startupScope', title: '시작 화면', words: '처음 화면 앱을 열 때 마지막에 보던 화면' },
   // 알림

@@ -4,7 +4,6 @@
 // 셈·지우기(trashList·actions - 드라이브 첨부 지우기까지)는 켰을 때만 나눠 받는다(P25-1 첫 화면 JS).
 import { useEffect, useRef } from 'react';
 import { useCommonSettings } from '../../app/prefs';
-import { useClipboard } from '../../data/clipboard';
 import { useMirrorStatus } from '../../data/select';
 import { useTrashDocs } from './useTrashDocs';
 import { useCurrentSpaceId } from '../../data/session';
@@ -22,10 +21,9 @@ export function useTrashAutoEmpty() {
     if (!sid || days <= 0 || !itemsLive || !labelsLive || done.current === sid) return;
     done.current = sid;
     const { ddays } = useCommonSettings.getState();
-    const clips = useClipboard.getState().trash;
     const now = Date.now();
     Promise.all([import('./trashList'), import('./actions')]).then(
-      ([{ expiredOf, trashEntries }, { autoEmptyTrash }]) => autoEmptyTrash(sid, expiredOf(trashEntries({ ...docs, ddays, clips }), days), docs, now),
+      ([{ expiredOf, trashEntries }, { autoEmptyTrash }]) => autoEmptyTrash(sid, expiredOf(trashEntries({ ...docs, ddays }), days), docs, now),
       // 받지 못했으면(끊김·새 판) 이번에는 건너뛴다 - 휴지통이 바뀌거나 다음에 열 때 다시
       (e) => {
         done.current = null;

@@ -35,7 +35,7 @@ const CI_PROBES = [
   ...['month-year', 'board', 'gcal', 'forward', 'print'],
   ...['popout', 'search-trash', 'chat'],
   'table',
-  ...['clipboard-popup', 'attach', 'evaluations', 'side-left'],
+  ...['attach', 'evaluations', 'side-left'],
   'manual',
   'ui-overlap',
   'a11y',

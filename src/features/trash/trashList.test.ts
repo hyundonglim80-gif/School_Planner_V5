@@ -18,20 +18,18 @@ describe('휴지통 목록', () => {
     },
     labels: { l1: { id: 'l1', name: '회의', kind: 'note', deletedAt: ts(NOW - 3 * DAY) } },
     ddays: [{ id: 'd1', title: '수능', date: '2026-11-19', deletedAt: NOW - 4 * DAY }, { id: 'd2', title: '살아 있음', date: '2026-12-01' }],
-    clips: [{ id: 'k1', kind: 'image', deletedAt: NOW - 5 * DAY }],
     now: NOW,
   });
 
   it('지운 것만, 지운 때 차례 (최근 먼저)', () => {
-    expect(entries.map((e) => e.key)).toEqual(['event:a', 'memo:c', 'label:l1', 'dday:d1', 'clip:k1', 'journal:b']);
+    expect(entries.map((e) => e.key)).toEqual(['event:a', 'memo:c', 'label:l1', 'dday:d1', 'journal:b']);
     expect(entries[0]).toMatchObject({ when: '2026-10-07 ~ 10.9', text: '기간 일정' });
     expect(entries[1].text).toBe('📎 사진.png');
     expect(entries.find((e) => e.id === 'b')?.byV4).toBe(true);
-    expect(entries.find((e) => e.id === 'k1')?.text).toBe('🖼️ 그림');
   });
 
   it('탭: 라벨·D-Day는 기타', () => {
-    expect(entries.map((e) => tabOf(e.kind))).toEqual(['event', 'memo', 'etc', 'etc', 'clip', 'memo']);
+    expect(entries.map((e) => tabOf(e.kind))).toEqual(['event', 'memo', 'etc', 'etc', 'memo']);
   });
 
   it('시간표(P6-1)도 기타 탭에', () => {
@@ -39,7 +37,6 @@ describe('휴지통 목록', () => {
       items: {},
       labels: {},
       ddays: [],
-      clips: [],
       timetables: {
         t1: { id: 't1', name: '2학기', from: '2026-08-17', to: '2027-02-28', deletedAt: ts(NOW) },
         t2: { id: 't2', name: '살아 있음', from: '2026-03-01', to: '2027-02-28' },
@@ -59,7 +56,6 @@ describe('휴지통 목록', () => {
       items: {},
       labels: {},
       ddays: [],
-      clips: [],
       progress: {
         p1: { id: 'p1', key: '국어', lessons: [{}, {}], deletedAt: ts(NOW) },
         p2: { id: 'p2', key: '5-2 과학', subject: '과학', classes: ['5-2', '5-3'], lessons: [{}], deletedAt: ts(NOW - 1000) },

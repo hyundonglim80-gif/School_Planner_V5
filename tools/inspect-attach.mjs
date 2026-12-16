@@ -199,66 +199,28 @@ try {
   await page.keyboard.press('Escape');
   r.check((await viewer.count()) === 0 && (await panel.isVisible()), 'ESC는 사진 창만 닫는다 (쓰는 칸은 그대로)');
 
-  r.section('클립보드 탭 (P47-1 - 창 칸의 탭 하나)');
-  const column = page.locator(sel('clipboard-panel'));
-  const clipToggle = page.locator(sel('clipboard-toggle'));
-  const text = page.locator(sel('note-text-input'));
-  await text.click();
-  await text.press('Control+Home');
-  await page.keyboard.press('Shift+End');
-  await page.keyboard.press('Control+c');
-  const firstLine = (await text.inputValue()).split('\n')[0];
-  await text.press('Control+End');
-  await page.keyboard.type(' / ');
-  await clipToggle.click();
-  r.check(await waitFor(column), '📋 = 창 칸에 클립보드 탭');
-  r.check((await page.locator(sel('column-resizer', 'left')).count()) === 0 && (await page.locator('main').evaluate((m) => m.getBoundingClientRect().left)) < 5, '왼쪽 칸이 없다 (화면을 오른쪽으로 밀지 않는다)');
-  r.check(await waitFor(async () => !(await text.isVisible())), '클립보드 탭이 보이면 메모 탭은 숨는다');
-  r.check(await waitFor(column.locator(sel('clip-item', 'text')).filter({ hasText: firstLine })), `Ctrl+C 한 글자가 모인다 (${firstLine.slice(0, 20)})`);
-  await column.locator(sel('clip-item', 'text')).first().locator(sel('clip-paste')).click();
-  r.check(await waitFor(async () => await text.isVisible()), '항목 누르기 = 글 쓰던 메모 탭이 다시 보인다');
-  r.check((await text.inputValue()).endsWith(` / ${firstLine}`), '그 칸의 커서 자리에 붙는다');
-  await clipToggle.click();
-  r.check(await waitFor(column), '📋 = 숨은 클립보드 탭을 앞으로');
-  await page.evaluate(() => navigator.clipboard.writeText('점검첨부 밖에서 복사'));
-  await column.locator(sel('clipboard-fetch')).click();
-  r.check(await waitFor(column.locator(sel('clip-item', 'text')).filter({ hasText: '밖에서 복사' })), '⤓ 가져오기 = 다른 프로그램에서 복사한 글자');
-  await page.evaluate(async () => {
-    const c = document.createElement('canvas');
-    c.width = 5;
-    c.height = 5;
-    c.getContext('2d').fillRect(0, 0, 5, 5);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-  });
-  await column.locator(sel('clipboard-fetch')).click();
-  const imgClip = column.locator(sel('clip-item', 'image')).first();
-  r.check(await waitFor(imgClip), '캡처 그림도 모인다 (🖼️)');
-  const before = google.uploads.length;
-  await imgClip.locator(sel('clip-paste')).click();
-  r.check(await waitFor(async () => (await panel.locator(sel('note-attachment-image')).count()) === 3, 8000), '그림 항목 누르기 = 메모 탭으로 돌아가 올려 붙인다');
-  r.check(google.uploads.length === before + 1, '드라이브에 하나 더 올렸다');
-  await clipToggle.click();
-  await waitFor(column);
-  const n = await column.locator(sel('clip-item')).count();
-  await column.locator(sel('clip-item')).first().hover();
-  await column.locator(sel('clip-remove')).first().click();
-  r.check(await waitFor(async () => (await column.locator(sel('clip-item')).count()) === n - 1), '✕ = 목록에서 뺀다 (이 기기 휴지통으로)');
-  const kept = await page.evaluate(async (u) => {
-    const db = await new Promise((res, rej) => {
-      const q = indexedDB.open(`sp5-clipboard-${u}`);
-      q.onsuccess = () => res(q.result);
-      q.onerror = () => rej(q.error);
-    });
-    const count = (s) => new Promise((res) => (db.transaction(s).objectStore(s).count().onsuccess = (e) => res(e.target.result)));
-    const out = { items: await count('items'), trash: await count('trash') };
-    db.close();
-    return out;
-  }, uid);
-  r.check(kept.items === n - 1 && kept.trash >= 1, `이 기기 IndexedDB에 (목록 ${kept.items} · 휴지통 ${kept.trash})`);
-  await clipToggle.click();
-  r.check(await waitFor(async () => (await column.count()) === 0), '보이는 클립보드 탭에서 📋 = 닫기');
+  r.section('📋 클립보드 탭은 없다 · 옛 복사 목록은 지운다 (P93-9)');
   await page.keyboard.press('Escape');
+  r.check((await page.locator(sel('clipboard-toggle')).count()) === 0, '화면 가장자리 📋 단추가 없다');
+  // 옛 판이 이 기기에 남긴 목록을 만들어 두고 다시 열면 지워진다 (비밀번호·캡처가 지나간 목록)
+  await page.evaluate((u) => new Promise((res, rej) => {
+    const q = indexedDB.open(`sp5-clipboard-${u}`, 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('items', { keyPath: 'id' });
+    q.onsuccess = () => {
+      const db = q.result;
+      const tx = db.transaction('items', 'readwrite');
+      tx.objectStore('items').put({ id: 'old', kind: 'text', text: '옛 복사', key: '옛 복사', createdAt: 1 });
+      tx.oncomplete = () => (db.close(), res());
+      tx.onerror = () => rej(tx.error);
+    };
+    q.onerror = () => rej(q.error);
+  }), uid);
+  await page.evaluate(() => localStorage.setItem('sp5-clipboard-open', '{"state":{"open":true},"version":0}'));
+  await page.reload();
+  await waitFor(page.locator(sel('journal-add')), 15000);
+  const oldGone = await waitFor(async () => !(await page.evaluate(async (u) => (await indexedDB.databases()).some((d) => d.name === `sp5-clipboard-${u}`), uid)), 8000);
+  r.check(oldGone, '다시 열면 옛 복사 목록(이 기기 IndexedDB)이 지워진다');
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-clipboard-open'))) === null, '옛 클립보드 기억도 지운다');
 
   r.section('윈도우 파일 끌어다 놓기 (P21-1)');
   await page.locator(sel('journal-add')).click();
@@ -310,11 +272,6 @@ try {
   await page.keyboard.press('Escape');
 
   r.check(errors.length === 0, `화면 오류 없음 ${errors.join(' | ')}`);
-  // 점검이 남긴 클립보드 목록을 지운다 (이 프로필은 끝나면 사라지지만 같은 계정의 다른 점검에 섞이지 않게)
-  await page.evaluate((u) => new Promise((res) => {
-    const q = indexedDB.deleteDatabase(`sp5-clipboard-${u}`);
-    q.onsuccess = q.onerror = q.onblocked = () => res();
-  }), uid);
 } catch (e) {
   r.bad(`점검이 멈췄다: ${e?.stack ?? e}`);
 } finally {

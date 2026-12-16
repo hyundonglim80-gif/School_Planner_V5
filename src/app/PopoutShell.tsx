@@ -12,7 +12,6 @@ import { useCallback, useEffect, useState } from 'react';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
 import { APP_NAME, LITE } from '../data/lite';
 import { PopoutServerRunners } from './ServerRunners';
-import { useClipboardCapture } from '../features/clipboard/capture';
 import ImageViewer from '../ui/ImageViewer';
 import ColumnResizer from '../ui/ColumnResizer';
 import { setPopoutRoot, SPLIT_DEFAULT_WIDTH, type PopoutSpec } from '../ui/popout';
@@ -90,9 +89,6 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   }, []);
   // 저장 안 한 칸 · 서버가 아직 받지 않은 저장(P14-6 ■1)이 있으면 브라우저 ✕ 전에 묻는다
   usePendingWritesGuard(anyWindowUnsaved);
-
-  // 복사한 것 모으기 · 클립보드 팝업창에서 누른 항목을 이 창의 글 칸에 받기 (#140)
-  useClipboardCapture('popout');
 
   if (!def) {
     return (

@@ -507,21 +507,13 @@ try {
   await page.keyboard.press('Control+v');
   r.check(await waitFor(table), '다른 메모 본문에 붙이면 새 표');
   r.check(JSON.stringify(await rowsOf(table)) === '[["95","12,000원"],["88","8,000원"]]', `복사한 범위 그대로 (${JSON.stringify(await rowsOf(table))})`);
-  // 📋 클립보드 탭: 표에서 복사한 범위도 모였다 · 다른 데서 복사한 탭 글을 표 칸에 누르면 고른 칸부터 채움
-  const column = page.locator(sel('clipboard-panel'));
+  // 밖에서 복사한 탭 글을 고른 표 칸에 Ctrl+V = 고른 칸부터 채움 (📋 클립보드 탭은 P93-9에 걷었다 - 그 탭도 이 붙여넣기 길이었다)
   await cellAt('0-1').click();
   await page.keyboard.press('Escape');
   r.check((await focusedCell(page)) === '0-1' && (await table.locator('[data-table-editing]').count()) === 0, 'B1 고르기 상태');
-  await page.locator(sel('clipboard-toggle')).click();
-  r.check(await waitFor(column), '📋 클립보드 탭');
-  r.check(await waitFor(column.locator(sel('clip-item', 'text')).filter({ hasText: '88' }).filter({ hasText: '8,000원' })), '표에서 Ctrl+C 한 범위도 클립보드에 모인다');
   await page.evaluate(() => navigator.clipboard.writeText('가\t나\r\n다\t라\r\n'));
-  await column.locator(sel('clipboard-fetch')).click();
-  const tabItem = column.locator(sel('clip-item', 'text')).filter({ hasText: '가' }).first();
-  r.check(await waitFor(tabItem), '⤓ 가져오기 = 밖에서 복사한 탭 글');
-  await tabItem.locator(sel('clip-paste')).click();
-  r.check(await waitFor(async () => await table.isVisible()), '항목 누르기 = 메모 탭이 다시 보인다');
-  // 붙여넣기는 메모 탭이 다시 보인 뒤에 든다 - 보이자마자 읽으면 붙이기 전 값을 읽는다(P51-1 CI 세 바퀴 중 셋째 - 에뮬레이터가 밀린 때, 서버에는 맞게 들어감)
+  await page.keyboard.press('Control+v');
+  // 붙인 값은 기다려 읽는다(P51-1 CI 세 바퀴 중 셋째 - 에뮬레이터가 밀린 때 붙이기 전 값을 읽었다, 서버에는 맞게 들어감)
   const tabWant = '[["95","가","나"],["88","다","라"]]';
   let viaTab = '';
   await waitFor(async () => (viaTab = JSON.stringify(await rowsOf(table))) === tabWant, 5000);

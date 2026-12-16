@@ -58,7 +58,6 @@ export const TAB_SHORTCUTS: TabShortcut[] = [
     ['all', '전체'],
     ['event', '일정'],
     ['memo', '메모'],
-    ['clip', '클립보드'],
     ['etc', '기타'],
   ]),
   ...tabsOf<AttendanceTab>('attendance', '출석부', [

@@ -668,14 +668,6 @@ try {
     r.check((await count(sel('note-attach'))) === 1, '📎 (붙인 그림은 첨부로)');
   });
 
-  await topic('clipboard', async () => {
-    await q(sel('clipboard-toggle')).click();
-    r.check(await has(sel('clipboard-panel')), '📋 → 오른쪽 칸의 클립보드 탭 (P47-1)');
-    r.check((await count(sel('clipboard-fetch'))) === 1, '⤓ 가져오기');
-    await q(sel('clipboard-toggle')).click();
-    r.check(await waitFor(async () => (await count(sel('clipboard-panel'))) === 0), '보이는 클립보드 탭에서 📋 = 닫기');
-  });
-
   await topic('image-viewer', async () => {
     const card = q(sel('entry-card', 'insp_man_n1'));
     const image = card.locator(sel('entry-image')).first();

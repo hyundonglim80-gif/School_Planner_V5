@@ -7,7 +7,7 @@ vi.mock('./mirror/sync', () => ({
   eraseMirrorForReset: vi.fn(async (uid: string) => void calls.push(`사본 통째로 ${uid}`)),
 }));
 vi.mock('./drafts', () => ({ wipeDrafts: vi.fn(async (uid: string) => void calls.push(`쓰던 글 ${uid}`)) }));
-vi.mock('./clipboard', () => ({ wipeClipboard: vi.fn(async () => new Promise(() => {})) }));
+vi.mock('./clipboardRetire', () => ({ retireOldClipboard: vi.fn(async () => new Promise(() => {})) }));
 vi.mock('./gcalOverlayStore', () => ({ wipeGcalCache: vi.fn(async () => Promise.reject(new Error('막힘'))) }));
 vi.mock('./google/studentPhotos', () => ({ wipePhotoCache: vi.fn(async () => void calls.push('사진')) }));
 

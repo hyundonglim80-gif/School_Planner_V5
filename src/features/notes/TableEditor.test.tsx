@@ -211,7 +211,7 @@ describe('띠는 칸을 고른 표에만 (P49-2)', () => {
     expect(fireEvent.mouseDown(bar)).toBe(false);
   });
 
-  it('표 밖으로 초점이 가면 띠가 접히고 고른 칸은 남는다 · 글 칸에 초점이 돌아오면 다시 (📋 클립보드 탭 붙이기)', () => {
+  it('표 밖으로 초점이 가면 띠가 접히고 고른 칸은 남는다 · 글 칸에 초점이 돌아오면 다시', () => {
     seen.latest = filled();
     render(
       <>
