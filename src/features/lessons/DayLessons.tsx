@@ -65,7 +65,7 @@ import { useReorderToggle } from '../../ui/useReorderToggle';
 import { Glyph } from '../../ui/Icon';
 import { BTN_SUB, PICK_ON } from '../../ui/buttons';
 import { leadGlyph } from '../../ui/glyphText';
-import { useDayView } from '../day/dayView';
+import { useDayViewOf } from '../day/dayView';
 import { GRID_COLS, useCardCols } from '../../app/cardCols';
 import { cappedColumns, useFitColumns } from '../../ui/useFitColumns';
 import { useIsMobile } from '../../ui/useIsMobile';
@@ -73,6 +73,7 @@ import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from '../day/DayViewToggle';
 import { subjectColor } from '../../domain/subjectColor';
+import { DAY_PANEL, DAY_PANEL_HEAD, EMPTY_LINE } from '../../ui/dayPanel';
 
 // 🔔 수업 종 설정은 머리의 '종' 단추로 펼 때 받는다 (P49-3 첫 화면 JS - 끊겨서 못 받으면 판 없이)
 const BellSettings = lazyWithReload(() => import('../bell/BellSettings'), () => null);
@@ -124,7 +125,7 @@ export default function DayLessons({ date }: { date: string }) {
   const [collapsed, setCollapsed] = useState(false);
   const { reorderAttr, reorderButton } = useReorderToggle('lessons');
   // 카드 / 목록 (#204 - 목록은 한 줄에 교시 하나)
-  const look = useDayView((s) => s.lessons);
+  const look = useDayViewOf('lessons');
   const list = look === 'list';
   // 카드 열 (#206) - 목록은 늘 한 줄에 하나
   const pickedCols = useCardCols((s) => s.lessonCols);
@@ -213,8 +214,8 @@ export default function DayLessons({ date }: { date: string }) {
   const headerWindows = listWindows().filter((d) => d.lessonHeader && (d.show?.({ homeroom: showHomeroomTools, classUnit: isClassUnit }) ?? true));
 
   return (
-    <section data-day-lessons={date} data-lessons-view={look} {...reorderAttr} className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5">
-      <div className={`flex flex-wrap items-start @min-[37.5rem]:items-center justify-between gap-2 ${collapsed ? '' : 'mb-4'}`}>
+    <section data-day-lessons={date} data-lessons-view={look} {...reorderAttr} className={DAY_PANEL}>
+      <div className={`flex flex-wrap items-start @min-[37.5rem]:items-center justify-between gap-2 ${DAY_PANEL_HEAD} ${collapsed ? '' : 'mb-4'}`}>
         {/* 제목은 줄어들지 않는다. 좁으면 오른쪽의 '지금' 안내만 줄어든다 (V4 - '수업'이 '수/업'으로 꺾였다).
             휴대폰은 단추(종·출석부·알림장·진도·뽑기)가 제목 뒤에서 줄을 바꾼다 - 한 줄이면 390px 화면 밖으로 나갔다(P9-3).
             휴대폰의 ⚙️는 첫 줄 오른쪽 끝, '지금' 안내는 그 아래 한 줄(P22-7 - ⚙️가 혼자 한 줄을 차지했다). 넓으면 단추 | 지금 … ⚙️ 그대로.
@@ -350,7 +351,7 @@ export default function DayLessons({ date }: { date: string }) {
         </p>
       )}
       {!collapsed && !loading && blankFolded && (
-        <div data-lessons-no-timetable className="flex flex-wrap items-center gap-2 py-2 text-xs text-slate-500">
+        <div data-lessons-no-timetable className={EMPTY_LINE}>
           <span>이날은 시간표가 없습니다.</span>
           <button type="button" data-lessons-add-timetable onClick={() => openWindow('timetable')} className={`tap-area px-2.5 py-1 rounded-lg text-xs font-bold ${BTN_SUB} cursor-pointer`}>
             <Glyph e="⏰" /> 시간표 넣기
@@ -488,7 +489,7 @@ export default function DayLessons({ date }: { date: string }) {
                           // 반·과목 묶음은 줄지 않는다(좁은 카드 #206는 CARD_LOOK slot) - 좁으면 내용 글이 먼저 준다 (11-17 PC: min-w-0이라 묶음이 반 이름보다 좁아져
                           //   반 이름이 넘쳐 내용 글과 겹쳤다 - 한눈에 오른쪽 하루 칸·하루 화면 + 오른쪽 칸 + 글자 140%). 긴 과목 이름만 10em에서 줄임
                           <span data-lesson-subject={c.subject} className={`flex items-baseline gap-1.5 leading-tight ${list ? 'shrink-0' : shape.slot}`}>
-                            <span data-slot-class className="shrink-0 font-black text-base sm:text-lg text-slate-900 tabular-nums">
+                            <span data-slot-class className="shrink-0 font-extrabold text-base sm:text-lg text-slate-900 tabular-nums">
                               {slot.cls}
                             </span>
                             {slot.subject && (
@@ -498,7 +499,7 @@ export default function DayLessons({ date }: { date: string }) {
                             )}
                           </span>
                         ) : (
-                          <span data-lesson-subject={c.subject} className={`truncate leading-tight ${c.subject ? 'font-black text-base sm:text-lg text-slate-900' : 'text-sm'}`}>
+                          <span data-lesson-subject={c.subject} className={`truncate leading-tight ${c.subject ? 'font-extrabold text-base sm:text-lg text-slate-900' : 'text-sm'}`}>
                             {c.subject || (
                               <span className="text-slate-300 font-normal" title={c.changed ? `이날만 비움 (시간표: ${c.base})` : undefined}>
                                 {view.off || c.changed ? '수업 없음' : '과목 미등록'}

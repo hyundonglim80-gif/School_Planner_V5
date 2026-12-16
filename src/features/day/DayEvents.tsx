@@ -48,10 +48,12 @@ import { useGcalShown } from '../gcal/gcalView';
 import { pressKeys } from '../../ui/pressKeys';
 import { FLOAT_TOOLS, FLOAT_TOOLS_LIST, ORDER_ARROWS_EDGE } from '../../ui/cardTools';
 import { Glyph } from '../../ui/Icon';
-import { useDayView } from './dayView';
+import { useDayViewOf } from './dayView';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from './DayViewToggle';
+import { DAY_PANEL, DAY_PANEL_HEAD, EMPTY_LINE } from '../../ui/dayPanel';
+import { CHIP_BLUE, CHIP_GRAY, CHIP_INFO, COUNT_BADGE } from '../../ui/chips';
 
 // 누를 때만 뜨는 창 - 열 때 받는다 (P49-3 첫 화면 JS)
 const EventAlarmWindow = lazyWithReload(() => import('../events/EventAlarmWindow'), OfflineInlineWindow);
@@ -109,7 +111,7 @@ export default function DayEvents({ date }: { date: YMD }) {
   const [gridRef, fitCols] = useFitColumns(12, pickedCols > 0);
   const cardCols = cappedColumns(pickedCols, fitCols);
   // 카드 / 목록 (#204 - 목록은 한 줄에 일정 하나, 휴대폰도 1열)
-  const view = useDayView((s) => s.events);
+  const view = useDayViewOf('events');
   const asList = view === 'list';
   const { reorderAttr, reorderButton } = useReorderToggle('events');
   const today = carried.today;
@@ -167,11 +169,11 @@ export default function DayEvents({ date }: { date: YMD }) {
       data-day-events={date}
       data-event-view={view}
       {...reorderAttr}
-      className={`bg-white rounded-xl border border-slate-200/80 shadow-xs p-5 flex flex-col ${collapsed ? '' : 'h-full'}`}
+      className={`${DAY_PANEL} flex flex-col ${collapsed ? '' : 'h-full'}`}
     >
       {/* 머리줄: ▼ 📅 일정 8 [+ 추가] ……… ⚙️ */}
       {/* 좁은 칸(한눈에 화면 - P24)에서는 '+ 추가'가 제목 뒤에서 줄을 바꾼다 - 제목은 꺾이지 않는다('일/정') */}
-      <div className={`flex items-center justify-between gap-2 ${collapsed ? '' : 'mb-4 sm:mb-1'}`}>
+      <div className={`flex items-center justify-between gap-2 ${DAY_PANEL_HEAD} ${collapsed ? '' : 'mb-4 sm:mb-3'}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
           <button
             type="button"
@@ -186,7 +188,7 @@ export default function DayEvents({ date }: { date: YMD }) {
             <Glyph e="📅" className="w-5 h-5" />
           </span>
           <h3 className="text-base font-extrabold text-slate-800 whitespace-nowrap">일정</h3>
-          <span data-event-count={count} className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+          <span data-event-count={count} className={COUNT_BADGE}>
             {count}
           </span>
           {!collapsed && (
@@ -318,17 +320,13 @@ export default function DayEvents({ date }: { date: YMD }) {
               )}
             </>
           ) : waiting ? (
-            <p data-event-waiting className="py-10 text-center text-xs text-slate-500">
+            <p data-event-waiting className={EMPTY_LINE}>
               일정을 받는 중…
             </p>
           ) : (
-            <div data-event-empty className="flex flex-col items-center justify-center py-10 text-center text-slate-500 text-xs">
-              <span className="text-3xl mb-2" aria-hidden>
-                <Glyph e="📋" />
-              </span>
-              <p>오늘의 일정이 없습니다.</p>
-              <p className="mt-1 text-slate-500">+ 추가 버튼을 눌러 일정을 넣어 보세요.</p>
-            </div>
+            <p data-event-empty className={EMPTY_LINE}>
+              이날 일정이 없습니다.
+            </p>
           )}
         </div>
       )}
@@ -540,9 +538,7 @@ function EventCard({ ev, overlay, day, dragProps, picked, onCardClick, onLongPre
                 onAlarm();
               }}
               title="클릭하여 알림 시간 변경"
-              className={`tap-area inline-flex items-center align-middle mr-1.5 text-xs font-bold px-1.5 py-0.5 rounded-lg border transition-colors cursor-pointer ${
-                ev.alarmDone ? 'text-slate-500 bg-slate-100 border-slate-200' : 'text-primary bg-blue-50 border-blue-200'
-              }`}
+              className={`tap-area ${CHIP_INFO} mr-1.5 transition-colors cursor-pointer ${ev.alarmDone ? CHIP_GRAY : CHIP_BLUE}`}
             >
               <Glyph e="⏰" /> {ev.time}
             </button>

@@ -25,6 +25,12 @@ export const SCOPES: readonly Scope[] = ['board', 'day', 'week', 'month', 'year'
  */
 export const isPhoneHiddenScope = (scope: Scope) => scope === 'board';
 
+/**
+ * 휴대폰 아래 탭바에 칸이 없는 화면 - 한눈에 + **년간**(12-16 P93-7 사용자 결정 카드 '다섯으로 (년간은 월간에서)' - 학사력은 휴대폰에서 드물게 연다,
+ * 칸 다섯이 더 넓다). 년간은 옆으로 밀기·월간 둘째 줄 '년간' 단추로 가고, 년간을 보는 동안은 탭바 '월간'이 켜진다.
+ */
+export const isPhoneTabHidden = (scope: Scope) => isPhoneHiddenScope(scope) || scope === 'year';
+
 /** 날짜가 없는 화면 (둘째 줄이 없고, 날짜 이동·밀기를 하지 않는다) */
 export const isDatelessScope = (scope: Scope) => scope === 'memo' || scope === 'class';
 

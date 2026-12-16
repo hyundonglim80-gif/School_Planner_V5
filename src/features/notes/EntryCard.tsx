@@ -29,6 +29,7 @@ import EventDoneChip from '../events/EventDoneChip';
 import ScrollCap, { ENTRY_SCROLL_MAX } from '../../ui/ScrollCap';
 import { FLOAT_TOOLS, ORDER_ARROWS_EDGE_HEAD } from '../../ui/cardTools';
 import { Glyph } from '../../ui/Icon';
+import { CHIP_GRAY, CHIP_GREEN, CHIP_INFO } from '../../ui/chips';
 
 export interface EntryCardProps {
   item: ItemDoc;
@@ -213,9 +214,7 @@ export default function EntryCard(props: EntryCardProps) {
             <span
               data-entry-checks={`${checks.done}/${checks.total}`}
               title={`체크 목록 ${checks.total}개 가운데 ${checks.done}개 체크`}
-              className={`text-xs font-bold px-1.5 py-0.5 rounded border ${
-                checks.done === checks.total ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
+              className={`${CHIP_INFO} ${checks.done === checks.total ? CHIP_GREEN : CHIP_GRAY}`}
             >
               ☑ {checks.done}/{checks.total}
             </span>

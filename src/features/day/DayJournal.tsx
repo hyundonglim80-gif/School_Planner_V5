@@ -41,6 +41,8 @@ import { useEvalsOn } from '../evaluations/evalData';
 import { openEvaluation } from '../evaluations/open';
 import { shortcutTarget } from '../../ui/shortcutTarget';
 import { Glyph } from '../../ui/Icon';
+import { DAY_PANEL, DAY_PANEL_HEAD, EMPTY_LINE } from '../../ui/dayPanel';
+import { COUNT_BADGE } from '../../ui/chips';
 
 const quiet = () => {
   /* 실패 안내는 저장 도우미가 이미 했다 */
@@ -100,9 +102,9 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
 
   return (
     <section data-day-journal={date} {...reorderAttr} className="flex flex-col gap-4">
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-5">
+      <div className={DAY_PANEL}>
         {/* 머리줄: ▼ 📝 메모 N [+ 추가] 📊 🏷️ ……… ⚙️ */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${DAY_PANEL_HEAD}`}>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -117,7 +119,7 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
               <Glyph e="📝" className="w-5 h-5" />
             </span>
             <h3 className="text-base font-extrabold text-slate-800">메모</h3>
-            <span data-journal-count={notes.length} className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+            <span data-journal-count={notes.length} className={COUNT_BADGE}>
               {notes.length}
             </span>
             {!collapsed && (
@@ -244,17 +246,17 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
             ))}
           </div>
         ) : notes.length > 0 ? (
-          <div data-journal-filtered-empty className="w-full text-center py-8 bg-white/60 rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
+          <p data-journal-filtered-empty className={`${EMPTY_LINE} px-1.5 sm:px-2`}>
             고른 라벨의 메모가 없습니다.
-          </div>
+          </p>
         ) : waiting ? (
-          <p data-journal-waiting className="py-10 text-center text-xs text-slate-500">
+          <p data-journal-waiting className={`${EMPTY_LINE} px-1.5 sm:px-2`}>
             메모를 받는 중…
           </p>
         ) : cards.length > 0 ? null : (
-          <div data-journal-empty className="w-full text-center py-10 bg-white/60 rounded-xl border border-dashed border-slate-300 p-6 shadow-xs">
-            <p className="text-slate-500 font-bold text-sm">이 날의 메모가 없습니다.</p>
-          </div>
+          <p data-journal-empty className={`${EMPTY_LINE} px-1.5 sm:px-2`}>
+            이날 메모가 없습니다.
+          </p>
         ))}
     </section>
   );
