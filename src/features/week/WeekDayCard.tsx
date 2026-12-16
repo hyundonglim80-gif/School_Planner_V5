@@ -182,7 +182,7 @@ function EventChip({
           }}
           title="일정 삭제"
           aria-label="일정 삭제"
-          className="absolute -top-1.5 -right-1.5 w-5 h-5 hidden group-hover:flex items-center justify-center rounded-full bg-white border border-slate-200 shadow-xs text-2xs text-slate-500 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
+          className="absolute -top-1.5 -right-1.5 w-5 h-5 hidden pointer-fine:group-hover:flex items-center justify-center rounded-full bg-white border border-slate-200 shadow-xs text-2xs text-slate-500 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
           data-print-hide
         >
           ✕

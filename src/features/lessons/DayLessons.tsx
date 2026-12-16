@@ -534,7 +534,7 @@ export default function DayLessons({ date }: { date: string }) {
                           </button>
                         )}
                       </div>
-                      {/* 휴대폰 ⋯ = PC에서 마우스를 올리면 뜨는 단추를 모은 메뉴 (12-10 사용자 요청) */}
+                      {/* 휴대폰 ⋯ = PC에서 마우스를 올리면 뜨는 단추를 모은 메뉴 (12-10 사용자 요청) · 손가락 화면(태블릿·전자칠판)도 (P93-1 - 올릴 마우스가 없다) */}
                       <button
                         type="button"
                         data-lesson-menu-open={n}
@@ -545,7 +545,7 @@ export default function DayLessons({ date }: { date: string }) {
                         }}
                         title="도구 (출결·조사표·학생 사진·링크)"
                         aria-label={`${n}교시 도구`}
-                        className={`sm:hidden tap-area shrink-0 px-1.5 py-0.5 rounded-lg text-xs font-black leading-none border cursor-pointer ${menuFor === n ? PICK_ON : 'text-slate-500 bg-white border-slate-200'}`}
+                        className={`sm:pointer-fine:hidden tap-area shrink-0 px-1.5 py-0.5 rounded-lg text-xs font-black leading-none border cursor-pointer ${menuFor === n ? PICK_ON : 'text-slate-500 bg-white border-slate-200'}`}
                       >
                         ⋯
                       </button>
@@ -659,7 +659,7 @@ export default function DayLessons({ date }: { date: string }) {
                     </div>
 
                     {menuFor === n && (
-                      <div data-lesson-menu={n} role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="sm:hidden flex flex-wrap gap-1.5 mt-1.5 mb-1">
+                      <div data-lesson-menu={n} role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="sm:pointer-fine:hidden flex flex-wrap gap-1.5 mt-1.5 mb-1">
                         {menuItems.map(([key, glyph, label, run]) => (
                           <button
                             key={key}
