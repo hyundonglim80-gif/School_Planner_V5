@@ -1,9 +1,6 @@
 // 머리줄 둘째 줄 (MENU.md 3-2 - 메모·학급 화면에는 없다). V4 그대로 + 오른쪽 공간 칩(P17-1).
 import MiniCalendarPicker from '../ui/MiniCalendarPicker';
-import { ddayText, primaryDDay } from '../domain/dday';
-import { useToday } from '../ui/useToday';
-import { runFromButton, useShortcutTitle } from './keys';
-import { useCommonSettings } from './prefs';
+import { useShortcutTitle } from './keys';
 import SpaceChips from './SpaceChips';
 import GcalToggle from '../features/gcal/GcalToggle';
 import { useSpacePickerShown } from '../data/session';
@@ -28,18 +25,10 @@ const SEMESTERS: Array<{ id: SemesterFilter; label: string }> = [
  * 하루 화면 날짜 글 - 폭 400px 아래 휴대폰에서는 '2026년 '을 숨긴다(P57-2 - 360에서 글이 142px라 둘째 줄이 25px 모자랐다).
  * 숨기기만 해 글(textContent)은 그대로다 - 머리줄 접기 손잡이·점검이 견준다.
  */
-function DateLabelText({ label, day, short }: { label: string; day: boolean; short: boolean }) {
+function DateLabelText({ label, day }: { label: string; day: boolean }) {
   const m = day ? /^(\d{4}년 )(.+)$/.exec(label) : null;
   if (!m) return <>{label}</>;
-  // 옆에 D-Day 칩이 서면 휴대폰은 '12/11 (금)'(P76 - 360에서 날짜 묶음이 아랫줄로 꺾였다). 짧은 글은 CSS content로 그려 글(textContent)은 그대로.
-  const s = short ? /^(\d+)월 (\d+)일 (.+)$/.exec(m[2]) : null;
-  if (s)
-    return (
-      <>
-        <span className="max-sm:hidden">{m[1]}{m[2]}</span>
-        <span data-date-short className="sm:hidden before:content-[attr(data-short)]" data-short={`${s[1]}/${s[2]} ${s[3]}`} />
-      </>
-    );
+  // 옛 P76 '12/11 (금)' 짧은 글은 날짜 옆 D-Day 칩 때문이었다 - P95에 그 칩을 머리줄 ⏳ 괄호로 옮겨 걷었다.
   return (
     <>
       <span className="max-[400px]:hidden">{m[1]}</span>
@@ -49,7 +38,7 @@ function DateLabelText({ label, day, short }: { label: string; day: boolean; sho
 }
 
 /**
- * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(일정·수업 + 고른 구글 캘린더가 있으면 📅 구글 - P36-4) · ◀ 날짜(누르면 오늘) 📅 · D-Day · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
+ * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(일정·수업 + 고른 구글 캘린더가 있으면 📅 구글 - P36-4) · ◀ 날짜(누르면 오늘) 📅 · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
  * ⚠️ 좁은 화면에서는 줄을 바꾼다. 한 줄에 밀어 넣었더니 년간의 '2학기' 칩 위에 '◀'가 올라앉아 2학기를 누르면 이전 학년도로 넘어갔다(V4).
  *    아랫줄 = 학기 칩 · 공간 칩 한 줄(넓은 화면은 그 묶음을 풀어(contents) 학기 칩은 맨 앞, 공간 칩은 맨 뒤).
  */
@@ -57,9 +46,6 @@ export default function SecondRow() {
   const nav = useNav();
   const headerToggles = useScreenPrefs((s) => s.headerToggles);
   const withShortcut = useShortcutTitle();
-  const today = useToday();
-  const primary = useCommonSettings((st) => primaryDDay({ list: st.ddays, pick: st.ddayPick }));
-  const dayDDay = nav.scope === 'day' && nav.date !== today ? primary : null;
   const chips = useSpacePickerShown();
   const isYear = nav.scope === 'year';
 
@@ -128,7 +114,7 @@ export default function SecondRow() {
       </div>
 
       {/* ◀ 날짜(누르면 오늘) 📅 ▶ - min-w-0을 두지 않는다(P57-2: 360에서 묶음이 내용보다 좁아져 가운데 맞춤 내용이 양쪽으로 넘쳐
-          ◀가 '수업'을 6px 덮고 ▶가 화면 밖으로 잘렸다). 모자라면(D-Day 칩 등) 겹치지 않고 다음 줄로 */}
+          ◀가 '수업'을 6px 덮고 ▶가 화면 밖으로 잘렸다). 모자라면 겹치지 않고 다음 줄로 (보는 날 기준 D-Day는 P95부터 머리줄 ⏳ 칩 괄호) */}
       <div className="flex items-center justify-center gap-1.5 sm:gap-4 flex-1 order-2 sm:order-3">
         <button
           type="button"
@@ -149,23 +135,10 @@ export default function SecondRow() {
             className="text-sm sm:text-base font-extrabold text-slate-800 hover:text-primary transition-colors cursor-pointer select-none text-center whitespace-nowrap px-1"
             title={withShortcut('오늘 날짜로 돌아가기', 'dateToday')}
           >
-            <DateLabelText label={dateLabel(nav.scope, nav.date)} day={nav.scope === 'day'} short={!!dayDDay} />
+            <DateLabelText label={dateLabel(nav.scope, nav.date)} day={nav.scope === 'day'} />
           </button>
           <MiniCalendarPicker date={nav.date} onSelectDate={setDate} />
         </div>
-        {/* 보는 날 기준 D-Day 남은 날 (하루 화면에서 오늘이 아닐 때 - 날짜 바로 옆이라 무엇 기준인지는 자리가 말한다, V4) */}
-        {dayDDay && (
-          <button
-            type="button"
-            data-date-dday
-            {...shortcutTarget('dday')}
-            onClick={() => runFromButton('dday')}
-            title={`${dayDDay.title} (${dayDDay.date})까지, 지금 보고 있는 날 기준`}
-            className="px-2 py-0.5 rounded-full text-2xs sm:text-xs font-bold bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap shrink-0 cursor-pointer hover:bg-rose-100 transition-colors"
-          >
-            {ddayText(dayDDay.date, nav.date).text}
-          </button>
-        )}
         <button
           type="button"
           data-date-next
