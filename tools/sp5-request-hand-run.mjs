@@ -11,8 +11,6 @@ import { createRequire } from 'node:module';
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
 process.env.GCLOUD_PROJECT = 'schoolplannerv3';
-process.env.CLAUDE_GITHUB_TOKEN = 'fake';
-process.env.CLAUDE_OWNER_EMAILS = 'nobody@example.test';
 
 const SUPER = 'admin.schoolplanner@gmail.com';
 const ADMIN = 'sp5-hand-admin@example.test';

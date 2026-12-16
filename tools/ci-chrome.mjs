@@ -6,7 +6,7 @@
 // 틀린 점검이 하나라도 있으면 종료 코드 1 = CI 실패 = 배포 멈춤(firebase-hosting-merge는 CI 전체 통과만 배포).
 // 결과는 ci-out/ (점검마다 출력 · 틀린 순간 그림 shots/ - probe SHOTS_DIR)과 GitHub 일 요약 표.
 //
-// 점검 목록은 여기 한 곳 - 메모 요청(claude-request.yml)은 PR의 CI를 기다리므로 따로 적지 않는다.
+// 점검 목록은 여기 한 곳.
 // 고른 까닭·뺀 점검은 docs/PLAN.md 5장 'P36-1'. 여럿을 한꺼번에 돌리지 않는다(CLAUDE.md 2장 - hover·기다림이 틀린다).
 //   PROBES=shell,memo node tools/ci-chrome.mjs  - 몇 개만 (에뮬레이터·seed는 이미 있어야 한다: SKIP_SEED=1이면 seed도 건너뜀)
 // ⚠️ 에뮬레이터만 건드린다. 운영 자료와는 아무 상관이 없다.
