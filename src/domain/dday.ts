@@ -1,5 +1,5 @@
 // D-Day (V4 hooks/useDDay.ts). 목록은 `settings/common.ddays`(계정에 하나 - DESIGN 4-8), 머리줄에 세울 것 하나는 `ddayPick`.
-//   - 남은 날은 오늘 기준('D-37' · 'D-Day' · 지난 날은 'D+3'). 하루 화면에서 다른 날을 보면 둘째 줄에 그날 기준을 따로.
+//   - 남은 날은 오늘 기준('D-37' · 'D-Day' · 지난 날은 'D+3'). 하루 화면에서 다른 날을 보면 같은 칩 괄호에 그날 기준('D-37(36)' - P95, 옛 둘째 줄 날짜 옆 칩).
 //   - 머리줄에는 고른 것 하나뿐 - 고른 것이 없으면(또는 지웠으면) 세우지 않는다(V4 - 가장 가까운 것을 대신 세우면 해제가 안 되는 것처럼 보였다).
 //   - 처음 더한 것은 곧바로 고른다(V3·V4 그대로).
 //   - 지우기 = 지운 표시(deletedAt - 원칙 5, 휴지통에서 되살린다 P5-4).
@@ -25,7 +25,16 @@ export function ddayText(target: string, base: string): { text: string; diff: nu
   return { text: diff === 0 ? 'D-Day' : diff > 0 ? `D-${diff}` : `D+${-diff}`, diff };
 }
 
-export const liveDDays = (list: readonly DDay[]) => list.filter((d) => !d.deletedAt);
+/**
+ * 머리줄 칩 괄호 글 - 보고 있는 날 기준을 'D-' 없이 짧게 (P95 12-16 사용자 'D-22(21)로'):
+ * 남은 날 '21' · 그날 'D-Day' · 지난 날 '+3'. 숫자만 = 남은 날(앞의 오늘 기준 'D-22'와 같은 뜻).
+ */
+export function ddayShortText(target: string, base: string): string {
+  const { text, diff } = ddayText(target, base);
+  return diff > 0 ? String(diff) : diff === 0 ? text : `+${-diff}`;
+}
+
+export const liveDDays =(list: readonly DDay[]) => list.filter((d) => !d.deletedAt);
 
 /** 머리줄에 세울 것 (고른 것이 살아 있을 때만) */
 export function primaryDDay(s: DDayState): DDay | null {

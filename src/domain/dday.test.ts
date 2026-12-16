@@ -1,12 +1,18 @@
 // D-Day - 남은 날 글, 머리줄에는 고른 것 하나(지우면 내린다), 처음 더한 것은 곧바로 고른다, 지운 표시·되살리기
 import { describe, expect, it } from 'vitest';
-import { addDDay, ddayText, liveDDays, primaryDDay, purgeDDay, readDDayList, removeDDay, restoreDDay } from './dday';
+import { addDDay, ddayShortText, ddayText, liveDDays, primaryDDay, purgeDDay, readDDayList, removeDDay, restoreDDay } from './dday';
 
 describe('D-Day', () => {
   it('남은 날: D-n · D-Day · D+n', () => {
     expect(ddayText('2026-10-20', '2026-10-08')).toEqual({ text: 'D-12', diff: 12 });
     expect(ddayText('2026-10-08', '2026-10-08').text).toBe('D-Day');
     expect(ddayText('2026-10-05', '2026-10-08').text).toBe('D+3');
+  });
+
+  it('괄호 글(보는 날 기준): 남은 날 = 숫자만 · 그날 = D-Day · 지난 날 = +n', () => {
+    expect(ddayShortText('2027-01-07', '2026-12-17')).toBe('21');
+    expect(ddayShortText('2026-12-17', '2026-12-17')).toBe('D-Day');
+    expect(ddayShortText('2026-12-14', '2026-12-17')).toBe('+3');
   });
 
   it('처음 더한 것은 고른다, 고른 것을 지우면 내린다, 되살리면 다시', () => {

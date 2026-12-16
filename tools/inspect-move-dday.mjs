@@ -160,7 +160,11 @@ try {
   await page.keyboard.press('Escape');
   const other = ymd(new Date(Date.now() + 10 * 86400000));
   await page.goto(page.url().replace(/#.*$/, `#/day/${other}`));
-  r.check(await waitFor(async () => (await page.locator(sel('date-dday')).textContent()) === 'D-20'), '하루 화면 다른 날 = 둘째 줄 그날 기준 (D-20)');
+  r.check(await waitFor(async () => (await page.locator(sel('header-dday-view')).textContent()) === '(20)'), '하루 화면 다른 날 = 머리줄 ⏳ 괄호에 그날 기준 D-30(20)');
+  r.check((await page.locator(sel('header-dday-text')).textContent()) === 'D-30', '괄호 앞은 그대로 오늘 기준');
+  r.check((await page.locator('[data-second-row] [data-shortcut-target="dday"]').count()) === 0, '둘째 줄 날짜 옆 D-Day 칩은 없다 (P95)');
+  await page.goto(page.url().replace(/#.*$/, `#/day/${TODAY}`));
+  r.check(await waitFor(async () => (await page.locator(sel('header-dday-view')).count()) === 0), '오늘을 보면 괄호 없음');
   await page.locator(sel('header-dday')).click();
   await page.locator(sel('dday-delete', added.id)).click();
   r.check(await waitFor(async () => (await page.locator(sel('dday-row', added.id)).count()) === 0), '삭제 = 목록에서 빠진다');
