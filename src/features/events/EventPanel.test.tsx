@@ -416,6 +416,22 @@ describe('기간 (끝 날 줄)', () => {
     await act(async () => fireEvent.click(q('[data-scope-choice="only"]')));
     expect((lastOps()[0] as { changes: object }).changes).toEqual({ skipDates: ['2026-10-16'] });
   });
+
+  it("수정 칸 아래 '📝 이은 메모' - 이은 메모가 있을 때만, 새 일정 칸에는 없다 (12-16)", () => {
+    seed(
+      new Map<string, Record<string, unknown>>([
+        ['e1', { ...ev1, linkIds: ['m1'] }],
+        ['e2', { ...ev1, text: '다른 일', order: 'a6' }],
+        ['m1', { ...base, kind: 'note', text: '상담 준비\n자료 출력', labelIds: [], order: 'a0', linkIds: ['e1'] }],
+      ]),
+    );
+    const { unmount } = render(<Host initial={{ sid: SID, date: DAY, id: 'e1' }} />);
+    expect(q('[data-event-memos]').dataset.eventMemos).toBe('1');
+    expect(q('[data-event-memo-open="m1"]').textContent).toContain('상담 준비');
+    unmount();
+    render(<Host initial={{ sid: SID, date: DAY, id: 'e2' }} />);
+    expect(document.querySelector('[data-event-memos]')).toBeNull();
+  });
 });
 
 describe('반복 (끝 날 줄의 요일 - P10-1)', () => {

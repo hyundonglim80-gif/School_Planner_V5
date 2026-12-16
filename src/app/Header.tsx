@@ -8,7 +8,7 @@
 //   계정 칸은 같은 자리·모양의 SPL5 것(P87 12-12 사용자 'SP5와 같이' - 구글 계정 메일·다른 계정으로 바꾸기·로그아웃·SP5 로그인, app/LiteAccountMenu).
 import { Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { ddayText, primaryDDay } from '../domain/dday';
+import { ddayShortText, ddayText, primaryDDay } from '../domain/dday';
 import type { ShortcutId } from '../domain/shortcuts';
 import { useCurrentSpaceId, useSession, useSpacePickerShown } from '../data/session';
 import { APP_NAME, LITE } from '../data/lite';
@@ -69,6 +69,9 @@ export default function Header() {
   const withShortcut = useShortcutTitle();
   const primary = useCommonSettings((st) => primaryDDay({ list: st.ddays, pick: st.ddayPick }));
   const today = useToday();
+  // 하루 화면에서 오늘이 아닌 날을 보면 칩 괄호에 그날 기준 (P95 12-16 사용자 'D-22(21)로' - 옛 둘째 줄 날짜 옆 칩을 여기로 모았다)
+  const viewDate = useNav((s) => (s.scope === 'day' && s.date !== today ? s.date : null));
+  const viewDDay = primary && viewDate ? ddayText(primary.date, viewDate).text : null;
   // 어느 계정으로 들어와 있는지 언제든 확인할 수 있게 (V4 - 계정이 여럿이면 화면만 봐서는 알 수 없었다)
   const accountTitle = user?.email ? `${user.displayName || '사용자'} (${user.email})` : user?.displayName || '사용자';
   useLeaveStaleScopeTab(scope);
@@ -79,7 +82,8 @@ export default function Header() {
       <div className="flex flex-wrap items-center justify-between flex-1 gap-x-0.5 sm:gap-x-4 gap-y-1.5 pr-1 sm:pr-2 min-w-0">
         <div className="flex items-center gap-0.5 sm:gap-2 shrink">
           <h1 data-app-name={APP_NAME} className="text-base sm:text-xl font-extrabold text-primary tracking-tighter pr-0 sm:pr-1 shrink-0">{APP_NAME}</h1>
-          {/* ⏳ D-Day - 고른 것이 있으면 이름·남은 날(오늘 기준). 좁은 화면에서도 남은 날은 보인다(V4)
+          {/* ⏳ D-Day - 고른 것이 있으면 이름·남은 날(오늘 기준). 좁은 화면에서도 남은 날은 보인다(V4).
+              하루 화면에서 다른 날을 보면 뒤에 흐린 괄호 = 그날 기준 'D-22(21)'(P95 - 오늘을 보면 없다)
               P93-5: 단추는 휴지통과 같은 회색, 남은 날 글자만 붉게(옛 단추 통째 붉음 - 머리줄에서 가장 눈에 띄어 경고처럼 보였다) */}
           <button
             type="button"
@@ -87,7 +91,10 @@ export default function Header() {
             {...shortcutTarget('dday')}
             onClick={() => runFromButton('dday')}
             className={`${HEAD_BTN} bg-slate-100 hover:bg-slate-200 text-slate-600`}
-            title={withShortcut('학사 D-Day 관리', 'dday')}
+            title={withShortcut(
+              primary && viewDDay ? `학사 D-Day 관리 - ${primary.title}: 오늘 기준 ${ddayText(primary.date, today).text}, 괄호 = 보고 있는 날 기준 ${viewDDay}` : '학사 D-Day 관리',
+              'dday',
+            )}
           >
             <Icon name="hourglass" />
             {primary ? (
@@ -96,6 +103,11 @@ export default function Header() {
                 <strong data-header-dday-text className="text-rose-700 font-extrabold text-xs">
                   {ddayText(primary.date, today).text}
                 </strong>
+                {viewDate && (
+                  <span data-header-dday-view className="sm:-ml-1 text-rose-700 font-semibold text-xs opacity-70">
+                    ({ddayShortText(primary.date, viewDate)})
+                  </span>
+                )}
               </>
             ) : (
               <span className="hidden sm:inline">D-Day</span>
