@@ -5,6 +5,7 @@
 //   📋 오늘 출결 = 출석부 카드 안 글(P59-3 - 따로 있던 한 줄을 합쳤다 · 적힌 학생만, 누르면 출석부) · 명렬표는 위 탭(카드 없음). 도구는 그 기능을 옮기는 세션이 창을 등록하면 열린다(그 전에는 🚧 안내).
 import { useMemo, useState } from 'react';
 import { KIND_LABEL, attendanceDocId, readMarks } from '../../domain/attendance';
+import { useMissingPapers } from '../attendance/missing';
 import { useDocs } from '../../data/select';
 import { openAttendance } from '../attendance/open';
 import { openNotices } from '../notices/open';
@@ -91,6 +92,8 @@ function ClassHub() {
   const today = todayStr();
   const todayMarks = cls ? readMarks(attendance[attendanceDocId(cls.id, today)]?.records) : {};
   const todayRows = (cls?.students ?? []).filter((s) => todayMarks[s.sid]).sort((a, b) => a.num - b.num);
+  // 📄 안 받은 서류 (P93-3)
+  const missingCount = useMissingPapers(cls?.id, today, cls?.year).length;
 
   if (classes.length === 0) {
     if (status !== 'live') {
@@ -188,6 +191,11 @@ function ClassHub() {
                 )
               ) : (
                 <span className="text-xs text-slate-500">{t.desc}</span>
+              )}
+              {today && missingCount > 0 && (
+                <span data-class-missing-papers={missingCount} className="text-xs font-bold text-amber-700">
+                  <Glyph e="📄" /> 안 받은 서류 {missingCount}
+                </span>
               )}
             </button>
           );

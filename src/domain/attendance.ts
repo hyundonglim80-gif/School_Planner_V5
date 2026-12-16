@@ -24,6 +24,11 @@ export interface AttendanceMark {
   periods?: number[];
   /** 사유 설명 (감기, 체험학습 등) */
   note?: string;
+  /**
+   * 출결 서류(결석계·진단서·체험학습 보고서) 받았나 (P93-3) - true 받음 · false 안 받음 · 없으면 모름.
+   * P93-3 전에 적은 출결은 칸이 없어 '모름'(안 받은 서류로 세지 않는다). 새로 적는 출결은 '안 받음'으로 시작한다. 미인정은 서류가 없다.
+   */
+  paper?: boolean;
 }
 
 /** sid → 그날 출결 (출석한 학생은 없다) */
@@ -53,6 +58,7 @@ export function readMarks(records: unknown): AttendanceMarks {
       reason: isReason(m.reason) ? m.reason : 'sick',
       ...(KIND_HAS_PERIODS[m.kind] && periods.length ? { periods: [...new Set(periods)].sort((a, b) => a - b) } : {}),
       ...(typeof m.note === 'string' && m.note.trim() ? { note: m.note } : {}),
+      ...(typeof m.paper === 'boolean' ? { paper: m.paper } : {}),
     };
   }
   return out;
@@ -65,6 +71,7 @@ export function cleanMark(m: AttendanceMark): AttendanceMark {
     reason: m.reason,
     ...(KIND_HAS_PERIODS[m.kind] && m.periods?.length ? { periods: [...m.periods].sort((a, b) => a - b) } : {}),
     ...(m.note?.trim() ? { note: m.note.trim() } : {}),
+    ...(typeof m.paper === 'boolean' ? { paper: m.paper } : {}),
   };
 }
 
@@ -90,6 +97,7 @@ export function marksChanges(before: AttendanceMarks, after: AttendanceMarks): R
     out[`records.${sid}.reason`] = a.reason;
     out[`records.${sid}.periods`] = a.periods;
     out[`records.${sid}.note`] = a.note;
+    out[`records.${sid}.paper`] = a.paper;
   }
   return out;
 }
@@ -107,8 +115,40 @@ export function withKind(marks: AttendanceMarks, sid: string, kind: AttendanceKi
     reason: old?.reason || 'sick',
     ...(KIND_HAS_PERIODS[kind] && old?.periods ? { periods: old.periods } : {}),
     ...(old?.note ? { note: old.note } : {}),
+    // 서류: 고친 출결은 그대로, 새로 적는 출결은 '안 받음'(P93-3)
+    paper: old ? old.paper : false,
   };
+  if (next[sid].paper === undefined) delete next[sid].paper;
   return next;
+}
+
+/** 서류를 받아야 하는 출결인가 (미인정은 서류가 없다 - P93-3) */
+export const needsPaper = (m: AttendanceMark) => m.reason !== 'unexcused';
+
+/** 서류를 아직 안 받은 출결인가 - '모름'(옛 출결)은 세지 않는다 */
+export const paperMissing = (m: AttendanceMark) => needsPaper(m) && m.paper === false;
+
+/** 서류 받음 ↔ 안 받음 (모름이면 받음으로) */
+export function togglePaper(marks: AttendanceMarks, sid: string): AttendanceMarks {
+  const r = marks[sid];
+  if (!r) return marks;
+  return { ...marks, [sid]: { ...r, paper: r.paper !== true } };
+}
+
+export interface MissingPaper {
+  date: string;
+  sid: string;
+  mark: AttendanceMark;
+}
+
+/** 그 학급의 안 받은 서류 - 날짜 차례 (학년도 안, 오늘까지) */
+export function missingPapers(days: readonly (AttendanceDayLike & { classId?: string })[], classId: string, from: string, to: string): MissingPaper[] {
+  const out: MissingPaper[] = [];
+  for (const d of days) {
+    if (d.classId !== classId || d.date < from || d.date > to) continue;
+    for (const [sid, mark] of Object.entries(readMarks(d.records))) if (paperMissing(mark)) out.push({ date: d.date, sid, mark });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function togglePeriod(marks: AttendanceMarks, sid: string, period: number): AttendanceMarks {

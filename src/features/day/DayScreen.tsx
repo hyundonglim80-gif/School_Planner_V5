@@ -9,6 +9,7 @@ import { Suspense } from 'react';
 import { lazyWithReload } from '../../app/lazyWithReload';
 import { useStartCardOn } from '../lessons/startSteps';
 import DayBody from './DayBody';
+import MorningLine from './MorningLine';
 
 // 끊겨 받지 못하면 그리지 않는다(다음에 열 때 또)
 const StartCard = lazyWithReload(
@@ -23,6 +24,8 @@ export default function DayScreen({ printAt }: { printAt?: string }) {
   return (
     <div data-screen="day" className="pb-12 flex flex-col gap-6">
       {!printAt && <StartCardSlot />}
+      {/* 담임 아침 확인 줄 (P93-3 - 오늘·담임·개인 공간·평일) */}
+      {!printAt && <MorningLine date={date} />}
       <DayBody date={date} />
     </div>
   );

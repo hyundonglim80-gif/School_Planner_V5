@@ -82,7 +82,7 @@ try {
   await row('a1').locator(sel('attendance-reason', 'unexcused')).click();
   r.check(await waitFor(panel.locator(sel('attendance-dirty'))), "'잠시 뒤 저절로 저장합니다'");
   let doc1 = await serverUntil(() => read(TODAY), (d) => d?.records?.a1?.reason === 'unexcused', 8000);
-  r.check(same(doc1?.records?.a1, { kind: 'absent', reason: 'unexcused' }), `2.5초 뒤 서버에 a1 = 결석(미인정) (${JSON.stringify(doc1?.records)})`);
+  r.check(same(doc1?.records?.a1, { kind: 'absent', reason: 'unexcused', paper: false }), `2.5초 뒤 서버에 a1 = 결석(미인정) (${JSON.stringify(doc1?.records)})`);
   r.check(doc1?.classId === CLASS_ID && doc1?.date === TODAY, '문서에 학급·날짜');
   r.check(await waitFor(async () => !(await panel.locator(sel('attendance-dirty')).isVisible()), 5000), '저장하면 표시가 사라진다');
 
@@ -92,13 +92,13 @@ try {
   await row('a2').locator(sel('attendance-note-open')).click();
   await row('a2').locator(sel('attendance-note')).fill('늦잠');
   doc1 = await serverUntil(() => read(TODAY), (d) => d?.records?.a2?.note === '늦잠', 8000);
-  r.check(same(doc1?.records?.a2, { kind: 'late', reason: 'sick', periods: [1, 3], note: '늦잠' }), `지각 1·3교시 - 늦잠 (${JSON.stringify(doc1?.records?.a2)})`);
-  r.check(same(doc1?.records?.a1, { kind: 'absent', reason: 'unexcused' }), 'a1은 그대로 (바뀐 학생 칸만)');
+  r.check(same(doc1?.records?.a2, { kind: 'late', reason: 'sick', periods: [1, 3], note: '늦잠', paper: false }), `지각 1·3교시 - 늦잠 (${JSON.stringify(doc1?.records?.a2)})`);
+  r.check(same(doc1?.records?.a1, { kind: 'absent', reason: 'unexcused', paper: false }), 'a1은 그대로 (바뀐 학생 칸만)');
 
   r.section('바꾸기·지우기·Ctrl+S');
   await kind('a2', 'absent').click();
   doc1 = await serverUntil(() => read(TODAY), (d) => d?.records?.a2?.kind === 'absent', 8000);
-  r.check(same(doc1?.records?.a2, { kind: 'absent', reason: 'sick', note: '늦잠' }), `지각 → 결석 = 옛 교시가 남지 않는다, 사유 메모는 이어받는다 (${JSON.stringify(doc1?.records?.a2)})`);
+  r.check(same(doc1?.records?.a2, { kind: 'absent', reason: 'sick', note: '늦잠', paper: false }), `지각 → 결석 = 옛 교시가 남지 않는다, 사유 메모는 이어받는다 (${JSON.stringify(doc1?.records?.a2)})`);
   await kind('a1', 'present').click();
   await kind('a3', 'early').click();
   await row('a3').locator(sel('attendance-period', 5)).click();
@@ -106,8 +106,39 @@ try {
   await page.keyboard.press('Control+s');
   doc1 = await serverUntil(() => read(TODAY), (d) => !d?.records?.a1 && d?.records?.a3?.kind === 'early', 8000);
   r.check(!doc1?.records?.a1 && Date.now() - t0 < 2400, `Ctrl+S = 바로 저장, 출석으로 돌린 a1은 칸이 지워진다 (${Date.now() - t0}ms)`);
-  r.check(same(doc1?.records?.a3, { kind: 'early', reason: 'sick', periods: [5] }), 'a3 조퇴 5교시');
+  r.check(same(doc1?.records?.a3, { kind: 'early', reason: 'sick', periods: [5], paper: false }), 'a3 조퇴 5교시 (새 출결 = 서류 안 받음)');
   r.check((await panel.locator(sel('attendance-count')).getAttribute('data-attendance-count')) === '2', '그 밖 2명');
+
+  r.section('📄 출결 서류 (P93-3)');
+  const paper = (s) => row(s).locator('[data-attendance-paper]');
+  r.check((await paper('a3').getAttribute('data-attendance-paper')) === 'no', 'a3 📄 서류 안 받음');
+  r.check((await panel.locator('[data-attendance-missing]').getAttribute('data-attendance-missing')) === '2', '안 받은 서류 2 (a2·a3)');
+  await paper('a3').click();
+  r.check((await paper('a3').getAttribute('data-attendance-paper')) === 'yes', '누르면 받음');
+  r.check(await waitFor(async () => (await panel.locator('[data-attendance-missing]').getAttribute('data-attendance-missing')) === '1'), '안 받은 서류 1 (고치는 중인 것까지 센다)');
+  doc1 = await serverUntil(() => read(TODAY), (d) => d?.records?.a3?.paper === true, 8000);
+  r.check(doc1?.records?.a3?.paper === true, '저절로 저장 = a3 서류 받음');
+  await row('a2').locator(sel('attendance-reason', 'unexcused')).click();
+  r.check((await paper('a2').count()) === 0 && (await panel.locator('[data-attendance-missing]').count()) === 0, '미인정은 서류 단추가 없고 세지 않는다');
+  await row('a2').locator(sel('attendance-reason', 'sick')).click();
+  r.check(await waitFor(panel.locator(sel('attendance-missing-row', `${TODAY}_a2`))), '질병으로 돌리면 다시 안 받은 서류');
+  // 옛 출결(서류 칸 없음) = 모름
+  const Y = ymd(new Date(Date.now() - 86400000));
+  await setDoc(att(Y), { classId: CLASS_ID, date: Y, records: { a1: { kind: 'absent', reason: 'sick' } }, updatedAt: serverTimestamp(), v: 1 });
+  await panel.locator(sel('attendance-prev')).click();
+  r.check(await waitFor(async () => (await paper('a1').getAttribute('data-attendance-paper')) === 'unknown', 8000), '옛 출결 = 📄 서류 모름');
+  await panel.locator(sel('attendance-next')).click();
+  r.check(await waitFor(async () => (await panel.getAttribute('data-attendance-date')) === TODAY), '오늘로');
+  await deleteDoc(att(Y)); // 뒤 누계 점검(내역 둘)에 섞이지 않게
+  await page.keyboard.press('Control+s');
+  await serverUntil(() => read(TODAY), (d) => d?.records?.a2?.reason === 'sick', 8000);
+  if (![0, 6].includes(new Date().getDay())) {
+    const morning = page.locator('[data-morning-line]');
+    r.check(await waitFor(morning, 8000), '하루 화면 ☀️ 아침 확인 줄 (오늘·담임·평일)');
+    r.check(await waitFor(async () => (await morning.locator('[data-morning="papers"]').getAttribute('data-morning-count')) === '1'), '아침 줄 📄 안 받은 서류 1');
+    r.check(((await morning.locator('[data-morning="attendance"]').textContent()) ?? '').includes('결석 1'), `아침 줄 📋 출결 (${(await morning.locator('[data-morning="attendance"]').textContent())?.trim()})`);
+    r.check((await morning.locator('[data-morning="notice"]').count()) === 1, '아침 줄 📢 알림장');
+  }
 
   r.section('날짜 옮기기');
   await panel.locator(sel('attendance-next')).click();
