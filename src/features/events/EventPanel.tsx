@@ -13,6 +13,7 @@
 // - 저장이 안 되면 칸을 닫지 않는다(적은 것은 그대로). ESC는 저장 안 한 글이 있으면 먼저 묻는다, 좁은 화면 배경 = 저장하고 닫기.
 // - 이 칸이 열린 동안 다른 기기에서 고친 것은, 손대기 전이면 따라간다(손댔으면 적던 것을 덮지 않는다).
 // - 쓰던 글은 2초 뒤 이 기기에 남긴다(data/drafts) - 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'.
+// - 맨 아래 '📝 이은 메모' = 이 일정에 이은 메모의 제목·본문(EventLinkedMemos - 12-16, 없으면 없다).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUnsavedCheck, type WindowProps } from '../../app/windows';
 import { showToast } from '../../app/toast';
@@ -44,6 +45,7 @@ import DueBadge from './DueBadge';
 import EventAlarmWindow from './EventAlarmWindow';
 import PushHint from './PushHint';
 import EventDeleteChooser from './EventDeleteChooser';
+import EventLinkedMemos from './EventLinkedMemos';
 import { editChanges, effectiveAttrs, eventTextClash, formOf, minutesBefore, newForm, QUICK_ALARM_LEAD_MIN, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
 import { isGrouped, orderAfter } from './eventOps';
 import type { EventPanelParams } from './open';
@@ -787,6 +789,9 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                 </p>
               )}
             </div>
+
+            {/* 이 일정에 이은 메모 - 제목 + 본문 다섯 줄쯤(더 보기), 없으면 구역째 없다 (12-16 사용자 요청) */}
+            {item && <EventLinkedMemos sid={sid} linkIds={item.linkIds} items={items} />}
           </div>
         )}
 
