@@ -22,7 +22,7 @@ const NAMES = [
 ];
 
 const LAZY_NAMES = [
-  'archive', 'archive-restore', 'brush-cleaning', 'camera', 'circle-help', 'cloud', 'crown', 'dices', 'eraser', 'flask-conical', 'history',
+  'archive', 'archive-restore', 'brush-cleaning', 'camera', 'circle-help', 'cloud', 'crown', 'dices', 'eraser', 'fast-forward', 'flask-conical', 'history',
   'house', 'key-round', 'layout-grid', 'layout-template', 'list-checks', 'list-ordered', 'lock-open', 'paintbrush', 'pen-line', 'puzzle',
   'share-2', 'shopping-cart', 'snowflake', 'sparkles', 'star', 'timer',
 ];

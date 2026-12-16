@@ -446,6 +446,25 @@ export function courseEvalCompletion(ev: Pick<EvalDoc, 'students' | 'type' | 'va
   return { done, total: sids.length };
 }
 
+/**
+ * 조사표 하나의 짧은 결과 (수업 창 '이 학급 조사표' 줄 - P92): 체크 'O 22 · X 3', 평가·메모 '적음 25/28'(값이 있는 학생 / 그 반 학생).
+ * sids = 지금 명렬표의 재학생. 적은 것이 없으면 체크는 '', 평가·메모는 '적음 0/28'
+ */
+export function evalBrief(ev: Pick<EvalDoc, 'students' | 'type' | 'values' | 'indiv' | 'group' | 'groups'>, sids: readonly string[]): string {
+  if (ev.type === 'check') {
+    let o = 0;
+    let x = 0;
+    for (const sid of sids) {
+      const c = ev.values?.[sid]?.checked;
+      if (c === true) o++;
+      else if (c === false) x++;
+    }
+    return [o ? `O ${o}` : '', x ? `X ${x}` : ''].filter(Boolean).join(' · ');
+  }
+  const { done, total } = courseEvalCompletion(ev, sids);
+  return total ? `적음 ${done}/${total}` : '';
+}
+
 /** 과정별 CSV 줄: 머리(반, 칸 제목들) + 반마다 '완료/학생 수' (없으면 '') */
 export function courseOverviewCsvRows<T extends Pick<EvalDoc, 'students' | 'type' | 'values' | 'indiv' | 'group' | 'groups'>>(
   columns: ReadonlyArray<CourseEvalColumn<T>>,

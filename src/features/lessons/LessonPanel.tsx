@@ -11,10 +11,10 @@ import { useClasses } from '../class/classes';
 import { openSeating } from '../seating/open';
 import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
-import { classEvalsOf, evalSubjectFilterOf } from '../../domain/evaluation';
+import { classEvalsOf } from '../../domain/evaluation';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { lessonsOn } from '../../domain/lessons';
-import { periodLabel } from '../../domain/periodTimes';
+import { periodLabel, periodRangeLabel, timesOf } from '../../domain/periodTimes';
 import { normalizeSlotText, parseSlot } from '../../domain/teachingSlot';
 import { useCommonSettings } from '../../app/prefs';
 import { useDocs } from '../../data/select';
@@ -34,8 +34,9 @@ import SlotPairInput from './SlotPairInput';
 import { useSlotPairOptions, useTeaching } from './teaching';
 import { useLessonSource } from './useLessons';
 import { useEvaluations, useEvalsOn } from '../evaluations/evalData';
-import { openEvalOverview, openEvaluation } from '../evaluations/open';
+import { openEvaluation } from '../evaluations/open';
 import { Glyph } from '../../ui/Icon';
+import LessonInfo from './LessonInfo';
 
 const toolClass = 'px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-bold transition-colors cursor-pointer';
 
@@ -52,7 +53,8 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
   const [saving, setSaving] = useState(false);
   // 진도는 개인 공간 수업으로 센다
   const inPersonal = sid === usePersonalSpaceId();
-  const mark = useProgressMarks(date).marks[slotId(date, n)];
+  const { marks } = useProgressMarks(date);
+  const mark = marks[slotId(date, n)];
 
   const live: LessonEdit = { subject: cell?.subject ?? '' };
   // 고치기 시작하면 적던 것을 들고, 아니면 지금 내용을 따라간다
@@ -78,7 +80,6 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
   const lessonClass = useLessonClassOf(date, sid)(subjectToSave(form.subject));
   const classLabel = lessonClass ? `${lessonClass.cls.grade}-${lessonClass.cls.num}` : '';
   const classEvals = classEvalsOf(useEvaluations(sid), { classId: lessonClass?.cls.id ?? '', date, period: n });
-  const pastEvalCount = classEvals.length;
 
   const unsaved = useRef<(() => boolean) | null>(null);
   useEffect(() => {
@@ -131,6 +132,8 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
 
   const id = lessonLinkId(date, n);
   const title = `${periodLabel(periods, n)} 수정`;
+  // 교시 시각 (P92 - 카드에는 적지 않는다(P11-1), 창 머리에만)
+  const range = periodRangeLabel(timesOf(periods), n);
   const linkCount = cell?.linkIds.length ?? 0;
 
   return (
@@ -146,7 +149,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
           <div className="min-w-0">
             <h3 className="text-lg font-bold text-slate-800">{title}</h3>
             <p className="text-xs font-bold text-primary mt-0.5 truncate">
-              {shortDateLabel(date)} 수업{cell?.changed ? ` · 이날만 바꾼 과목 (시간표: ${cell.base || '수업 없음'})` : ''}
+              {shortDateLabel(date)} 수업{range ? <span data-lesson-panel-time={range}> · {range}</span> : null}{cell?.changed ? ` · 이날만 바꾼 과목 (시간표: ${cell.base || '수업 없음'})` : ''}
             </p>
           </div>
           <div className="ml-auto flex items-center shrink-0">
@@ -199,18 +202,6 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 <Glyph e="📷" /> 사진
               </button>
             )}
-            {lessonClass && pastEvalCount > 0 && (
-              <button
-                type="button"
-                data-lesson-panel-tool="pastEvals"
-                data-past-eval-count={pastEvalCount}
-                onClick={() => openEvalOverview({ classId: lessonClass.cls.id, subject: evalSubjectFilterOf(classEvals, lessonClass.subject) })}
-                className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                title={`${classLabel} 조사표 모아 보기`}
-              >
-                <Glyph e="📊" /> 학급 조사표 ({pastEvalCount})
-              </button>
-            )}
             {!mark && inPersonal && <ProgressCreateButton subject={subjectToSave(form.subject)} />}
           </div>
           {mark && <ProgressMarkLine mark={mark} date={date} period={n} alwaysShowAction wrap />}
@@ -250,6 +241,8 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
               />
             )}
           </div>
+          {/* 수업 정보 (P92) - 저장된 칸 글자로 센다(고치는 중인 글이 아니라) */}
+          <LessonInfo sid={sid} date={date} n={n} subject={cell?.subject ?? ''} linkIds={cell?.linkIds ?? []} mark={mark} marks={marks} lessonClass={lessonClass} classEvals={classEvals} />
         </div>
 
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between bg-slate-50">

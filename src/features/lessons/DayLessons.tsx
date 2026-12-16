@@ -27,11 +27,10 @@ import { academicYearOf, addDays, shortDateLabel } from '../../domain/dateUtils'
 import { classLabelOf } from '../../domain/roster';
 import { periodSummary, readSubjectPeriods, subjectAttendanceDocId } from '../../domain/subjectAttendance';
 import { lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
-import { titleKey } from '../../domain/noteTitle';
 import { periodLabel, periodRangeLabel, periodStateAt, timesOf, validPeriods } from '../../domain/periodTimes';
 import { normalizeSlotText, parseSlot, previousSlotOf } from '../../domain/teachingSlot';
 import { useHolidayName } from '../../data/holidays';
-import { isLive, useDocs, type Docs } from '../../data/select';
+import { useDocs } from '../../data/select';
 import { useCurrentSpaceId, usePersonalSpaceId } from '../../data/session';
 import { useClock } from '../../ui/useClock';
 import { useToday } from '../../ui/useToday';
@@ -50,6 +49,7 @@ import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
 import { reorderDragProps } from '../../ui/reorderDrag';
 import { swapLessons } from './actions';
+import { linkedMemoLine } from './lessonMemo';
 import { openLessonPanel } from './open';
 import { useClassColorOf, useTeaching } from './teaching';
 import { cachedSubjects, useLessonSource, useLessonsLoading } from './useLessons';
@@ -375,7 +375,7 @@ export default function DayLessons({ date }: { date: string }) {
             const range = periodRangeLabel(times, n);
             const slotColor = slot?.cls ? classColorOf(slot.cls) : null;
             const prev = slot?.cls && recent ? previousSlotOf(recent, c.subject, date, n) : null;
-            const prevNote = prev ? prevMemoLine(src.days[prev.date]?.periods?.[prev.period]?.linkIds, items) : '';
+            const prevNote = prev ? linkedMemoLine(src.days[prev.date]?.periods?.[prev.period]?.linkIds, items) : '';
             const mark = marks[slotId(date, n)];
             const hasDetails = !!(prevNote || mark);
             // 목록 줄을 폈나 (#206) - 편 줄은 카드처럼 진도 줄·지난 시간
@@ -705,15 +705,4 @@ export default function DayLessons({ date }: { date: string }) {
       {!collapsed && <DayMeals date={date} />}
     </section>
   );
-}
-
-/** 그 교시에 이은 메모 가운데 첫 것의 첫 줄 (⏪ 지난 시간 줄 - P91-2, 옛 비고 첫 줄 자리) */
-function prevMemoLine(linkIds: readonly string[] | undefined, items: Docs<'items'>): string {
-  for (const id of linkIds ?? []) {
-    const it = items[id];
-    if (!it || !isLive(it) || it.kind !== 'note') continue;
-    const line = titleKey(it);
-    if (line) return line;
-  }
-  return '';
 }

@@ -19,6 +19,7 @@ import {
   parseLessonCsv,
   parseLessonTable,
   progressMarks,
+  classStandings,
   suppliesByPeriod,
   progressUntil,
   lessonPageLabel,
@@ -345,6 +346,24 @@ describe('과정 - 차시 목록 하나를 여러 반에 (ROADMAP-SUBJECT S4)', 
     // 5-1은 그대로
     expect(bumped['2026-11-04#2']).toMatchObject({ cls: '5-1', index: 1 });
     expect(bumped['2026-11-09#1']).toMatchObject({ cls: '5-1', index: 2 });
+  });
+
+  it('반별 진도 (P92 수업 창): 반마다 그날까지 한 마지막 차시, 민 교시는 세지 않는다', () => {
+    const m = progressMarks([course], subjects);
+    expect(classStandings(m, '5-1 과학', '2026-11-04')).toEqual([
+      { cls: '5-1', done: 2, total: 3, date: '2026-11-04' },
+      { cls: '5-2', done: 2, total: 3, date: '2026-11-04' },
+    ]);
+    expect(classStandings(m, '5-2과학', '2026-11-03').map((s) => [s.cls, s.done, s.date])).toEqual([
+      ['5-1', 1, '2026-11-02'],
+      ['5-2', 1, '2026-11-02'],
+    ]);
+    // 다른 과목·시작 전이면 없다
+    expect(classStandings(m, '5-1 수학', '2026-11-04')).toEqual([]);
+    expect(classStandings(m, '5-1 과학', '2026-11-01')).toEqual([]);
+    // 5-2의 첫 교시를 밀면 그날 5-2는 아직 0차시 - 목록에 없다
+    const bumped = progressMarks([{ ...course, bumps: ['2026-11-02#3'] }], subjects);
+    expect(classStandings(bumped, '5-1 과학', '2026-11-02').map((s) => s.cls)).toEqual(['5-1']);
   });
 
   it('목록이 끝난 반이 있어도 다른 반은 계속 센다', () => {

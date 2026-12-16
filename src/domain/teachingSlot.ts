@@ -243,7 +243,31 @@ export function previousSlotOf(
   return null;
 }
 
-// ── 반 색 (S3) ──────────────────────────────────────────────────────────────
+/** 같은 칸 글자의 바로 뒤 교시 (수업 창 '⏩ 다음 시간' - P92). 같은 날 뒤 교시도 본다. 규칙은 previousSlotOf와 같다 */
+export function nextSlotOf(
+  subjectsByDate: Record<string, Record<string, string>>,
+  text: string,
+  date: string,
+  period: string | number,
+  isOffDay: (date: string) => boolean = () => false
+): { date: string; period: string } | null {
+  const key = normalizeSlotText(text);
+  if (!key) return null;
+  const dates = Object.keys(subjectsByDate)
+    .filter((d) => d >= date)
+    .sort();
+  for (const d of dates) {
+    if (d !== date && isOffDay(d)) continue;
+    const periods = subjectsByDate[d] || {};
+    const hits = Object.keys(periods)
+      .filter((p) => (d > date || Number(p) > Number(period)) && normalizeSlotText(periods[p]) === key)
+      .sort((a, b) => Number(a) - Number(b));
+    if (hits.length > 0) return { date: d, period: hits[0] };
+  }
+  return null;
+}
+
+// ── 반 색 (S3)──────────────────────────────────────────────────────────────
 // 교과 모드의 수업 칸은 반마다 색이 다르다. 시간표 창 '교사 유형'에서 반마다 고르고(classColors),
 // 고르지 않은 반은 그 학년도 반 차례로 8색을 돌려쓴다. Tailwind 클래스만 돌려준다(hex X - 다크 모드는 theme.css가 바꾼다).
 // 클래스 이름은 통째로 적어 둔다 - 문자열을 이어 붙이면 Tailwind가 만들지 않는다.
