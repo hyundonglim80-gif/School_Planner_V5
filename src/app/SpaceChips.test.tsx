@@ -8,6 +8,7 @@ import * as keys from './keys';
 import { useSession } from '../data/session';
 import { useMySpaces, useSpaceChoice, useSpaceOverlay } from '../data/spaceChoice';
 import { spaceHue } from '../domain/spaceColor';
+import { setSpaceOverlayOn } from './screenPrefs';
 import { textWithGlyphs } from '../ui/glyphText';
 
 vi.mock('../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
@@ -119,13 +120,26 @@ describe('겹쳐 보기 칩 (P17-2)', () => {
     }
   });
 
-  it('PC에는 보이는 글 · 겹친 공간을 주 공간으로 고르면 겹친 것에서 빠진다', () => {
+  it('둘째 줄에 늘 보이는 글은 없다(P93-9 - 환경설정 고급) · 겹친 공간을 주 공간으로 고르면 겹친 것에서 빠진다', () => {
     const { container } = render(<SpaceChips />);
-    expect(container.querySelector('[data-space-overlay-hint]')?.textContent).toBe('Ctrl+누르기 = 겹쳐 보기');
+    expect(container.querySelector('[data-space-overlay-hint]')).toBeNull();
     fireEvent.click(chip(container, 'g_a'), { ctrlKey: true });
     fireEvent.click(chip(container, 'u_u1'), { ctrlKey: true });
     act(() => useSpaceChoice.setState({ uid: 'u1', sid: 'g_a' }));
     expect(pressed(container)).toEqual(['g_a']);
     expect(overlaid(container)).toEqual([]);
+  });
+
+  it('환경설정 고급에서 겹쳐 보기를 끄면 Ctrl+누르기 = 그냥 누르기, 겹쳐 보던 것도 걷는다 (P93-9)', () => {
+    const { container } = render(<SpaceChips />);
+    fireEvent.click(chip(container, 'g_a'), { ctrlKey: true });
+    expect(overlaid(container)).toEqual(['g_a']);
+    act(() => setSpaceOverlayOn(false));
+    expect(overlaid(container)).toEqual([]);
+    fireEvent.click(chip(container, 'g_a'), { ctrlKey: true });
+    expect(pressed(container)).toEqual(['g_a']);
+    expect(overlaid(container)).toEqual([]);
+    expect(chip(container, 'u_u1').title).not.toContain('겹쳐 보기');
+    act(() => setSpaceOverlayOn(true));
   });
 });

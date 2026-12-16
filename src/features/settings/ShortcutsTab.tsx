@@ -49,6 +49,8 @@ import {
 import { isPressShortcutId, type PressTargets } from '../../domain/pressTarget';
 import { Glyph } from '../../ui/Icon';
 import { BTN_MAIN } from '../../ui/buttons';
+import { AdvancedFold } from './parts';
+import { setSettingsAdvanced } from './advanced';
 
 const NONE: Binding = { ctrl: false, alt: false, shift: false, key: '' };
 /** 창 안 탭(P18-2) 묶음 이름 - 기능 묶음 뒤 */
@@ -57,6 +59,8 @@ const TAB_GROUP = '창 안 탭';
 const CUSTOM_GROUP = '환경설정 값';
 /** 단추 대신 누르기(P28-3) 묶음 이름 - 맨 뒤 */
 const PRESS_GROUP = '단추';
+/** '고급 설정'에 접어 두는 묶음 (P93-9 12-16 사용자 결정 카드 '클립보드 걷기 + 둘 고급으로' - 기능 키 목록은 그대로 보이고, 내가 만든 셋은 고급) */
+const ADVANCED_GROUPS = new Set([TAB_GROUP, CUSTOM_GROUP, PRESS_GROUP]);
 const GROUP_TITLE: Record<string, string> = {
   [TAB_GROUP]: '내가 만든 단축키 (창 안 탭)',
   [CUSTOM_GROUP]: '내가 만든 단축키 (환경설정 값)',
@@ -246,6 +250,32 @@ export default function ShortcutsTab({
   // 눌러서 정하기는 키보드가 있는 PC만 (휴대폰 단축키는 따로 저장된다 - 단추를 숨긴다)
   const [pc] = useState(() => detectDeviceKind() === 'pc');
 
+  const basicGroups = groups.filter(([g]) => !ADVANCED_GROUPS.has(g));
+  const advancedGroups = groups.filter(([g]) => ADVANCED_GROUPS.has(g));
+  // 고급 묶음의 줄을 짚어야 하면(단축키 설정을 마친 뒤 등) 고급을 펼친다
+  const focusAdvanced = !!focusId && advancedGroups.some(([, list]) => list.some((e) => e.id === focusId));
+  useEffect(() => {
+    if (focusAdvanced) setSettingsAdvanced(true);
+  }, [focusAdvanced, focusToken]);
+  const renderGroup = (groupName: string, entries: BindingEntry[]) => (
+    <div key={groupName} data-shortcut-group={groupName} className="px-5 py-4 border-b border-slate-100">
+      <h3 className="text-sm font-black text-slate-800 mb-2">{GROUP_TITLE[groupName] ?? groupName}</h3>
+      <div className="space-y-2">
+        {entries.map((e) => (
+          <ShortcutRow
+            key={e.id}
+            entry={e}
+            conflicted={conflicted.has(e.id)}
+            focused={focusId === e.id}
+            focusToken={focusToken}
+            onChange={() => onChangeKey(e.id)}
+            onClear={() => clear(e.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <div className="px-5 py-3 border-b border-slate-100">
@@ -311,25 +341,14 @@ export default function ShortcutsTab({
             키가 걸린 단축키가 없습니다.
           </p>
         )}
-        {groups.map(([groupName, entries]) => (
-          <div key={groupName} data-shortcut-group={groupName} className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-sm font-black text-slate-800 mb-2">{GROUP_TITLE[groupName] ?? groupName}</h3>
-            <div className="space-y-2">
-              {entries.map((e) => (
-                <ShortcutRow
-                  key={e.id}
-                  entry={e}
-                  conflicted={conflicted.has(e.id)}
-                  focused={focusId === e.id}
-                  focusToken={focusToken}
-                  onChange={() => onChangeKey(e.id)}
-                  onClear={() => clear(e.id)}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
+        {basicGroups.map(([groupName, entries]) => renderGroup(groupName, entries))}
       </div>
+
+      {advancedGroups.length > 0 && (
+        <AdvancedFold names="내가 만든 단축키 (창 안 탭 · 환경설정 값 · 단추 대신 누르기)">
+          <div data-shortcut-list-advanced>{advancedGroups.map(([groupName, entries]) => renderGroup(groupName, entries))}</div>
+        </AdvancedFold>
+      )}
 
       {/* 바꾸지 않는 것들. 목록에서 빠지면 "없는 기능"으로 보이므로 까닭과 함께 보여 준다 */}
       <div data-shortcut-fixed-list className="px-5 py-4">

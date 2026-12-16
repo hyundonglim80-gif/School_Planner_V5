@@ -668,14 +668,6 @@ try {
     r.check((await count(sel('note-attach'))) === 1, '📎 (붙인 그림은 첨부로)');
   });
 
-  await topic('clipboard', async () => {
-    await q(sel('clipboard-toggle')).click();
-    r.check(await has(sel('clipboard-panel')), '📋 → 오른쪽 칸의 클립보드 탭 (P47-1)');
-    r.check((await count(sel('clipboard-fetch'))) === 1, '⤓ 가져오기');
-    await q(sel('clipboard-toggle')).click();
-    r.check(await waitFor(async () => (await count(sel('clipboard-panel'))) === 0), '보이는 클립보드 탭에서 📋 = 닫기');
-  });
-
   await topic('image-viewer', async () => {
     const card = q(sel('entry-card', 'insp_man_n1'));
     const image = card.locator(sel('entry-image')).first();
@@ -826,7 +818,7 @@ try {
   await topic('trash', async () => {
     await q(sel('header-trash')).click();
     r.check(await has(sel('trash-window')), '🗑️ → 휴지통');
-    r.check((await count(sel('trash-tab'))) === 5 && (await count(sel('trash-tab', 'journal'))) === 0, '탭 다섯 (전체·일정·메모·클립보드·기타 - 기록 탭은 메모에 합침)');
+    r.check((await count(sel('trash-tab'))) === 4 && (await count(sel('trash-tab', 'journal'))) === 0, '탭 넷 (전체·일정·메모·기타 - 기록 탭은 메모에 합침, 클립보드 탭은 P93-9에 걷음)');
     r.check((await count(sel('trash-settings'))) === 1, '⚙️ 자동 비우기');
   });
 

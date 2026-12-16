@@ -92,7 +92,6 @@ const WINDOWS = [
   ['seating', ['seating', { classId: CLASS_ID }]],
   ['studentRecord', ['studentRecord', { classId: CLASS_ID, sid: 'ov1', at: 1 }]],
   ['chat', ['chat']],
-  ['clipboard', ['clipboard']],
   ['trash', ['trash']],
   ['print', ['print', { date: DAY, scope: 'day' }]],
   ['newYear', ['newYear', { year: YEAR + 1 }]],

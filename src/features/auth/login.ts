@@ -79,7 +79,7 @@ export function useGoogleLogin() {
 }
 
 /**
- * 로그아웃. 이 기기의 사본·쓰던 글·클립보드·받은 구글 캘린더 일정·사진을 지운다(다음 사람이 쓰지 않게 - 공용 PC). 다음에 들어오면 사본은 서버에서 다시 받는다.
+ * 로그아웃. 이 기기의 사본·쓰던 글·받은 구글 캘린더 일정·사진을 지운다(다음 사람이 쓰지 않게 - 공용 PC). 다음에 들어오면 사본은 서버에서 다시 받는다.
  * 구글 토큰·명렬표 임시본·창 목록은 다른 탭도 함께 비워야 해서 세션을 듣는 쪽에서 비운다(accountChange).
  */
 export async function logout() {
@@ -94,6 +94,6 @@ export async function logout() {
     showErrorToast('로그아웃하지 못했습니다.', error);
     return;
   }
-  // 사본·쓰던 글·클립보드·받은 캘린더 일정·학생 사진 (전체 초기화와 같은 차례 - data/deviceWipe)
+  // 사본·쓰던 글·받은 캘린더 일정·학생 사진 (전체 초기화와 같은 차례 - data/deviceWipe)
   await wipeDeviceStores(uid, 'logout');
 }

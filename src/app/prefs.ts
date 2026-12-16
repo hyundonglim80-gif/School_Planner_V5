@@ -89,6 +89,7 @@ export interface DevicePrefs {
   monthLessons: MonthLessons;
   headerToggles: boolean;
   buildId: boolean;
+  spaceOverlay: boolean;
 }
 
 const overridesField: SettingField<ShortcutOverrides> = { def: {}, read: readShortcutOverrides };
@@ -119,6 +120,7 @@ export const DEVICE_PREFS: SettingsSpec<DevicePrefs> = {
   monthLessons: oneOfField<MonthLessons>(SCREEN_DEFAULTS.monthLessons, ['chips', 'count']),
   headerToggles: boolField(SCREEN_DEFAULTS.headerToggles),
   buildId: boolField(SCREEN_DEFAULTS.buildId),
+  spaceOverlay: boolField(SCREEN_DEFAULTS.spaceOverlay),
 };
 
 /** 지금 이 기기의 기기 칸 값 (초기화 설정 묶음도 여기서 모은다 - app/settingsSnapshot) */

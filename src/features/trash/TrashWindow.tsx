@@ -1,5 +1,5 @@
 // 휴지통 (V4 components/TrashModal.tsx) - 맨 위 🗑️·단축키 'trash'. 창 'trash'(오른쪽 칸).
-//   - 탭: 전체 / 일정 / 기록 / 메모 / 클립보드(이 기기) / 기타(라벨·D-Day …) - 옆 숫자는 그 안의 수.
+//   - 탭: 전체 / 일정 / 기록 / 메모 / 기타(라벨·D-Day …) - 옆 숫자는 그 안의 수.
 //   - 항목마다 복원 · 영구 삭제(묻는다 - 되돌릴 수 없다). 고르기·전체 선택(보는 탭만 - 탭을 바꾸면 풀린다)·일괄 복원·일괄 삭제·비우기(탭이면 그 탭만).
 //   - ⚙️ 자동 비우기(끄기·7·14·30·60·90일, 계정에 하나 - 고르지 않으면 90일, 2026-12-01부터 - P41-1, 예전 기본은 끄기): 휴지통의 설정은 휴지통에(MENU.md). 열 때 지난 것은 곧바로 비운다.
 //   - V4에서 지워져 가져오기가 지운 표시를 한 것은 'V4에서 지움'.
@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { setCommonSetting, TRASH_DAYS, useCommonSettings } from '../../app/prefs';
 import { showToast } from '../../app/toast';
 import type { WindowProps } from '../../app/windows';
-import { useClipboard } from '../../data/clipboard';
 import { useCurrentSpaceId } from '../../data/session';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
 import { purgeEntries, restoreEntries } from './actions';
@@ -35,8 +34,7 @@ export default function TrashWindow({ params, close, raise }: WindowProps<{ tab?
   const unset = trashDays === TRASH_DAYS_UNSET;
   const today = todayStr();
   const days = effectiveTrashDays(trashDays, today);
-  const clips = useClipboard((s) => s.trash);
-  const entries = useMemo(() => trashEntries({ ...docs, ddays, clips }), [docs, ddays, clips]);
+  const entries = useMemo(() => trashEntries({ ...docs, ddays }), [docs, ddays]);
   const [tab, setTab] = useState<TrashTab>(params?.tab ?? 'all');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   // 탭을 정해 다시 열면 그 탭으로 (창 안 탭 단축키 P18-2 - BackupWindow 본보기, 같은 탭이어도 params가 새것). 고른 것은 탭 단추처럼 푼다
@@ -235,7 +233,7 @@ export default function TrashWindow({ params, close, raise }: WindowProps<{ tab?
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1 text-xs text-slate-500">
                     <span className="font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">{KIND_LABEL[e.kind]}</span>
-                    <span className="whitespace-nowrap">{e.kind === 'clip' ? '이 기기' : (e.when ?? (e.kind === 'memo' ? '메모' : ''))}</span>
+                    <span className="whitespace-nowrap">{e.when ?? (e.kind === 'memo' ? '메모' : '')}</span>
                     <span>•</span>
                     <span className="whitespace-nowrap">{when(e.deletedAt)} 삭제</span>
                     {e.byV4 && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold" data-trash-v4>V4에서 지움</span>}

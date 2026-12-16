@@ -15,14 +15,12 @@
 //     ⇣ = 맨 위 칸을 아래로(식은 주소를 따라) · 정렬 = 고른 칸의 열로 행째(제목·합계 줄은 그대로), 끝나면 안내. 모두 ↶로 되돌린다.
 //   - 엑셀과 오가기 (P48-5 - PLAN 5장 'P48' ⓛ, 셈은 domain/tableClip): 고르기 상태 Ctrl+C·Ctrl+X = 고른 범위를 탭 글 + HTML 표로(엑셀·한셀·다른 메모에 붙는다) ·
 //     Ctrl+V에 칸이 둘 이상(엑셀 범위·탭 글)이면 고른 칸부터 값만 채운다(모자라면 행·열을 늘림) - 고치는 칸에 여러 줄 글만이면 칸 안 줄 바꿈 그대로 ·
-//     📋 클립보드 탭에서 누른 글도 같은 길(features/clipboard/paste가 붙여넣기로 넘긴다).
 //   - 띠 두 줄(P49-2 - PLAN 5장 'P49-2 정한 것')은 칸을 고르고 초점이 이 표에 있을 때만, 제목 줄 자리에 겹쳐 뜬다(위로 삐져나와 위 글을 잠깐 가린다) -
 //     고르지 않은 표는 제목 줄만 · 서고 접혀도 표가 밀리지 않는다 · 다른 표·본문을 누르면 접히고(고른 칸은 남는다) ESC 둘째(고르기 풀기)에도 접힌다.
 //   단추의 data-table-op 이름은 '단추 대신 누르기' 키가 쓴다 - 바꾸지 않는다.
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { showToast } from '../../app/toast';
-import { setCopySource } from '../clipboard/paste';
 import { isSaveKey } from '../../ui/useSaveKey';
 import { useLongPress } from '../../ui/longPress';
 import { baseCellCss, TABLE_STYLE, tableSize } from '../../domain/tableCss';
@@ -138,8 +136,6 @@ export default function TableEditor({ table, onChange, onRemove, title, autoEdit
     const input = inputRef.current;
     const box = boxRef.current;
     if (!input || !box || !active) return;
-    // 이 앱 클립보드 모으기(features/clipboard/capture)가 고른 범위 복사도 모으게 - 고치는 중이면 빈 글(글 칸 안 고른 글 그대로)
-    setCopySource(input, () => (editing || !range ? '' : rangeTsv(table, range)));
     const td = box.querySelector<HTMLElement>(`[data-cell="${active.r}-${active.c}"]`);
     if (td) {
       const br = box.getBoundingClientRect();
@@ -339,7 +335,7 @@ export default function TableEditor({ table, onChange, onRemove, title, autoEdit
   };
 
   const onBlur = () => {
-    // 표 밖을 누르면 띠를 접고 고치던 글을 넣는다. 고른 칸은 그대로 둔다 - 📋 클립보드 탭에서 누른 글이 그 칸에 붙는다(초점을 돌려 띠도 다시 선다)
+    // 표 밖을 누르면 띠를 접고 고치던 글을 넣는다. 고른 칸은 그대로 둔다 - 초점이 돌아오면 그 칸부터 이어 쓰고 띠도 다시 선다
     setFocused(false);
     if (!editing) return;
     apply(withDraft(table));
@@ -371,7 +367,7 @@ export default function TableEditor({ table, onChange, onRemove, title, autoEdit
   };
 
   /**
-   * Ctrl+V (📋 클립보드 탭에서 누른 글도 이리 온다): 칸이 둘 이상(엑셀 범위·탭 글)이면 고른 칸부터 값만 채운다.
+   * Ctrl+V: 칸이 둘 이상(엑셀 범위·탭 글)이면 고른 칸부터 값만 채운다.
    * 고르기 상태는 한 칸 값도 그 칸(여러 칸을 골랐으면 모두)에 · 고치는 중에 한 칸 값은 커서 자리에, 여러 줄 글(탭 없음)은 칸 안 줄 바꿈 그대로.
    */
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {

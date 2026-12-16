@@ -1,5 +1,5 @@
 // 앱 맨 위: 로그인 상태에 따라 불러오는 중 / 로그인 화면 / SP5 사용 권한 화면(P65 - 들어왔지만 권한을 확인하는 중·없음) / 껍데기(Shell - 머리줄·화면·창).
-// 새 창으로 옮긴 창(주소 ?popout= - ui/popout)이면 껍데기 대신 그 창 하나만(PopoutShell). 클립보드 팝업창은 목록 칸만(ClipboardPopout - #140).
+// 새 창으로 옮긴 창(주소 ?popout= - ui/popout)이면 껍데기 대신 그 창 하나만(PopoutShell).
 import { Suspense } from 'react';
 import { useSession } from '../data/session';
 import { useIsAdmin } from '../data/admins';
@@ -7,7 +7,7 @@ import { useSp5PendingWatch } from '../data/sp5Access';
 import { useMirrorSync } from '../data/mirror/sync';
 import { useMySpacesWatch } from '../data/spaces';
 import LoginScreen from '../features/auth/LoginScreen';
-import { CLIPBOARD_POPOUT_ID, POPOUT } from '../ui/popout';
+import { POPOUT } from '../ui/popout';
 import Shell from './Shell';
 import { useFollowToday } from './nav';
 import { usePrefsSync } from './prefs';
@@ -16,9 +16,8 @@ import { useResetSync, useSuperInitialFollow } from './settingsReset';
 import { lazyWithReload } from './lazyWithReload';
 import { showToast } from './toast';
 
-// 새 창(↗)·클립보드 팝업창의 껍데기는 그 창에서만 받는다 (P44-2 첫 화면 JS - 큰 창은 Shell만)
+// 새 창(↗)의 껍데기는 그 창에서만 받는다 (P44-2 첫 화면 JS - 큰 창은 Shell만)
 const PopoutShell = lazyWithReload(() => import('./PopoutShell'));
-const ClipboardPopout = lazyWithReload(() => import('../features/clipboard/ClipboardPopout'));
 // SP5 사용 권한 화면(P65)은 막힌 계정만 받는다 (첫 화면 JS)
 const Sp5AccessScreen = lazyWithReload(() => import('../features/auth/Sp5AccessScreen'));
 const WAIT = <p className="p-6 text-slate-500">불러오는 중…</p>;
@@ -65,7 +64,7 @@ export default function App() {
       ) : (
         <div data-session="signed-in" data-user={user.email}>
           {POPOUT ? (
-            <Suspense fallback={WAIT}>{POPOUT.id === CLIPBOARD_POPOUT_ID ? <ClipboardPopout /> : <PopoutShell spec={POPOUT} />}</Suspense>
+            <Suspense fallback={WAIT}><PopoutShell spec={POPOUT} /></Suspense>
           ) : (
             <Shell />
           )}

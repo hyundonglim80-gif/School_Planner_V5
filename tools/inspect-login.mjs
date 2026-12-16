@@ -73,8 +73,8 @@ try {
   const tab2 = await two.ctx.newPage();
   await open(two.page, '#/day/2026-10-08');
   await open(tab2, '#/day/2026-10-08');
-  const stores = (p) => p.evaluate(async () => (await indexedDB.databases()).map((x) => x.name).filter((n) => /^sp5-(mirror|drafts|clipboard)-/.test(n ?? '')).sort());
-  r.check(await waitFor(async () => (await stores(tab2)).length === 3, 8000), '두 탭이 사본·쓰던 글·클립보드 저장소를 열어 둔다', (await stores(tab2)).join(', '));
+  const stores = (p) => p.evaluate(async () => (await indexedDB.databases()).map((x) => x.name).filter((n) => /^sp5-(mirror|drafts)-/.test(n ?? '')).sort());
+  r.check(await waitFor(async () => (await stores(tab2)).length === 2, 8000), '두 탭이 사본·쓰던 글 저장소를 열어 둔다 (클립보드는 P93-9에 걷음)', (await stores(tab2)).join(', '));
   await tab2.evaluate(() => sessionStorage.setItem('sp5-google-token', 'tok'));
   await two.page.click(sel('account'));
   await two.page.click(sel('logout'));

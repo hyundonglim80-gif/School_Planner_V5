@@ -22,7 +22,7 @@ import { setPalette } from './palette';
 import { readContrast, readDim, setContrast, setCvd, setDim } from './viewAids';
 import { showToast } from './toast';
 import { useShortcutOverrides } from './keys';
-import { setScreenPref, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type WeekLessons, type MonthLessons } from './screenPrefs';
+import { setScreenPref, setSpaceOverlayOn, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type WeekLessons, type MonthLessons } from './screenPrefs';
 import { setCardCols, useCardCols } from './cardCols';
 import { CARD_COLS_VALUES, isCardCols, type CardCols, type CardColsKey } from '../domain/cardCols';
 
@@ -187,6 +187,7 @@ const OPTIONS: Record<string, OptionDef> = {
   },
   headerToggles: { kind: 'toggle', title: '머리줄 일정·수업 단추', get: () => useScreenPrefs.getState().headerToggles, set: (on) => setScreenPref('headerToggles', on) },
   buildId: { kind: 'toggle', title: '화면 구석 빌드 번호', get: () => useScreenPrefs.getState().buildId, set: (on) => setScreenPref('buildId', on) },
+  spaceOverlay: { kind: 'toggle', title: '공간 겹쳐 보기', get: () => useScreenPrefs.getState().spaceOverlay, set: (on) => setSpaceOverlayOn(on) },
   monthFit: { kind: 'toggle', title: '월간 칸 화면에 맞추기', get: () => useScreenPrefs.getState().monthFit, set: (on) => setScreenPref('monthFit', on) },
   cardTime: { kind: 'toggle', title: '메모 카드 쓴 시각', get: () => useScreenPrefs.getState().cardTime, set: (on) => setScreenPref('cardTime', on) },
   // 카드 열 (#206 - 칸마다 'opt.lessonCols.3' 꼴, 이 기기에만)

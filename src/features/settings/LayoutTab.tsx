@@ -7,7 +7,7 @@ import { setWindowPlace, useLayoutPrefs, windowPlace } from '../../app/layoutPre
 import { detectDeviceKind } from '../../app/deviceKind';
 import { setEnableScrollNav, setStartupScope, setToggle, useNav } from '../../app/nav';
 import { useShortcutTitle } from '../../app/keys';
-import { setScreenPref, useScreenPrefs } from '../../app/screenPrefs';
+import { setScreenPref, setSpaceOverlayOn, useScreenPrefs } from '../../app/screenPrefs';
 import { setCardCols, useCardCols } from '../../app/cardCols';
 import { CARD_COLS_OPTIONS, CARD_COLS_PANES, MEMO_NAV_OPTIONS, ORDER_ARROWS_OPTIONS, POPUP_STYLE_OPTIONS, STARTUP_OPTIONS, WEEK_START_OPTIONS, WEEK_LESSONS_OPTIONS, MONTH_LESSONS_OPTIONS } from '../../app/optionShortcuts';
 import { setCommonSetting, useCommonSettings } from '../../app/prefs';
@@ -90,7 +90,7 @@ export default function LayoutTab() {
       </Section>
 
       {/* P93-7 - 처음엔 자주 바꾸는 것(화면 표시·창 위치·시작 화면)만, 나머지는 고급 */}
-      <AdvancedFold names={`달력 · 카드 열${device === 'mobile' ? ' · 휴대폰 카드·메모' : ''}`}>
+      <AdvancedFold names={`달력 · 카드 열${device === 'mobile' ? ' · 휴대폰 카드·메모' : ''} · 공간 겹쳐 보기`}>
         {/* P59-2 - 달력 모양. 한 주의 시작은 계정에 하나(사람을 따른다) - 한눈에 작은 달력·주간은 늘 월요일 */}
         <Section id="calendarLayout" title="달력">
           <ChoiceRow
@@ -163,6 +163,18 @@ export default function LayoutTab() {
             <ToggleRow id="cardTime" option="cardTime" label="메모 카드에 쓴 시각" checked={screen.cardTime} onChange={(v) => setScreenPref('cardTime', v)} />
           </Section>
         )}
+
+        {/* P93-9 - 둘째 줄에 늘 보이던 'Ctrl+누르기 = 겹쳐 보기' 글을 여기로 (공유 그룹이 있을 때 둘째 줄 공간 칩) */}
+        <Section id="spaceOverlay" title="공간 겹쳐 보기" saved="split">
+          <ToggleRow
+            id="spaceOverlay"
+            option="spaceOverlay"
+            label="공간 칩 Ctrl+누르기(휴대폰 길게 누르기) = 그 공간 일정도 겹쳐 보기"
+            hint="개인·그룹 일정을 한 화면에 - 끄면 칩은 그 공간 하나만 봅니다"
+            checked={screen.spaceOverlay}
+            onChange={setSpaceOverlayOn}
+          />
+        </Section>
       </AdvancedFold>
     </div>
   );

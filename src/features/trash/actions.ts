@@ -1,5 +1,5 @@
 // 휴지통 쓰기 (V4 TrashModal·trashRestore·trashRetention). 되살리기 = 지운 표시 걷기, 영구 삭제 = 문서 지우기(purge - 휴지통에서만).
-//   - 일정·기록·메모·라벨은 저장 도우미 한 묶음(되살리기는 안내의 되돌리기·Ctrl+Z로 다시 지운다). D-Day는 계정 설정, 클립보드는 이 기기.
+//   - 일정·기록·메모·라벨은 저장 도우미 한 묶음(되살리기는 안내의 되돌리기·Ctrl+Z로 다시 지운다). D-Day는 계정 설정.
 //   - 영구 삭제는 되돌릴 수 없다(묻는 것은 창이). 붙어 있던 드라이브 첨부는 V5에서 올린 것만 정리한다(trashList.driveFilesToClean):
 //     누른 때는 구글 로그인을 물을 수 있고(withGoogleToken), 자동 비우기는 조용한 토큰이 있을 때만 - 없으면 파일은 드라이브에 남는다.
 import { setCommonSetting, useCommonSettings } from '../../app/prefs';
@@ -9,7 +9,6 @@ import { batch, writeOp, type WriteOp } from '../../data/repo';
 import { docsNow, type Docs } from '../../data/select';
 import { systemPeerOf } from '../../data/labels';
 import { recordUndo } from '../../data/undo';
-import { deleteClipTrash, restoreClipFromTrash } from '../../data/clipboard';
 import { purgeDDay, restoreDDay } from '../../domain/dday';
 import { driveFilesToClean, type TrashEntry } from './trashList';
 
@@ -50,7 +49,7 @@ export async function restoreEntries(sid: string, entries: readonly TrashEntry[]
     else if (e.kind === 'event' || e.kind === 'journal' || e.kind === 'memo') ops.push(writeOp.restore(itemAt(sid, e.id)));
   }
   const undo = ops.length ? await batch(ops, { fail: '되살리지 못했습니다.' }) : [];
-  // D-Day·클립보드 (계정 설정·이 기기)
+  // D-Day (계정 설정)
   const dd = entries.filter((e) => e.kind === 'dday');
   if (dd.length) {
     const s = useCommonSettings.getState();
@@ -58,7 +57,6 @@ export async function restoreEntries(sid: string, entries: readonly TrashEntry[]
     for (const e of dd) st = restoreDDay(st, e.id, null);
     setCommonSetting('ddays', st.list);
   }
-  for (const e of entries) if (e.kind === 'clip') await restoreClipFromTrash(e.id);
   recordUndo(sid, entries.length === 1 ? '✅ 복원했습니다.' : `✅ ${entries.length}개를 복원했습니다.`, undo, { what: '휴지통에서 복원' });
   return entries.length;
 }
@@ -109,8 +107,6 @@ export async function purgeEntries(sid: string, entries: readonly TrashEntry[], 
     for (const e of dd) st = purgeDDay(st, e.id);
     setCommonSetting('ddays', st.list);
   }
-  const clips = entries.filter((e) => e.kind === 'clip').map((e) => e.id);
-  if (clips.length) await deleteClipTrash(clips);
 
   // 드라이브 첨부 정리 (문서는 이미 지웠다 - 파일 정리가 안 되어도 영구 삭제는 끝난 것)
   const gone = new Set(purgedItems.map((it) => it.id));
