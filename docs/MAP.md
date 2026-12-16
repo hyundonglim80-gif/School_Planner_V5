@@ -280,3 +280,4 @@
   규칙 테스트: `app/windowConventions.test.ts`(창 틀·'취소' 금지·그림 단추 설명·⋮ 표) · `app/keys.test.tsx`(키 글자를 박지 않는다).
 - **V4 가져오기**: 11-11 P31에 뗐다(`src/import/v4`·`features/import`·`V4ImportSection`·`V4GroupsSection`·점검 `inspect-import-*`). 가져온 문서의 `src` 표시만 `data/types` `ImportSource`로 남아 읽힌다(DESIGN 8장).
   문서는 `docs/`, 소개는 `README.md`(에뮬레이터 순서).
+- **과목 색**(P93-5): `domain/subjectColor.ts`(`subjectColor`·`subjectKey`·`SUBJECT_COLORS`) → 하루 수업 카드 교시 칩 `[data-period-color]`·왼쪽 막대(`DayLessons` - 교과 모드는 막대만 반 색 `useClassColorOf`).

@@ -79,20 +79,21 @@ export default function Header() {
       <div className="flex flex-wrap items-center justify-between flex-1 gap-x-0.5 sm:gap-x-4 gap-y-1.5 pr-1 sm:pr-2 min-w-0">
         <div className="flex items-center gap-0.5 sm:gap-2 shrink">
           <h1 data-app-name={APP_NAME} className="text-base sm:text-xl font-extrabold text-primary tracking-tighter pr-0 sm:pr-1 shrink-0">{APP_NAME}</h1>
-          {/* ⏳ D-Day - 고른 것이 있으면 이름·남은 날(오늘 기준). 좁은 화면에서도 남은 날은 보인다(V4) */}
+          {/* ⏳ D-Day - 고른 것이 있으면 이름·남은 날(오늘 기준). 좁은 화면에서도 남은 날은 보인다(V4)
+              P93-5: 단추는 휴지통과 같은 회색, 남은 날 글자만 붉게(옛 단추 통째 붉음 - 머리줄에서 가장 눈에 띄어 경고처럼 보였다) */}
           <button
             type="button"
             data-header-dday
             {...shortcutTarget('dday')}
             onClick={() => runFromButton('dday')}
-            className={`${HEAD_BTN} bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80`}
+            className={`${HEAD_BTN} bg-slate-100 hover:bg-slate-200 text-slate-600`}
             title={withShortcut('학사 D-Day 관리', 'dday')}
           >
             <Icon name="hourglass" />
             {primary ? (
               <>
                 <span className="hidden sm:inline">{primary.title}</span>
-                <strong data-header-dday-text className="text-rose-600 font-extrabold text-xs">
+                <strong data-header-dday-text className="text-rose-700 font-extrabold text-xs">
                   {ddayText(primary.date, today).text}
                 </strong>
               </>

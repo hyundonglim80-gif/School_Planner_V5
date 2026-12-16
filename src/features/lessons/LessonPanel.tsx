@@ -37,8 +37,10 @@ import { useEvaluations, useEvalsOn } from '../evaluations/evalData';
 import { openEvaluation } from '../evaluations/open';
 import { Glyph } from '../../ui/Icon';
 import LessonInfo from './LessonInfo';
+import { BTN_SUB } from '../../ui/buttons';
 
-const toolClass = 'px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-bold transition-colors cursor-pointer';
+// 동작 단추는 모두 보조 꼴 하나 (P93-5 - 옛 노랑·호박·초록·남색 넷이 뜻 없이 색만 달랐다, ui/buttons BTN_SUB)
+const toolClass = `px-3 py-1.5 ${BTN_SUB} rounded-xl text-xs font-bold transition-colors cursor-pointer`;
 
 export default function LessonPanel({ params, close, raise }: WindowProps<LessonPanelParams>) {
   const { sid, date, n } = params;
@@ -163,7 +165,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4" data-scroll-lock>
           <div className="flex flex-wrap gap-2 pb-4 border-b border-slate-100">
-            <button type="button" data-lesson-panel-link onClick={() => openLinker({ sid, id })} className="px-3 py-1.5 bg-yellow-50 text-yellow-700 hover:bg-yellow-100 rounded-xl text-xs font-bold transition-colors cursor-pointer">
+            <button type="button" data-lesson-panel-link onClick={() => openLinker({ sid, id })} className={toolClass}>
               <Glyph e="🔗" /> 링크 추가
             </button>
             {linkCount > 0 && (
@@ -171,7 +173,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 type="button"
                 data-lesson-panel-links
                 onClick={() => openLinkViewer({ sid, id })}
-                className="px-3 py-1.5 bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                className={toolClass}
               >
                 <Glyph e="📑" /> 연결된 링크 ({linkCount})
               </button>
@@ -180,7 +182,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
               type="button"
               data-lesson-panel-evals={evalCount}
               onClick={() => openEvaluation({ sid, date, place: String(n), slot: subjectToSave(form.subject) })}
-              className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              className={toolClass}
             >
               <Glyph e="📊" /> 조사표{evalCount ? ` (${evalCount})` : ''}
             </button>

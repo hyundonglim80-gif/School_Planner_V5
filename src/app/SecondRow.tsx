@@ -161,7 +161,7 @@ export default function SecondRow() {
             {...shortcutTarget('dday')}
             onClick={() => runFromButton('dday')}
             title={`${dayDDay.title} (${dayDDay.date})까지, 지금 보고 있는 날 기준`}
-            className="px-2 py-0.5 rounded-full text-2xs sm:text-xs font-bold bg-rose-50 text-rose-600 border border-rose-100 whitespace-nowrap shrink-0 cursor-pointer hover:bg-rose-100 transition-colors"
+            className="px-2 py-0.5 rounded-full text-2xs sm:text-xs font-bold bg-slate-100 text-rose-700 border border-slate-200 whitespace-nowrap shrink-0 cursor-pointer hover:bg-slate-200 transition-colors"
           >
             {ddayText(dayDDay.date, nav.date).text}
           </button>

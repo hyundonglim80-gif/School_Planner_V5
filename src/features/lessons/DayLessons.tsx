@@ -1,4 +1,4 @@
-// 하루 화면 ⏰ 수업 칸 (V4 features/day/DaySchedule.tsx). 교시마다 카드 - 과목 굵고 크게(PC 18px·휴대폰 16px), 과목이 있으면 왼쪽 교시 색 막대.
+// 하루 화면 ⏰ 수업 칸 (V4 features/day/DaySchedule.tsx). 교시마다 카드 - 과목 굵고 크게(PC 18px·휴대폰 16px), 과목이 있으면 왼쪽 과목 색 막대(P93-5 - 같은 과목 = 같은 색).
 //   - 수업 칸은 계산이다(domain/lessons): 그날 바꾼 칸(lessonDays) → 수업 없는 날 → 그 기간 시간표. '바뀜'은 그날만 바꾼 과목(과목이 보이는 칸만 - 비운 칸은 '수업 없음', P11-1 · 10-16 ✎ → 글자 '바뀜' - 휴대폰은 title이 안 보여 뜻을 몰랐다).
 //   - 카드: 첫 줄 교시·반·과목·내용(쪽수), 둘째 줄 단원·차시·준비물(진도 줄)(10-22 사용자 의견). 비고는 없다(P91-2 12-14 사용자 - 수업에 메모를 잇는다, 옛 비고는 이은 메모로 옮긴다).
 //   - 교시를 누르면 오른쪽 칸(LessonPanel)에서 고친다(과목 - 일정·메모와 같게, 10-22 사용자 의견). 저장·Ctrl+S는 그 칸이 한다.
@@ -72,21 +72,12 @@ import { useIsMobile } from '../../ui/useIsMobile';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from '../day/DayViewToggle';
+import { subjectColor } from '../../domain/subjectColor';
 
 // 🔔 수업 종 설정은 머리의 '종' 단추로 펼 때 받는다 (P49-3 첫 화면 JS - 끊겨서 못 받으면 판 없이)
 const BellSettings = lazyWithReload(() => import('../bell/BellSettings'), () => null);
 
-const PERIOD_COLORS = [
-  'bg-cobalt-50 text-cobalt-700 border-cobalt-200',
-  'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'bg-amber-50 text-amber-700 border-amber-200',
-  'bg-purple-50 text-purple-700 border-purple-200',
-  'bg-rose-50 text-rose-700 border-rose-200',
-  'bg-indigo-50 text-indigo-700 border-indigo-200',
-  'bg-slate-50 text-slate-700 border-slate-200',
-];
-/** 과목이 있는 교시 카드 왼쪽의 굵은 막대 - 교시 칩과 같은 색 (차례도 같다) */
-const PERIOD_ACCENTS = ['border-l-cobalt-400', 'border-l-emerald-400', 'border-l-amber-400', 'border-l-purple-400', 'border-l-rose-400', 'border-l-indigo-400', 'border-l-slate-400'];
+// 교시 칩·카드 왼쪽 막대 = 과목 색 (P93-5 사용자 결정 카드 '과목마다 같은 색' - 옛 교시 차례 색) · 교과 모드 반이 있으면 막대는 반 색
 
 /** 카드 단추 (P41-2 - 예전 P10-2 '마우스를 올렸을 때만'은 안 보여도 자리를 차지했다): 🙋 출결·🪑·🎯·📊·🔗는 PC에서 카드 오른쪽 위에 떠서(ui/cardTools),
  *  적힌 것이 있는 것(출결 요약·📊 n·📑 n)만 카드 줄에 늘. 휴대폰은 적힌 것만 - 나머지는 교시를 눌러 연 수정 칸에서(그 칸에 모두 있다) */
@@ -350,8 +341,9 @@ export default function DayLessons({ date }: { date: string }) {
         <div ref={gridRef} className={`grid ${gridClass}`}>
           {view.cells.map((c) => {
             const n = c.n;
-            const colorClass = PERIOD_COLORS[(n - 1) % PERIOD_COLORS.length];
-            const accentClass = PERIOD_ACCENTS[(n - 1) % PERIOD_ACCENTS.length];
+            const subjectTone = subjectColor(c.subject);
+            const colorClass = subjectTone.chip;
+            const accentClass = subjectTone.bar;
             const name = periodLabel(periods, n);
             const linkCount = c.linkIds.length;
             const id = lessonLinkId(date, n);
@@ -468,7 +460,7 @@ export default function DayLessons({ date }: { date: string }) {
                   <div className="flex-1 flex flex-col min-w-0">
                     <div className={`relative flex items-center justify-between gap-1 ${hasDetails && !oneLine ? 'mb-2' : ''}`}>
                       <div className={`flex items-center gap-1.5 min-w-0 flex-1 ${list ? '' : shape.row}`}>
-                        <span className={`px-2 py-0.5 shrink-0 rounded-lg text-xs font-bold border ${colorClass}`}>{name}</span>
+                        <span data-period-color={subjectTone.name} className={`px-2 py-0.5 shrink-0 rounded-lg text-xs font-bold border ${colorClass}`}>{name}</span>
                         {slot?.cls ? (
                           // 반·과목 묶음은 줄지 않는다(좁은 카드 #206는 CARD_LOOK slot) - 좁으면 내용 글이 먼저 준다 (11-17 PC: min-w-0이라 묶음이 반 이름보다 좁아져
                           //   반 이름이 넘쳐 내용 글과 겹쳤다 - 한눈에 오른쪽 하루 칸·하루 화면 + 오른쪽 칸 + 글자 140%). 긴 과목 이름만 10em에서 줄임

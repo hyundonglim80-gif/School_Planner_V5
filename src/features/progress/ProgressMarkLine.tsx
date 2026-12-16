@@ -14,6 +14,7 @@ import { openLinker, openLinkViewer } from '../links/open';
 import { openProgress } from './open';
 import { Glyph } from '../../ui/Icon';
 import { FLOAT_LINE } from '../../ui/cardTools';
+import { BTN_SUB } from '../../ui/buttons';
 
 interface Props {
   mark: ProgressMark;
@@ -194,7 +195,7 @@ export function ProgressCreateButton({ subject }: { subject: string }) {
         openProgress({ preset: text });
       }}
       title={`'${text}' 차시 목록을 넣어 시간표를 따라 몇 차시인지 보이게 합니다 (진도 관리)`}
-      className="px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+      className={`px-3 py-1.5 ${BTN_SUB} rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer`}
     >
       <Glyph e="📘" /> 진도 만들기
     </button>
