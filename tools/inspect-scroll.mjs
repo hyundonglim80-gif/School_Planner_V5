@@ -1,7 +1,7 @@
 // tools/inspect-scroll.mjs - P10-5 ■1: 스크롤 셋을 실제 크롬에서 본다.
 //   1) 긴 메모 끝에서 쳐도 커서 줄이 쓰는 칸 안에 보인다(5f - 높이를 다시 잴 때 둘레 스크롤이 위로 당겨지지 않는다), 가운데 줄에서 쳐도 스크롤이 튀지 않는다.
 //   2) 쓰는 칸의 표는 세로로 따로 스크롤하지 않는다(6f - 가로만 표 안에서).
-//   3) 오른쪽 줄·왼쪽 클립보드 칸 위의 휠은 가운데 화면을 움직이지 않는다(6e - 칸에 스크롤할 것이 없거나 끝에 닿아도).
+//   3) 오른쪽 줄 위의 휠은 가운데 화면을 움직이지 않는다(6e - 칸에 스크롤할 것이 없거나 끝에 닿아도).
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → node tools/inspect-scroll.mjs
 // 에뮬레이터 teacher 계정의 개인 공간에 점검 메모(insp_sc…)를 심고 끝에 지운다.
@@ -119,8 +119,8 @@ try {
   await page.waitForTimeout(300);
   r.check((await page.evaluate(() => window.scrollY)) === before, `오른쪽 줄 위 휠 - 가운데 그대로 (${await page.evaluate(() => window.scrollY)})`);
   // 비교: 가운데 위의 휠은 움직인다 (휠이 정말 들어갔나)
-  await page.mouse.move(200, 500);
-  await page.mouse.wheel(0, 200);
+  await page.mouse.move(200, 300); // 창 높이 480 안 (500은 화면 밖이라 휠이 닿지 않았다)
+  await page.mouse.wheel(0, -200); // 위로 - 아래 끝에 닿아 있으면 아래로는 움직일 곳이 없다
   r.check(await waitFor(async () => (await page.evaluate(() => window.scrollY)) !== before), '가운데 위의 휠은 가운데를 움직인다');
   await page.keyboard.press('Escape');
 
