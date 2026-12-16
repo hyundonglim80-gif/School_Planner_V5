@@ -282,3 +282,4 @@
   문서는 `docs/`, 소개는 `README.md`(에뮬레이터 순서).
 - **과목 색**(P93-5): `domain/subjectColor.ts`(`subjectColor`·`subjectKey`·`SUBJECT_COLORS`) → 하루 수업 카드 교시 칩 `[data-period-color]`·왼쪽 막대(`DayLessons` - 교과 모드는 막대만 반 색 `useClassColorOf`).
 - **생기부 바이트·생일**(P93-6): `domain/neisBytes.ts` → 메모 학생 줄 `[data-note-neis-bytes]`(`notes/StudentTags`) · 생일 `domain/roster` `normalizeBirthday`·`birthdayText`·`birthdaysOn` → 명렬표 `[data-student-field="birthday"]`(`class/RosterView`)·아침 확인 `[data-morning="birthday"]`(`day/MorningChips`) · 주간학습안내 준비물 = `weeklyGuide` `guideDaysOf` 넷째 인자.
+- **환경설정 기본 / 고급**(P93-7): `settings/advanced.ts`(`useSettingsAdvanced`·`setSettingsAdvanced` - `sp5-settings-advanced`) → `settings/parts` `AdvancedFold`(`[data-settings-advanced-toggle]`·`[data-settings-advanced]`) · ViewTab·LayoutTab · FontSizeRows '화면마다 다르게 ▸'(`[data-font-all-pages]`) · `focusSection`이 숨은 고급을 편다. 시간표 없는 날 한 줄 `DayLessons` `[data-lessons-no-timetable]`·PC 두 줄 `[data-lessons-roomy]`.

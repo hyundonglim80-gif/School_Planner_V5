@@ -12,6 +12,7 @@ import { useNav } from '../../app/nav';
 import { POPOUT } from '../../ui/popout';
 import { shortcutTarget } from '../../ui/shortcutTarget';
 import type { ShortcutId } from '../../domain/shortcuts';
+import { setSettingsAdvanced, useSettingsAdvanced } from './advanced';
 
 const BTN =
   'px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-primary hover:text-primary transition-colors cursor-pointer';
@@ -29,7 +30,10 @@ export default function FontSizeRows() {
   const withKey = useShortcutTitle();
   const current = POPOUT ? POPOUT_FONT_PAGE : scope;
   // 팝업창·한눈에는 PC만 (휴대폰 탭바에 한눈에가 없다 - P59-3)
-  const pages = FONT_PAGES.filter((p) => (p !== POPOUT_FONT_PAGE && p !== 'board') || device === 'pc');
+  const all = FONT_PAGES.filter((p) => (p !== POPOUT_FONT_PAGE && p !== 'board') || device === 'pc');
+  // 고급을 접은 동안은 지금 화면 한 줄 + '화면마다 다르게' (P93-7 - 여덟 줄이 늘 보였다)
+  const advanced = useSettingsAdvanced();
+  const pages = advanced ? all : all.filter((p) => p === current).concat(all.includes(current) ? [] : all.slice(0, 1));
 
   return (
     <div className="flex flex-col gap-0.5">
@@ -69,6 +73,17 @@ export default function FontSizeRows() {
           </div>
         );
       })}
+      {!advanced && (
+        <button
+          type="button"
+          data-font-all-pages
+          onClick={() => setSettingsAdvanced(true)}
+          title="화면마다 글자 크기를 따로 정합니다 (고급 설정을 펼칩니다)"
+          className="self-start px-2 py-1 text-xs font-bold text-slate-500 hover:text-primary cursor-pointer"
+        >
+          화면마다 다르게 ▸
+        </button>
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { useCommonSettings } from '../../app/prefs';
 import { readContrast, readDim, setContrast, setCvd, setDim, VIEW_AIDS_CHANGED_EVENT } from '../../app/viewAids';
 import { PALETTES, paletteSwatch, sanitizePalette } from '../../domain/palette';
 import { THEME_OPTIONS, useOptionTarget } from '../../app/optionShortcuts';
-import { Choices, Section, ToggleRow } from './parts';
+import { AdvancedFold, Choices, Section, ToggleRow } from './parts';
 import FontSizeRows from './FontSizeRows';
 import GcalOverlaySection from '../gcal/GcalOverlaySection';
 import { Glyph } from '../../ui/Icon';
@@ -37,25 +37,6 @@ export default function ViewTab() {
 
   return (
     <div>
-      {/* P36-3 - 고른 것은 계정에 하나(PC·휴대폰 같게), 받은 일정은 이 기기에만 */}
-      <Section
-        id="gcalOverlay"
-        title="📅 구글 캘린더 겹쳐 보기"
-        saved="all"
-        // PC는 마우스를 올리면 뜨는 글 (#200 - 설명이 그림이 든 글이라 같은 뜻을 글로)
-        tip="고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만). 둘째 줄 '📅 구글'로 이 기기에서 끄고 켭니다."
-        desc={
-          <>
-            고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만).
-            <span data-gcal-overlay-how className="block mt-1">
-              둘째 줄 &apos;<Glyph e="📅" /> 구글&apos;로 이 기기에서 끄고 켭니다.
-            </span>
-          </>
-        }
-      >
-        <GcalOverlaySection />
-      </Section>
-
       {/* 화면마다 따로 (메모 요청 #145 - 옛 다섯 단계). 맨 위 머리줄은 늘 100% - index.css [data-fixed-font] */}
       <Section
         id="fontScale"
@@ -113,35 +94,57 @@ export default function ViewTab() {
         </div>
       </Section>
 
-      <Section id="viewAids" title="보기 쉽게">
-        <ToggleRow
-          id="contrast"
-          option="contrast"
-          label="고대비"
-          saved="device"
-          hint="글자와 테두리를 진하게 - 교실 TV·전자칠판에"
-          checked={aids.contrast}
-          onChange={setContrast}
-        />
-        <ToggleRow
-          id="cvd"
-          option="cvd"
-          label="색약 배려"
+      {/* P93-7 - 처음엔 자주 바꾸는 것(글자·밝기·색)만, 나머지는 고급 */}
+      <AdvancedFold names="글자 크기 화면마다 · 보기 쉽게 · 구글 캘린더 겹쳐 보기">
+        <Section id="viewAids" title="보기 쉽게">
+          <ToggleRow
+            id="contrast"
+            option="contrast"
+            label="고대비"
+            saved="device"
+            hint="글자와 테두리를 진하게 - 교실 TV·전자칠판에"
+            checked={aids.contrast}
+            onChange={setContrast}
+          />
+          <ToggleRow
+            id="cvd"
+            option="cvd"
+            label="색약 배려"
+            saved="all"
+            hint="완료 초록 → 파랑 쪽, 삭제·중요 빨강 → 주황 쪽 · 색으로만 나누던 곳에 표시(겹친 일정 👥·자리 모둠 번호·단축키 겹침 ⚠)"
+            checked={cvd}
+            onChange={setCvd}
+          />
+          <ToggleRow
+            id="dim"
+            option="dim"
+            label="어둡게를 부드럽게"
+            saved="device"
+            hint="어두운 화면의 바탕을 조금 밝히고 눈부신 글자를 낮춘다 (어둡게일 때만 · 고대비를 켜면 쉰다)"
+            checked={aids.dim}
+            onChange={setDim}
+          />
+        </Section>
+
+        {/* P36-3 - 고른 것은 계정에 하나(PC·휴대폰 같게), 받은 일정은 이 기기에만 */}
+        <Section
+          id="gcalOverlay"
+          title="📅 구글 캘린더 겹쳐 보기"
           saved="all"
-          hint="완료 초록 → 파랑 쪽, 삭제·중요 빨강 → 주황 쪽 · 색으로만 나누던 곳에 표시(겹친 일정 👥·자리 모둠 번호·단축키 겹침 ⚠)"
-          checked={cvd}
-          onChange={setCvd}
-        />
-        <ToggleRow
-          id="dim"
-          option="dim"
-          label="어둡게를 부드럽게"
-          saved="device"
-          hint="어두운 화면의 바탕을 조금 밝히고 눈부신 글자를 낮춘다 (어둡게일 때만 · 고대비를 켜면 쉰다)"
-          checked={aids.dim}
-          onChange={setDim}
-        />
-      </Section>
+          // PC는 마우스를 올리면 뜨는 글 (#200 - 설명이 그림이 든 글이라 같은 뜻을 글로)
+          tip="고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만). 둘째 줄 '📅 구글'로 이 기기에서 끄고 켭니다."
+          desc={
+            <>
+              고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만).
+              <span data-gcal-overlay-how className="block mt-1">
+                둘째 줄 &apos;<Glyph e="📅" /> 구글&apos;로 이 기기에서 끄고 켭니다.
+              </span>
+            </>
+          }
+        >
+          <GcalOverlaySection />
+        </Section>
+      </AdvancedFold>
 
       <p data-view-print-note className="px-5 py-3 text-xs text-slate-500">인쇄는 이 탭의 밝기·색과 상관없이 늘 밝은 기본 모양입니다.</p>
     </div>

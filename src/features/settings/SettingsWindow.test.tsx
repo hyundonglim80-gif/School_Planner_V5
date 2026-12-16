@@ -199,7 +199,23 @@ describe('환경설정 창', () => {
     expect(useLayoutPrefs.getState()).toMatchObject({ popupStyle: 'side', sideAt: 'right' });
   });
 
+  it('기본 / 고급 (P93-7): 접힌 동안 고급 구역은 숨고 글자 크기는 지금 화면 한 줄 - 펼침은 이 기기에', () => {
+    localStorage.setItem('sp5-settings-advanced', '0');
+    openSettings('view');
+    expect(q('[data-settings-advanced]').hidden).toBe(true);
+    expect(q('[data-settings-advanced] [data-settings-section="viewAids"]')).not.toBeNull();
+    expect(qa('[data-font-page]').map((el) => el.dataset.fontPage)).toEqual(['day']);
+    fireEvent.click(q('[data-font-all-pages]'));
+    expect(q('[data-settings-advanced]').hidden).toBe(false);
+    expect(qa('[data-font-page]').length).toBe(8);
+    expect(localStorage.getItem('sp5-settings-advanced')).toBe('1');
+    fireEvent.click(q('[data-settings-advanced-toggle]'));
+    expect(q('[data-settings-advanced]').hidden).toBe(true);
+    expect(localStorage.getItem('sp5-settings-advanced')).toBe('0');
+  });
+
   it('글자 크기 (메모 요청 #145): 화면마다 한 줄 · − / 초기화 / + 는 5%씩 쌓이고 그 화면만 · 지금 화면 줄이 단축키와 같다', () => {
+    localStorage.setItem('sp5-settings-advanced', '1');
     openSettings('view');
     // 화면 일곱 + 팝업창(PC)
     expect(qa('[data-font-page]').map((el) => el.dataset.fontPage)).toEqual(['board', 'day', 'week', 'month', 'year', 'memo', 'class', 'popout']);

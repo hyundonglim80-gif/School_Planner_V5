@@ -76,7 +76,8 @@ try {
 
   const { page, errors, dialogs } = await newPage(browser);
   const lessonCard = (n) => page.locator(sel('lesson-card', n));
-  const subjectOf = async (n) => (await lessonCard(n).locator('[data-lesson-subject]').first().getAttribute('data-lesson-subject')) ?? '';
+  // 시간표가 없는 날은 교시 카드 대신 한 줄 안내 (P93-7) - 그때는 빈 과목
+  const subjectOf = async (n) => ((await page.locator('[data-lessons-no-timetable]').count()) ? '' : ((await lessonCard(n).locator('[data-lesson-subject]').first().getAttribute('data-lesson-subject')) ?? ''));
   const dayDoc = (date) => read(A.ref('lessonDays', date));
   const toastUndo = (text) => page.locator(sel('toast')).filter({ hasText: text }).locator('[data-toast-action="되돌리기"]');
   const win = sel('timetable-window');
@@ -486,6 +487,7 @@ try {
   await page.locator(sel('lessons-settings')).click();
   await page.locator(sel('timetable-applied', oct.id)).first().locator(sel('timetable-unapply')).click();
   r.check(await waitFor(async () => (await subjectOf(1)) === '', 8000), '✕ 빼기 = 그 날들은 시간표 수업이 빈다');
+  r.check(await waitFor(page.locator('[data-lessons-no-timetable] [data-lessons-add-timetable]')), '시간표가 없는 날 = 한 줄 안내 + 시간표 넣기 (P93-7)');
   await toastUndo('적용을 뺐습니다').click();
   r.check(await waitFor(async () => (await subjectOf(1)) === '음악', 8000), '되돌리기 = 다시 적용');
   await page.locator(`[data-popup-frame]:has(${win}) [data-close]`).click();

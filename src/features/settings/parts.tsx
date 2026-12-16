@@ -5,6 +5,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useOptionTarget } from '../../app/optionShortcuts';
 import { glyphText } from '../../ui/glyphText';
 import { PICK_ON } from '../../ui/buttons';
+import { Glyph } from '../../ui/Icon';
+import { setSettingsAdvanced, useSettingsAdvanced } from './advanced';
 
 /**
  * 그 값이 어디에 남나 (P44-3 - 칸마다 '이 기기에만 남습니다'·'계정에 저장해 PC와 휴대폰이 같습니다'를 글로 되풀이하던 것을 같은 모양 표시 하나로).
@@ -147,5 +149,31 @@ export function ChoiceRow<T extends string | number>({ label, hint, saved, ...ch
       </span>
       <Choices {...choices} />
     </div>
+  );
+}
+
+/**
+ * 고급 구역 묶음 (P93-7 - 환경설정 기본 / 고급): 접힌 동안도 DOM에 두고 숨긴다(검색 '⚙️ 기능'이 구역을 찾아 펼친다 - focusSection).
+ * 펼침은 이 기기에 하나(settings/advanced).
+ */
+export function AdvancedFold({ children, names }: { children: ReactNode; names: string }) {
+  const open = useSettingsAdvanced();
+  return (
+    <>
+      <button
+        type="button"
+        data-settings-advanced-toggle
+        aria-expanded={open}
+        onClick={() => setSettingsAdvanced(!open)}
+        title={open ? '고급 설정 접기' : `고급 설정 펼치기 - ${names}`}
+        className="w-full flex items-center gap-2 px-5 py-3 text-left text-xs font-bold text-slate-500 hover:text-primary hover:bg-slate-50 border-b border-slate-100 cursor-pointer"
+      >
+        <Glyph e={open ? '▼' : '▶'} /> 고급 설정
+        {!open && <span className="min-w-0 truncate font-normal text-slate-500">{names}</span>}
+      </button>
+      <div data-settings-advanced hidden={!open}>
+        {children}
+      </div>
+    </>
   );
 }
