@@ -221,8 +221,8 @@ export default function DayLessons({ date }: { date: string }) {
             '좁다'는 창 폭(sm)이 아니라 둘레 칸 폭(@container 37.5rem = 글자 100%에서 600px - 하루 화면은 본문 = 창 폭 − 여백이라 sm과 같다): 한눈에 화면의 수업 칸(P24)·수정 칸이 열린 좁은 본문에서도 줄을 바꾼다.
             rem이라 글자를 키우면 경계도 함께 커진다(P57-3 - 600px이면 글자 150%에서 단추 줄이 칸 밖으로 140px 나가 옆 일정 칸 머리의 접기·⚙를 덮었다).
             넓은 꼴에서도 줄은 바꿀 수 있다(P61 - 가로 휴대폰은 둘레가 844px라 넓은 꼴인데 수업 칸은 460px 남짓, 휴대폰 ⇅까지 서면 ⚙가 칸 밖 9px - 넘칠 때만 ⇅☰⚙가 다음 줄) */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 flex-1 basis-0 @min-[37.5rem]:flex-none @min-[37.5rem]:basis-auto @min-[37.5rem]:shrink-0">
-          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-x-1.5 @min-[37.5rem]:gap-x-2 gap-y-1.5 min-w-0 flex-1 basis-0 @min-[37.5rem]:flex-none @min-[37.5rem]:basis-auto @min-[37.5rem]:shrink-0">
+          <div className="flex items-center gap-1.5 @min-[37.5rem]:gap-2 shrink-0 whitespace-nowrap">
             <button
               type="button"
               data-lessons-collapse
@@ -242,7 +242,7 @@ export default function DayLessons({ date }: { date: string }) {
             data-day-bell
             aria-expanded={bellOpen}
             onClick={() => setBellOpen((v) => !v)}
-            className={`tap-area whitespace-nowrap px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+            className={`tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
               bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
             }`}
             title="수업 종 - 교시 시작·끝 시각에 종을 울립니다"
@@ -265,7 +265,7 @@ export default function DayLessons({ date }: { date: string }) {
                 onClick={() => openWindow(d.id, { date, ...(sid ? { sid } : {}) })}
                 title={d.title}
                 aria-label={d.title}
-                className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
               >
                 <Glyph e={d.icon} /> <span className={NARROW_HIDE}>{d.title}</span>
               </button>
@@ -278,7 +278,7 @@ export default function DayLessons({ date }: { date: string }) {
               onClick={() => openSeating({ draw: true, classId: homeroomClass?.id })}
               title="발표자 뽑기 - 자리표가 뽑기 칸을 펴서 열립니다"
               aria-label="뽑기"
-              className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+              className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
               <Glyph e="🎯" /> <span className={NARROW_HIDE}>뽑기</span>
             </button>
@@ -291,7 +291,7 @@ export default function DayLessons({ date }: { date: string }) {
               onClick={openClassroom}
               title="교실 화면 - 교실 TV·전자칠판에 띄우는 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만)"
               aria-label="교실 화면"
-              className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+              className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
               {/* 그림만 (P93-2 - 머리줄 단추가 이미 여섯이라 넓은 꼴 한 줄에서 칸 밖으로 3px 나갔다) */}
               <Glyph e="📺" />
