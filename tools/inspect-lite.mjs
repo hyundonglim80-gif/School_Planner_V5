@@ -293,7 +293,6 @@ try {
   await page.keyboard.press('Escape');
   await page.locator(sel('entry-card', noteId)).click();
   r.check(await waitFor(panel), '메모 칸');
-  r.check((await page.locator(sel('note-claude-ask')).count()) === 0, '메모 🤖 Claude 요청 단추 없음');
   await page.keyboard.press('Escape');
   await page.click(sel('more-menu'));
   await page.click(sel('menu-item', 'settings'));

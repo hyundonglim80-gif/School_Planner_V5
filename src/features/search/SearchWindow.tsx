@@ -35,7 +35,6 @@ import { openDayCard, useAllDayCards } from '../day/useDayCards';
 import { evalPlaceOf } from '../../domain/evaluation';
 import { useEvaluations, type EvalItem } from '../evaluations/evalData';
 import { openEvaluation } from '../evaluations/open';
-import DecorSpot from '../../ui/DecorSpot';
 import { pressKeys } from '../../ui/pressKeys';
 import { Glyph } from '../../ui/Icon';
 import { PICK_ON } from '../../ui/buttons';
@@ -197,7 +196,6 @@ export default function SearchWindow({ close, raise }: WindowProps) {
           empty={
             wantsData(kinds) ? null : (
               <div data-search-empty className="py-12 text-center text-slate-500 text-xs font-semibold">
-                <DecorSpot slot="search" />
                 {keyword.trim() ? '찾는 설명서 항목이 없습니다.' : '찾을 말을 치면 설명서에서 찾습니다.'}
               </div>
             )
@@ -448,7 +446,6 @@ export default function SearchWindow({ close, raise }: WindowProps) {
             </>
           ) : (
             <div data-search-empty className="py-12 text-center text-slate-500 text-xs font-semibold">
-              <DecorSpot slot="search" />
               {keyword.trim() ? '찾는 글이 없습니다.' : '고른 기간에 항목이 없습니다.'}
             </div>
           )}

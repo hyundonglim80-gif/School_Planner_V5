@@ -43,7 +43,6 @@ import { MEMO_SORT_OPTIONS, setMemoSortKey, sortMemos, toggleMemoSortDir, useMem
 import { openNotePanel, useShownNoteId } from '../notes/open';
 import { useFocusReveal } from '../search/focus';
 import { shortcutTarget } from '../../ui/shortcutTarget';
-import DecorSpot from '../../ui/DecorSpot';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
 import { BTN_DANGER } from '../../ui/buttons';
@@ -460,7 +459,6 @@ export default function MemoScreen() {
                   grid('active', active)
                 ) : (
                   <p data-memo-empty className="text-center text-slate-500 text-sm py-6">
-                    <DecorSpot slot="memo" />
                     {emptyText(current, memos.length, done.length)}
                   </p>
                 ))}

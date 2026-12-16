@@ -29,7 +29,6 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'view', section: 'fontScale', title: '글자 크기', words: '글씨 크기 크게 작게 확대 축소 화면마다 퍼센트' },
   { tab: 'view', section: 'theme', title: '화면 밝기', words: '어둡게 밝게 다크 모드 어두운 화면 테마 기기 설정 따라' },
   { tab: 'view', section: 'palette', title: '🎨 색 테마', words: '색 색깔 강조색 테마 색' },
-  { tab: 'view', section: 'decor', title: '✨ 꾸미기', words: '계절 봄 여름 가을 겨울 동물 그림 배경 띠' },
   { tab: 'view', section: 'viewAids', title: '보기 쉽게', words: '고대비 색약 배려 어둡게를 부드럽게 교실 TV 눈' },
   // 화면 배치
   { tab: 'layout', section: 'display', title: '화면 표시', words: '주말 보이기 숨기기 일정 수업 둘째 줄 단추 스크롤로 페이지 이동 휠' },

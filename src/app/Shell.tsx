@@ -12,7 +12,6 @@ import { useTimetableShortcuts } from '../features/timetable/shortcuts';
 import { useProgressShortcuts } from '../features/progress/shortcuts';
 import { useClassBellRunner } from '../features/bell/bell';
 import { usePrintShortcut } from './printScreen';
-import DecorBand from './DecorBand';
 import { useClassShortcuts } from '../features/class/view';
 import { useAttendanceShortcuts } from '../features/attendance/open';
 import { useNoticeShortcuts } from '../features/notices/shortcuts';
@@ -181,7 +180,6 @@ export default function Shell() {
         className={folded ? 'sticky top-0 z-40 h-0' : 'sticky top-0 z-40 bg-white/95 backdrop-blur-sm px-4 py-3 border-b border-border shadow-xs flex flex-col gap-2.5'}
       >
         <div data-header-rows className={folded ? 'invisible relative h-0 overflow-hidden' : 'contents'}>
-          <DecorBand />
           <Header />
           {!isDatelessScope(scope) && <SecondRow />}
         </div>

@@ -5,14 +5,10 @@ import { useEffect, useState } from 'react';
 import { detectDeviceKind } from '../../app/deviceKind';
 import { isDarkMode, readThemeMode, setThemeMode, THEME_CHANGED_EVENT, type ThemeMode } from '../../app/theme';
 import { setPalette } from '../../app/palette';
-import { setDecor, useDecorChoice } from '../../app/decor';
 import { useCommonSettings } from '../../app/prefs';
 import { readContrast, readDim, setContrast, setCvd, setDim, VIEW_AIDS_CHANGED_EVENT } from '../../app/viewAids';
 import { PALETTES, paletteSwatch, sanitizePalette } from '../../domain/palette';
-import { decorKind } from '../../domain/decor';
-import { DecorPicture } from '../../ui/decorArt';
-import { useToday } from '../../ui/useToday';
-import { DECOR_OPTIONS, THEME_OPTIONS, useOptionTarget } from '../../app/optionShortcuts';
+import { THEME_OPTIONS, useOptionTarget } from '../../app/optionShortcuts';
 import { Choices, Section, ToggleRow } from './parts';
 import FontSizeRows from './FontSizeRows';
 import GcalOverlaySection from '../gcal/GcalOverlaySection';
@@ -38,8 +34,6 @@ export default function ViewTab() {
   const palette = sanitizePalette(useCommonSettings((s) => s.palette));
   const cvd = useCommonSettings((s) => s.cvd);
   const dark = isDarkMode(themeMode);
-  const decor = useDecorChoice();
-  const today = useToday();
 
   return (
     <div>
@@ -119,38 +113,6 @@ export default function ViewTab() {
         </div>
       </Section>
 
-      {/* 견본 = 그 꾸미기의 빈 화면 그림 ('계절 따라'는 지금 계절) - 누르는 즉시 바뀐다 */}
-      <Section
-        id="decor"
-        title="✨ 꾸미기"
-        saved="all"
-        desc="머리줄 뒤 흐린 그림과 빈 칸의 작은 그림"
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {DECOR_OPTIONS.map((o) => {
-            const kind = decorKind(o.value, today);
-            const on = o.value === decor;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                {...optionTarget('decor', o.value)}
-                data-decor-pick={o.value}
-                aria-pressed={on}
-                title={o.value === 'season' ? '3~5월 봄 · 6~8월 여름 · 9~11월 가을 · 12~2월 겨울' : undefined}
-                onClick={() => setDecor(o.value)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  on ? 'border-primary ring-2 ring-primary/30 text-slate-800' : 'border-slate-200 text-slate-500 hover:border-slate-400'
-                }`}
-              >
-                {kind && <DecorPicture kind={kind} slot="events" className="w-5 h-5 shrink-0" />}
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-
       <Section id="viewAids" title="보기 쉽게">
         <ToggleRow
           id="contrast"
@@ -181,7 +143,7 @@ export default function ViewTab() {
         />
       </Section>
 
-      <p data-view-print-note className="px-5 py-3 text-xs text-slate-500">인쇄는 이 탭의 밝기·색·꾸미기와 상관없이 늘 밝은 기본 모양입니다.</p>
+      <p data-view-print-note className="px-5 py-3 text-xs text-slate-500">인쇄는 이 탭의 밝기·색과 상관없이 늘 밝은 기본 모양입니다.</p>
     </div>
   );
 }

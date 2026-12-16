@@ -8,8 +8,6 @@ import { checkCount } from '../../domain/checkLines';
 import { previewLine } from '../../domain/entryCollapse';
 import { noteHeading } from '../../domain/noteTitle';
 import type { ItemDoc } from '../events/eventOps';
-import ClaudeRequestBadge from '../notes/ClaudeRequestBadge';
-import ClaudeRequestNote from '../notes/ClaudeRequestNote';
 import EntryBody from '../notes/EntryBody';
 import { pressKeys } from '../../ui/pressKeys';
 import EventDoneChip from '../events/EventDoneChip';
@@ -151,7 +149,6 @@ export default function MemoListRow(props: Props) {
           {chip(labels[0] ?? null, 0)}
           {labels.length > 1 && <span className="hidden sm:flex items-center gap-1 min-w-0 overflow-hidden">{labels.slice(1).map((l, i) => chip(l, i + 1))}</span>}
         </span>
-        <ClaudeRequestBadge itemId={item.id} />
         {dates.length > 0 ? (
           <button
             type="button"
@@ -175,7 +172,6 @@ export default function MemoListRow(props: Props) {
           <ScrollCap className={ENTRY_SCROLL_MAX} data={{ 'data-entry-scroll': item.id }}>
             <EntryBody item={item} onToggleCheckLine={props.onToggleCheckLine} skipLine={heading.line} />
           </ScrollCap>
-          <ClaudeRequestNote itemId={item.id} />
         </div>
       )}
     </li>

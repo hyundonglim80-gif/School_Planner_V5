@@ -7,7 +7,6 @@
 // 단추에 다는 표시(data-shortcut-target)·툴팁은 useOptionTarget, 키 처리는 app/keys → app/customShortcuts.
 import { useMemo } from 'react';
 import { PALETTES, sanitizePalette, DEFAULT_PALETTE } from '../domain/palette';
-import { sanitizeDecor, type DecorChoice } from '../domain/decor';
 import { ALARM_SOUND_CHOICES, DEFAULT_ALARM_SOUND } from '../domain/eventAlarm';
 import { DEFAULT_AUTO_BACKUP, INTERVAL_CHOICES, KEEP_CHOICES } from '../domain/autoBackup';
 import { formatBinding, type CustomShortcutId, type ShortcutId } from '../domain/shortcuts';
@@ -20,7 +19,6 @@ import { SCREENS } from './screens';
 import type { WeekStart } from '../domain/dateUtils';
 import { readThemeMode, setThemeMode, type ThemeMode } from './theme';
 import { setPalette } from './palette';
-import { setDecor } from './decor';
 import { readContrast, readDim, setContrast, setCvd, setDim } from './viewAids';
 import { showToast } from './toast';
 import { useShortcutOverrides } from './keys';
@@ -40,16 +38,6 @@ export const THEME_OPTIONS: OptionChoice<ThemeMode>[] = [
   { value: 'system', label: '🖥️ 기기 설정 따라' },
   { value: 'light', label: '☀️ 밝게' },
   { value: 'dark', label: '🌙 어둡게' },
-];
-
-export const DECOR_OPTIONS: OptionChoice<DecorChoice>[] = [
-  { value: 'off', label: '끄기' },
-  { value: 'season', label: '계절 따라' },
-  { value: 'spring', label: '봄' },
-  { value: 'summer', label: '여름' },
-  { value: 'autumn', label: '가을' },
-  { value: 'winter', label: '겨울' },
-  { value: 'animal', label: '동물' },
 ];
 
 // PC는 오른쪽 칸 / 왼쪽 칸(P47-2 11-19 사용자 요청) / 팝업창(11-09 사용자 요청 - 옛 '가운데 창 (예전 방식)'을 바꿨다),
@@ -144,14 +132,6 @@ const OPTIONS: Record<string, OptionDef> = {
     values: () => PALETTES.map((p) => ({ value: p.id, label: `${p.emoji} ${p.name}` })),
     get: () => sanitizePalette(useCommonSettings.getState().palette),
     set: (v) => setPalette(String(v)),
-  },
-  decor: {
-    kind: 'choice',
-    title: '꾸미기',
-    def: 'off',
-    values: () => DECOR_OPTIONS,
-    get: () => sanitizeDecor(useCommonSettings.getState().decor),
-    set: (v) => setDecor(v as DecorChoice),
   },
   contrast: { kind: 'toggle', title: '고대비', get: readContrast, set: setContrast },
   cvd: { kind: 'toggle', title: '색약 배려', get: () => useCommonSettings.getState().cvd, set: setCvd },

@@ -8,8 +8,8 @@
 # 규칙: firebase가 운영 규칙과 같으면 올리지 않는다('already up to date').
 # 함수: `--only functions`(codebase 이름 없이 - firebase.json의 codebase는 v5 하나라 같다)여야 firebase가 바뀌지 않은 함수를 건너뛴다
 #       (`functions:v5`로 고르면 고른 함수를 늘 다시 올린다 - firebase-tools release/planner `targetedByOnly`).
-#       코드에서 뺀 함수는 지우지 않고 멈춘다(사람이 지운다 - CLAUDE.md 2장 '운영을 지우는 명령').
-#       배포 값 CLAUDE_OWNER_EMAILS(공개 저장소라 코드에 없다)는 지금 운영 함수에 걸린 값을 읽어 그대로 쓴다(로그에는 가린다).
+#       코드에서 뺀 함수는 지우지 않고 멈춘다 - 사용자가 지우기로 고른 함수만 'Retire removed functions' 목록에 적어 먼저 지운다(12-16 P93-4).
+#       (옛 배포 값 CLAUDE_OWNER_EMAILS 옮기기는 P93-4에 Claude 요청 함수와 함께 걷었다)
 #
 # 12-11 P85 ■2에 켰다(손으로 돌린 '시험만'이 통과한 뒤). 멈추려면 아래 jobs.deploy.if의 workflow_run 갈래 앞에 `false &&`를 다시 넣는다.
 # 손으로 돌리기: 깃허브 Actions → 'Deploy rules and functions on merge' → Run workflow (시험만 끄면 진짜로 올린다).
@@ -81,29 +81,20 @@ jobs:
           service_account: ${{ env.DEPLOY_SA }}
           token_format: access_token
 
-      - name: Function settings from live
+      # 코드에서 뺀 함수(사용자가 고른 것만 아래 목록에) - firebase는 지울 함수가 있으면 묻느라 멈춰서, 있을 때만 먼저 지운다.
+      # 12-16 P93-4 사용자 결정 카드 '검사 통과하면 합치기' = v5ClaudeRequest(메모로 Claude 요청). 지운 뒤에는 없어서 건너뛴다.
+      - name: Retire removed functions
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
-          url="https://cloudfunctions.googleapis.com/v2/projects/$PROJECT/locations/$REGION/functions/v5ClaudeRequest"
-          if ! json=$(curl -sS --fail -H "Authorization: Bearer $TOKEN" "$url"); then
-            echo "::error::운영 함수 v5ClaudeRequest의 배포 값을 읽지 못했습니다(권한 또는 함수 없음)."
-            exit 1
-          fi
-          emails=$(printf '%s' "$json" | node -e 'const j = JSON.parse(require("fs").readFileSync(0, "utf8")); process.stdout.write(j.serviceConfig?.environmentVariables?.CLAUDE_OWNER_EMAILS ?? "")')
-          if [ -z "$emails" ]; then
-            echo "::error::운영 함수에 CLAUDE_OWNER_EMAILS 값이 없습니다 - PC에서 한 번 배포해 값을 정해 주세요."
-            exit 1
-          fi
-          echo "::add-mask::$emails"
-          IFS=',' read -ra parts <<< "$emails"
-          for p in "${parts[@]}"; do
-            p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
-            if [ -n "$p" ]; then echo "::add-mask::$p"; fi
+          for fn in v5ClaudeRequest; do
+            url="https://cloudfunctions.googleapis.com/v2/projects/$PROJECT/locations/$REGION/functions/$fn"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$url")
+            if [ "$code" = 404 ]; then echo "$fn 없음 - 건너뜀"; continue; fi
+            if [ "$code" != 200 ]; then echo "::error::$fn 을 확인하지 못했습니다 ($code)."; exit 1; fi
+            if [ "${{ inputs.dry_run }}" = true ]; then echo "시험만 - $fn 을 지울 차례"; continue; fi
+            npx firebase functions:delete "$fn" --region "$REGION" --project "$PROJECT" --force --non-interactive
           done
-          case "$emails" in *'"'* | *'\'* | *$'\n'*) echo "::error::배포 값에 따옴표·줄바꿈이 있어 옮기지 않았습니다."; exit 1 ;; esac
-          printf 'CLAUDE_OWNER_EMAILS="%s"\n' "$emails" > "functions/.env.$PROJECT"
-          echo "배포 값 ${#parts[@]}개를 운영에서 가져왔습니다 (가림)"
 
       - name: Deploy Firestore rules
         run: npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive ${{ inputs.dry_run && '--dry-run' || '' }}

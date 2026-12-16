@@ -3,10 +3,6 @@
 //                         앱의 어느 저장 길로 써도(하루·주간·여러 개 고르기·끌어 옮기기·가져오기 …) 여기서 한 번에 잡힌다.
 //   2) v5SendDueAlarms  - 매분 pendingAt <= 지금인 칸을 골라 받는 사람의 기기 토큰(spaces/u_{uid}/pushTokens)으로 FCM을 보낸다.
 //   3) v5CleanupAlarms  - 하루 한 번 30일 지난 칸을 지운다.
-//   4) v5ClaudeRequest  - 'Claude요청' 라벨 메모의 🤖 요청 단추(claudeAskAt)를 누르면 줄에 세워 GitHub 이슈를 만든다(10-16 - Claude가 고치고 배포, claudePlan.js·docs/CLAUDE-REQUEST.md).
-//                         한 번에 하나(앞 요청이 합쳐지거나 끝나야 다음) · 진행·다음 보내기·정한 계정의 'Claude요청' 라벨 챙기기는
-//                         v5SendDueAlarms가 매분 함께 한다(예약 작업을 늘리지 않는다 - 늘리면 돈이 든다).
-//                         끝 상태가 되면 그 계정 기기에 '🤖 Claude 답이 왔습니다'를 알린다(P23-3 - 글은 싣지 않는다).
 //   5) v5ChatPush       - 그룹 대화 글(v5Chat/{sid}/chatRooms/{all | r_…}/chatMsgs/{id})이 생기면 방 사람 기기에 '💬 보낸 사람 · 방 이름'을 알린다(P19 - chatPlan.js).
 //   6) v5DmPush         - 1:1 글(v5Dm/{pairId}/chatMsgs/{id})이 생기면 상대 기기에. 둘 다 🔕인 사람은 빼고, 방의 마지막 글만 알린다(잇단 글은 뒤 글이).
 //                         같은 방 새 글은 앱 sw.js가 알림 하나를 소리 없이 바꾼다. 대화 쓰기는 앱이 규칙을 지나 한 묶음으로 한다 - 이 함수가 꺼져도 글은 간다.
@@ -14,6 +10,7 @@
 //   8) v5Sp5RequestPush - 🙋 SP5 사용 신청(sp5Access/{메일})이 새로 '신청'이 되면 관리자(슈퍼 + admin/admins) 기기에 '새 SP5 사용 신청 · 기다리는 n건'(P89-8 - sp5Plan.js).
 //                         이름·메일·남긴 말은 싣지 않는다 · 같은 신청에 두 번 보내지 않는다(v5sp5Push/{메일} = 보낸 신청 시각 - 함수만).
 //                         승인된 사람을 빼면(승인 → 뺌·거절) 그 사람 기기에 '⛔ SP5 사용 승인이 거절되었습니다'(P90 - 같은 트리거, 표시 칸 revokedAtMs = 정한 때).
+//   (메모로 Claude 요청 v5ClaudeRequest는 12-16 P93-4에 걷었다 - 합치면 자동 내보내기가 운영에서 지운다. 옛 요청 칸 v5claude는 탈퇴가 지운다)
 //   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다. 💬 대화가 같은 일을 한다)
 // 계산은 alarmPlan.js(순수 함수, alarmPlan.test.js). v5alarms는 규칙상 앱이 못 읽고 못 쓴다(이 함수들만, 관리자 권한).
 //
@@ -28,30 +25,8 @@ import { getStorage } from 'firebase-admin/storage';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { defineSecret, defineString } from 'firebase-functions/params';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { ALARM_WINDOW_MS, eachSettled, isDeadTokenError, planItemAlarm, pushData, recipientsOf, touchesAlarm } from './alarmPlan.js';
-import {
-  FINAL_STATES,
-  ISSUE_LABEL,
-  REPO,
-  CLAUDE_LABEL_NAME,
-  CLAUDE_LABEL_SYSTEM,
-  claudePushData,
-  followOf,
-  runOf,
-  isAllowedEmail,
-  isClaudeLabelName,
-  issueOf,
-  mergeShaOf,
-  askedNow,
-  nextToDispatch,
-  planAsk,
-  planClaudeLabel,
-  statusFromGithub,
-  CLAUDE_REQUEST_OFF,
-  claudeLabelsToRetire,
-} from './claudePlan.js';
 import { chunks, isDeadPushToken } from './pushPlan.js';
 import { chatPushData, chatRecipients, chatTitle, isLastMsg } from './chatPlan.js';
 import { isSuperEmail, ownStorageObjects, recentLoginProblem, roomCleanup } from './accountPlan.js';
@@ -64,19 +39,8 @@ setGlobalOptions({ region: REGION, maxInstances: 5 });
 initializeApp();
 const db = getFirestore();
 const ALARMS = 'v5alarms';
-// Claude 요청 - v5claude/{itemId} = { sid, issue, state, open, atMs, turn, turns, askAt, lastAskAt, askText } (함수만 - 규칙에 match가 없어 앱은 못 읽고 못 쓴다)
-//   앱이 보는 표시는 spaces/{sid}/claudeRequests/{itemId} = { state, issue, url, note, sha, atMs, turns, answeredAt, seenAt } (개인 공간 - 그 사람이 읽는다, 마지막 턴 그대로)
-//   answeredAt = 끝 상태가 된 때(함수) · seenAt = 앱이 본 답의 answeredAt(앱 - 다르면 카드 '새 답', P23-3)
-//   대화는 그 아래 turns/{n} = { n, askText, askAt, state, issue, url, note, sha } (P23 - 턴 = 내 요청 하나 + Claude 답 하나 = 이슈 하나, state 'dropped' = 보내지 못함)
-//   turn = 지금 도는 턴, turns = ⚠ 턴까지 쓴 마지막 번호. turn이 없는 칸은 P23 전에 시작한 요청이다.
+// 옛 메모 Claude 요청 칸 (P93-4에 기능을 걷었다 - 남은 칸은 탈퇴가 지운다)
 const CLAUDE = 'v5claude';
-// 함수만 쓰는 표시 (라벨 챙긴 때 - 규칙에 match 없음)
-const CLAUDE_META = 'v5claudeMeta';
-// GitHub 토큰(이 저장소만 - 이슈 쓰기·Actions 읽기)과 보내도 되는 계정 메일(쉼표로). 배포할 때 정한다(docs/CLAUDE-REQUEST.md).
-// 메일 목록은 코드에 적지 않는다 - 저장소가 공개다(배포가 functions/.env.<프로젝트>에 적는다, git 무시).
-const GITHUB_TOKEN = defineSecret('CLAUDE_GITHUB_TOKEN');
-const OWNER_EMAILS = defineString('CLAUDE_OWNER_EMAILS', { description: 'Claude요청 메모를 보내도 되는 구글 메일 (쉼표로)' });
-
 export const v5AlarmIndex = onDocumentWritten('spaces/{sid}/items/{itemId}', async (event) => {
   const { sid, itemId } = event.params;
   const before = event.data?.before?.exists ? event.data.before.data() : null;
@@ -105,11 +69,9 @@ async function tokensOf(uid) {
 }
 
 export const v5SendDueAlarms = onSchedule(
-  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0, secrets: [GITHUB_TOKEN] },
+  { schedule: 'every 1 minutes', timeZone: 'Asia/Seoul', retryCount: 0 },
   async () => {
     await sendDueAlarms().catch((err) => logger.error('알림 회차 실패', { error: String(err?.message || err) }));
-    // Claude 요청 진행 - 알림이 먼저, 실패해도 알림에 번지지 않게
-    await checkClaudeRequests().catch((err) => logger.warn('Claude 요청 확인 실패', { error: String(err?.message || err) }));
   },
 );
 
@@ -161,7 +123,7 @@ async function sendAlarm(doc, now, messaging) {
 }
 
 /**
- * 대화·Claude 답 푸시 - 토큰 500개씩 보내고 앱을 지웠거나 알림을 끈 기기 토큰만 지운다(invalid-argument는 두기 - pushPlan isDeadPushToken).
+ * 대화·SP5 신청 푸시 - 토큰 500개씩 보내고 앱을 지웠거나 알림을 끈 기기 토큰만 지운다(invalid-argument는 두기 - pushPlan isDeadPushToken).
  * 글자 data만 싣는다(sw.js가 알림을 그린다). 돌려주는 것 = 받은 수·지운 토큰 수·오류 코드.
  */
 async function multicast(tokens, data) {
@@ -314,296 +276,6 @@ export const v5CleanupAlarms = onSchedule({ schedule: 'every day 04:10', timeZon
   await batch.commit();
   logger.info('지난 알림 칸 지움', { count: old.size });
 });
-
-// ───────────────────────── Claude 요청 (10-16) ─────────────────────────
-
-async function github(path, init = {}) {
-  const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
-    ...init,
-    // 매분 알림 함수 안에서도 돈다 - 오래 붙잡지 않게
-    signal: AbortSignal.timeout(10_000),
-    headers: {
-      Authorization: `Bearer ${GITHUB_TOKEN.value()}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'school-planner-v5-functions',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
-  if (!res.ok) throw new Error(`GitHub ${init.method || 'GET'} ${path} → ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return res.status === 204 ? null : res.json();
-}
-
-/** 앱이 보는 표시 칸 */
-const claudeShown = (sid, itemId) => db.collection('spaces').doc(sid).collection('claudeRequests').doc(itemId);
-/** 턴 문서 하나 (P23 - 내 요청 하나 + Claude 답 하나) */
-const claudeTurn = (sid, itemId, n) => claudeShown(sid, itemId).collection('turns').doc(String(n));
-
-/**
- * 상태를 함수 칸 + 앱이 보는 칸에, turn이 있으면 그 턴 문서에도 (P23).
- * turn이 없으면 P23 함수가 나가기 전에 시작한 요청이다 - 지금까지처럼 두 곳에만. turnOnly = 턴 문서에만 더 적을 것.
- */
-async function setClaudeState(sid, itemId, fields, turn = null, turnOnly = {}) {
-  const batch = db.batch();
-  const open = !FINAL_STATES.includes(fields.state);
-  const updatedAt = FieldValue.serverTimestamp();
-  batch.set(db.collection(CLAUDE).doc(itemId), { ...fields, sid, open, updatedAt: Date.now() }, { merge: true });
-  batch.set(claudeShown(sid, itemId), { ...fields, ...(open ? {} : { answeredAt: Date.now() }), updatedAt }, { merge: true });
-  if (typeof turn === 'number') {
-    const { atMs: _atMs, ...shown } = fields;
-    batch.set(claudeTurn(sid, itemId, turn), { ...shown, ...turnOnly, updatedAt }, { merge: true });
-  }
-  await batch.commit();
-  if (!open) await pushClaudeAnswer(sid, itemId, fields.state);
-}
-
-/**
- * 답이 왔다고 그 계정 기기에 (P23-3 - 답은 10~30분 뒤에 온다). 끝 상태로 가는 모든 길이 setClaudeState를 지난다.
- * 상태는 이미 적혔으니 못 보내도 여기서 끝낸다 - 던지면 같은 회차의 뒤 요청 확인·다음 보내기가 밀린다. 놓치면 앱을 열 때 카드 '새 답'.
- */
-async function pushClaudeAnswer(sid, itemId, state) {
-  try {
-    const tokens = await tokensOf(sid.slice(2));
-    if (tokens.length === 0) {
-      logger.info('Claude 답 알림 건너뜀 - 기기 토큰 없음', { itemId });
-      return;
-    }
-    const { ok, dead, errors } = await multicast(tokens, claudePushData({ itemId, state }));
-    logger.info('Claude 답 알림 보냄', { itemId, state, tokens: tokens.length, ok, removed: dead, errors });
-  } catch (err) {
-    logger.warn('Claude 답 알림 실패', { itemId, error: String(err?.message || err) });
-  }
-}
-
-/** 그 메모에 살아 있는 'Claude요청' 라벨이 붙어 있나 */
-async function hasClaudeLabel(sid, labelIds) {
-  if (!Array.isArray(labelIds) || labelIds.length === 0) return false;
-  const labels = await Promise.all(labelIds.map((id) => db.collection('spaces').doc(sid).collection('labels').doc(id).get()));
-  return labels.some((l) => l.exists && !l.data().deletedAt && isClaudeLabelName(l.data().name));
-}
-
-export const v5ClaudeRequest = onDocumentWritten({ document: 'spaces/{sid}/items/{itemId}', secrets: [GITHUB_TOKEN] }, async (event) => {
-  const { sid, itemId } = event.params;
-  const before = event.data?.before?.exists ? event.data.before.data() : null;
-  const after = event.data?.after?.exists ? event.data.after.data() : null;
-  // 거의 모든 저장은 여기서 끝난다 - '🤖 요청'을 누른 개인 공간 메모만 (읽기 없음 - 10-16: 저장으로는 보내지 않는다)
-  if (!askedNow(sid, before, after)) return;
-  // 12-10 사용자가 기능을 껐다 - 받지 않는다
-  if (CLAUDE_REQUEST_OFF) {
-    logger.info('Claude 요청 건너뜀 - 기능을 껐다', { itemId });
-    return;
-  }
-  if (!(await hasClaudeLabel(sid, after.labelIds))) return;
-  // 이 앱을 쓰는 다른 선생님은 보낼 수 없다 - 정한 계정만 (사용자 결정 10-16)
-  const user = await getAuth()
-    .getUser(sid.slice(2))
-    .catch(() => null);
-  if (!user?.emailVerified || !isAllowedEmail(user.email, OWNER_EMAILS.value())) {
-    logger.info('Claude 요청 건너뜀 - 정한 계정이 아님', { itemId });
-    return;
-  }
-  const plan = await enqueueClaudeAsk(sid, itemId, after);
-  logger.info('Claude 요청 받음', { itemId, ...plan });
-  if (plan.action !== 'queue') return;
-  // 앞에 도는 것이 없으면 바로 보낸다 (있으면 매분 확인이 앞 요청이 끝난 뒤 보낸다)
-  await dispatchNext().catch((err) => logger.warn('Claude 요청 보내기 확인 실패', { error: String(err?.message || err) }));
-});
-
-/**
- * 줄에 세운다 (할 일은 planAsk) - 같은 메모가 아직 줄에 있거나 도는 중이면 다시 넣지 않는다(같은 저장이 두 번 들어와도).
- * 함수 칸·표시·턴 문서를 한 트랜잭션으로: 따로 쓰면 그 사이 매분 확인이 'sending'으로 바꾼 것을 'queued'로 되돌려 이슈가 둘 생길 수 있다.
- * ⚠ 턴은 턴 문서에만 - 부모에 쓰면 옛 화면이 모르는 상태라 카드 표시가 사라진다.
- */
-async function enqueueClaudeAsk(sid, itemId, item) {
-  const ref = db.collection(CLAUDE).doc(itemId);
-  const shown = claudeShown(sid, itemId);
-  const askAt = item.claudeAskAt;
-  const askText = followOf(item);
-  const { model, effort } = runOf(item);
-  const atMs = Date.now();
-  return db.runTransaction(async (tx) => {
-    const curSnap = await tx.get(ref);
-    const cur = curSnap.exists ? curSnap.data() : null;
-    const plan = planAsk(cur, askAt, askText);
-    if (plan.action === 'skip') return plan;
-    const parent = plan.backfill ? await tx.get(shown) : null;
-    const updatedAt = FieldValue.serverTimestamp();
-    const turnDoc = { n: plan.n, askText, askAt, model, effort, issue: null, url: null, note: '', sha: null, updatedAt };
-    if (plan.action === 'drop') {
-      tx.set(claudeTurn(sid, itemId, plan.n), { ...turnDoc, state: 'dropped', note: '앞 요청이 도는 동안 보낸 글이라 보내지 못했습니다.' });
-      tx.update(ref, { turns: plan.n, lastAskAt: askAt, updatedAt: atMs });
-      tx.set(shown, { turns: plan.n, updatedAt }, { merge: true });
-      return plan;
-    }
-    // 턴이 없는 옛 메모 - 앞 답이 대화에 남게 부모로 첫 턴을 채운다. 그때 보낸 글은 남아 있지 않아 지금 메모 글로
-    if (parent?.exists) {
-      const { state, issue = null, url = null, note = '', sha = null } = parent.data();
-      tx.set(claudeTurn(sid, itemId, 1), { n: 1, askText: String(item.text ?? '').trim(), askAt: null, state, issue, url, note, sha, updatedAt });
-    }
-    tx.set(ref, { sid, state: 'queued', issue: null, open: true, atMs, updatedAt: atMs, turn: plan.n, turns: plan.n, askAt, askText, model, effort });
-    tx.set(shown, { state: 'queued', issue: null, url: null, note: '', sha: null, atMs, turns: plan.n, updatedAt }, { merge: true });
-    tx.set(claudeTurn(sid, itemId, plan.n), { ...turnDoc, state: 'queued' });
-    return plan;
-  });
-}
-
-/** 이번 턴 앞의 턴들 - 보내지 못한(⚠) 턴은 Claude가 본 적 없어 뺀다 */
-async function pastClaudeTurns(sid, itemId, turn) {
-  const snap = await claudeShown(sid, itemId).collection('turns').orderBy('n').get();
-  return snap.docs.map((d) => d.data()).filter((t) => t.n < turn && t.state !== 'dropped');
-}
-
-/**
- * 한 번에 하나 (10-16): 도는 요청(sending·sent·working)이 없을 때만 가장 먼저 기다린 것을 보낸다.
- * 고르기와 'sending' 표시는 한 트랜잭션 - 매분 확인과 메모 저장이 겹쳐도 둘을 보내지 않는다.
- * 이어 쓴 글이 있으면 그 글을, 없으면 보낼 때의 메모 글을 보낸다(P23 - 그 글을 턴에 적는다). 앞 턴이 있으면 이슈에 앞선 대화를 넣는다.
- * 그새 메모를 지웠거나 라벨을 뗐으면 보내지 않고 다음 것으로.
- */
-async function dispatchNext() {
-  for (let tries = 0; tries < 5; tries++) {
-    const now = Date.now();
-    const picked = await db.runTransaction(async (tx) => {
-      const open = await tx.get(db.collection(CLAUDE).where('open', '==', true).limit(50));
-      const id = nextToDispatch(open.docs.map((d) => ({ id: d.id, ...d.data() })));
-      if (!id) return null;
-      const doc = open.docs.find((d) => d.id === id);
-      tx.update(doc.ref, { state: 'sending', atMs: now, updatedAt: now });
-      const { sid, turn = null, askText = '', model = '', effort = '' } = doc.data();
-      return { id, sid, turn, follow: askText, run: { model, effort } };
-    });
-    if (!picked) return;
-    const { id: itemId, sid, turn, follow, run } = picked;
-    const snap = await db.collection('spaces').doc(sid).collection('items').doc(itemId).get();
-    const item = snap.exists ? snap.data() : null;
-    const text = follow || String(item?.text ?? '').trim();
-    // 첫 턴(이어 쓴 글이 없는 턴)은 보낼 때의 메모 글이 곧 요청 - 앞으로 메모 글을 고쳐도 대화에는 이 글이 남는다
-    const sentText = follow || !text ? {} : { askText: text };
-    if (!item || item.deletedAt || !text || !(await hasClaudeLabel(sid, item.labelIds))) {
-      await setClaudeState(sid, itemId, { state: 'nochange', issue: null, url: null, note: '보내기 전에 메모를 지우거나 라벨을 뗐습니다.', atMs: now }, turn, sentText);
-      continue;
-    }
-    try {
-      const history = turn > 1 ? await pastClaudeTurns(sid, itemId, turn) : [];
-      const attachments = !follow && Array.isArray(item.attachments) ? item.attachments.length : 0;
-      const { title, body } = issueOf(text, attachments, { follow: !!follow, history, run });
-      // 라벨이 없으면 만든다(처음 한 번 - 이미 있으면 422)
-      await github('/labels', { method: 'POST', body: JSON.stringify({ name: ISSUE_LABEL, color: 'd97706', description: '앱 메모에서 온 Claude 요청' }) }).catch(
-        () => {},
-      );
-      const issue = await github('/issues', { method: 'POST', body: JSON.stringify({ title, body, labels: [ISSUE_LABEL] }) });
-      await setClaudeState(sid, itemId, { state: 'sent', issue: issue.number, url: issue.html_url, note: '', atMs: now }, turn, sentText);
-      logger.info('Claude 요청 보냄', { itemId, issue: issue.number, turn });
-    } catch (err) {
-      await setClaudeState(sid, itemId, { state: 'failed', issue: null, url: null, note: '요청을 보내지 못했습니다.', atMs: now }, turn, sentText);
-      logger.error('Claude 요청 보내기 실패', { itemId, error: String(err?.message || err) });
-      continue;
-    }
-    return;
-  }
-}
-
-/** 매분 (v5SendDueAlarms 안): 도는 요청의 진행을 맞추고 → 라벨을 챙기고(한 시간에 한 번) → 줄의 다음 것을 보낸다 */
-async function checkClaudeRequests() {
-  const open = await db.collection(CLAUDE).where('open', '==', true).limit(50).get();
-  const now = Date.now();
-  for (const doc of open.docs) {
-    const req = doc.data();
-    if (req.state === 'queued') continue;
-    if (!req.issue) {
-      // 이슈를 만드는 사이 함수가 끊겼다 - 오래되면 실패로
-      if (now - (req.atMs || 0) > 10 * 60 * 1000) await setClaudeState(req.sid, doc.id, { state: 'failed', note: '요청을 보내지 못했습니다.' }, req.turn);
-      continue;
-    }
-    try {
-      const issue = await github(`/issues/${req.issue}`);
-      const comments = await github(`/issues/${req.issue}/comments?per_page=100`);
-      const merged = (issue.labels || []).some((l) => l?.name === 'claude-merged');
-      const sha = merged ? mergeShaOf(comments) : null;
-      const runs = sha ? ((await github(`/actions/runs?head_sha=${sha}&per_page=20`)).workflow_runs ?? []) : null;
-      const next = statusFromGithub({ issue, comments, runs, atMs: req.atMs, nowMs: now });
-      if (next.state !== req.state || next.note !== (req.note ?? '')) {
-        // 합친 커밋은 턴에 남긴다 - 다음 턴 이슈의 앞선 대화에 적어 Claude가 git show로 본다 (P23)
-        await setClaudeState(req.sid, doc.id, { state: next.state, note: next.note, ...(sha ? { sha } : {}) }, req.turn);
-        logger.info('Claude 요청 상태', { itemId: doc.id, issue: req.issue, state: next.state });
-      }
-    } catch (err) {
-      logger.warn('Claude 요청 읽기 실패', { itemId: doc.id, error: String(err?.message || err) });
-    }
-  }
-  if (CLAUDE_REQUEST_OFF) {
-    // 12-10 사용자가 기능을 껐다 - 라벨을 휴지통으로 보내고(되살려도 다시 보낸다) 줄의 다음 것은 보내지 않는다
-    await retireClaudeLabels(now).catch((err) => logger.warn('Claude요청 라벨 걷기 실패', { error: String(err?.message || err) }));
-    return;
-  }
-  await ensureClaudeLabels(now).catch((err) => logger.warn('Claude요청 라벨 챙기기 실패', { error: String(err?.message || err) }));
-  if (open.docs.some((d) => d.data().state === 'queued')) await dispatchNext();
-}
-
-/**
- * 기능을 끈 동안 (12-10 사용자): 정한 계정의 잠긴 'Claude요청' 라벨을 지운 표시로 (메모는 그대로 - 라벨만 휴지통).
- * 한 시간에 한 번 - 그 사이에는 표시 문서 하나만 읽는다.
- */
-async function retireClaudeLabels(now) {
-  const emails = OWNER_EMAILS.value();
-  const metaRef = db.collection(CLAUDE_META).doc('labelsRetired');
-  const meta = (await metaRef.get()).data();
-  if (meta && meta.emails === emails && now - (meta.checkedAt || 0) < 60 * 60 * 1000) return;
-  const list = emails.split(',').map((e) => e.trim()).filter(Boolean);
-  for (const email of list) {
-    const user = await getAuth()
-      .getUserByEmail(email)
-      .catch(() => null);
-    if (!user) continue;
-    const col = db.collection('spaces').doc(`u_${user.uid}`).collection('labels');
-    const labels = (await col.where('kind', '==', 'note').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-    for (const id of claudeLabelsToRetire(labels)) {
-      await col.doc(id).update({ deletedAt: FieldValue.serverTimestamp(), deletedBy: user.uid, updatedAt: FieldValue.serverTimestamp() });
-      logger.info('Claude요청 라벨 걷음', { uid: user.uid, id });
-    }
-  }
-  await metaRef.set({ emails, checkedAt: now });
-}
-
-/**
- * 정한 계정마다 메모 라벨 'Claude요청'을 둔다 (10-16 사용자 요청 - 지우지 못하는 라벨, system: 'claudeRequest').
- * 한 시간에 한 번(또는 메일 목록이 바뀌면) - 그 사이에는 표시 문서 하나만 읽는다. 지웠으면 되살리고, 같은 이름이 있으면 표시만 단다.
- */
-async function ensureClaudeLabels(now) {
-  const emails = OWNER_EMAILS.value();
-  const metaRef = db.collection(CLAUDE_META).doc('labels');
-  const meta = (await metaRef.get()).data();
-  if (meta && meta.emails === emails && now - (meta.checkedAt || 0) < 60 * 60 * 1000) return;
-  const list = emails.split(',').map((e) => e.trim()).filter(Boolean);
-  for (const email of list) {
-    const user = await getAuth()
-      .getUserByEmail(email)
-      .catch(() => null);
-    // 아직 이 앱(같은 Firebase)에 한 번도 들어오지 않은 계정·메일 확인이 안 된 계정 - 다음 시간에 다시
-    if (!user?.emailVerified) continue;
-    const col = db.collection('spaces').doc(`u_${user.uid}`).collection('labels');
-    const labels = (await col.where('kind', '==', 'note').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-    const plan = planClaudeLabel(labels);
-    if (!plan) continue;
-    const touch = { system: CLAUDE_LABEL_SYSTEM, updatedAt: FieldValue.serverTimestamp() };
-    if (plan.action === 'flag') await col.doc(plan.id).update(touch);
-    else if (plan.action === 'restore') await col.doc(plan.id).update({ ...touch, deletedAt: null, deletedBy: FieldValue.delete() });
-    else
-      await col.doc().set({
-        kind: 'note',
-        name: CLAUDE_LABEL_NAME,
-        color: 'indigo',
-        parentId: null,
-        order: plan.order,
-        ...touch,
-        v: 1,
-        createdAt: now,
-        authorId: user.uid,
-        deletedAt: null,
-      });
-    logger.info('Claude요청 라벨 챙김', { uid: user.uid, action: plan.action });
-  }
-  await metaRef.set({ emails, checkedAt: now });
-}
 
 // ───────────────────────── 🚪 탈퇴 (P88-2 - PLAN 5장 'P88 정한 것' ⓒ·ⓓ·ⓙ) ─────────────────────────
 // 앱이 부르는 함수(onCall - 로그인 표를 함수 틀이 확인한다). 계정까지 지우므로 막는 것 셋: 로그인 없음 · 슈퍼 관리자 · 로그인한 지 5분이 지남.
