@@ -50,6 +50,7 @@ export type ShortcutId =
   | 'studentRecord'
   | 'seating'
   | 'drawStudent'
+  | 'classroom'
   | 'evalOverview'
   | 'weeklyGuide'
   | 'group'
@@ -192,6 +193,8 @@ export const SHORTCUT_ACTIONS: ShortcutAction[] = [
   { id: 'studentRecord', label: '학생 기록(누가기록)', group: '메뉴 열기', def: b('') },
   { id: 'seating', label: '자리표', group: '메뉴 열기', def: b('') },
   { id: 'drawStudent', label: '발표자 뽑기 (자리표)', group: '메뉴 열기', def: b('') },
+  // 📺 교실 화면 (P93-2 - 하루 수업 머리줄 📺와 같다)
+  { id: 'classroom', label: '교실 화면 (교실 TV에 띄우는 시계·타이머)', group: '메뉴 열기', def: b('') },
   { id: 'evalOverview', label: '조사표 모아 보기', group: '메뉴 열기', def: b('') },
   { id: 'group', label: '공유 그룹 (계정 칸)', group: '메뉴 열기', def: b(''), server: true },
   // 💬 대화 (P19-2 - 머리줄 💬와 같다)

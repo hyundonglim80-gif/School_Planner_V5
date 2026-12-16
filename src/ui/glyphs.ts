@@ -93,6 +93,7 @@ export const GLYPHS: Readonly<Record<string, IconName>> = {
   '🗄': 'archive',
   '📄': 'file-text',
   '⏱': 'timer',
+  '📺': 'presentation', // 교실 화면 (P93-2)
   '🚨': 'siren',
   '🧪': 'flask-conical',
   '⏪': 'rewind',

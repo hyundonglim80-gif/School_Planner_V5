@@ -45,6 +45,7 @@ import { useFocusReveal } from '../search/focus';
 import { useClasses } from '../class/classes';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { openSeating } from '../seating/open';
+import { openClassroom } from '../classroom/open';
 import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
 import { reorderDragProps } from '../../ui/reorderDrag';
@@ -277,6 +278,20 @@ export default function DayLessons({ date }: { date: string }) {
               className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >
               <Glyph e="🎯" /> 뽑기
+            </button>
+          )}
+          {!collapsed && (
+            <button
+              type="button"
+              data-lessons-tool="classroom"
+              {...shortcutTarget('classroom')}
+              onClick={openClassroom}
+              title="교실 화면 - 교실 TV·전자칠판에 띄우는 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만)"
+              aria-label="교실 화면"
+              className="tap-area whitespace-nowrap px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+            >
+              {/* 그림만 (P93-2 - 머리줄 단추가 이미 여섯이라 넓은 꼴 한 줄에서 칸 밖으로 3px 나갔다) */}
+              <Glyph e="📺" />
             </button>
           )}
         </div>

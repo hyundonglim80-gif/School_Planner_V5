@@ -18,6 +18,7 @@ import { useAttendanceShortcuts } from '../features/attendance/open';
 import { useNoticeShortcuts } from '../features/notices/shortcuts';
 import { useBackupShortcuts } from '../features/backup/shortcuts';
 import { useSeatingShortcuts } from '../features/seating/open';
+import { useClassroom, useClassroomShortcut } from '../features/classroom/open';
 import { useSearchFocusRunner } from '../features/search/focus';
 import { useTrashAutoEmpty } from '../features/trash/auto';
 import { useGcalOverlayAuto } from '../features/gcal/overlayAuto';
@@ -71,6 +72,8 @@ import { Glyph } from '../ui/Icon';
 
 // 누를 때만 쓰는 부품은 그때 나눠 받는다 (P44-2 첫 화면 JS - DESIGN 10장 12). 끊겨 못 받으면 그리지 않는다.
 const ImageViewer = lazyWithReload(() => import('../ui/ImageViewer'), () => null);
+// 📺 교실 화면 (P93-2) - 열 때만 나눠 받는다
+const ClassroomScreen = lazyWithReload(() => import('../features/classroom/ClassroomScreen'), () => null);
 
 /** 팝업창 설명서의 '열어 보기'(P70 따라 하기) - 그 기능을 이 큰 창에서. 아는 단축키 기능만 (소식은 같은 주소의 창에서만 온다) */
 function runFromPopup(id: string) {
@@ -80,6 +83,7 @@ function runFromPopup(id: string) {
 export default function Shell() {
   const scope = useNav((s) => s.scope);
   const viewerOpen = useImageViewer((s) => s.images.length > 0);
+  const classroomOpen = useClassroom((s) => s.open);
 
   // 주소와 맞물린다 (뒤로가기 = 앞 화면, 새로고침해도 그 자리)
   useEffect(() => startRouting(), []);
@@ -108,6 +112,7 @@ export default function Shell() {
   // 다른 앱에서 공유받은 것 → 새 메모 칸 (P8-3)
   useShareReceiver();
   useSeatingShortcuts();
+  useClassroomShortcut();
   // 작년 이맘때 보이기 / 숨기기 (주간)
   useWeekShortcuts();
   // 검색 결과로 간 카드 짚기 (P5-4)
@@ -227,6 +232,12 @@ export default function Shell() {
       {viewerOpen && (
         <Suspense fallback={null}>
           <ImageViewer />
+        </Suspense>
+      )}
+      {/* 📺 교실 화면 (P93-2 - 교실 TV에 띄우는 시계·시간표·타이머) - 열 때만 받는다 */}
+      {classroomOpen && (
+        <Suspense fallback={null}>
+          <ClassroomScreen />
         </Suspense>
       )}
       {/* 여러 개 고르기 - 고르는 동안 화면 아래 동작 줄 (켤 때만 받는다 - P44-2) */}
