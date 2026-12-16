@@ -4,6 +4,7 @@ import {
   badCutIndex,
   cleanEvalValue,
   courseEvalCompletion,
+  evalBrief,
   courseOverviewCsvRows,
   evalCellText,
   evalColumnTitle,
@@ -242,6 +243,12 @@ describe('과정별 (V4 courseEvals)', () => {
     const e = ev('a', '평가', '2026-11-02', { values: { a: { indiv: '잘함' }, c: { memo: '' }, z: { indiv: '보통' } } });
     expect(courseEvalCompletion(e, ['a', 'b', 'c'])).toEqual({ done: 1, total: 3 });
     expect(courseEvalCompletion(e, ['a', 'b', 'c', 'z'])).toEqual({ done: 1, total: 4 });
+    // 수업 창 짧은 결과 (P92): 평가·메모 '적음 n/m', 체크 'O n · X n'(재학생만)
+    expect(evalBrief(e, ['a', 'b', 'c'])).toBe('적음 1/3');
+    expect(evalBrief(e, [])).toBe('');
+    const chk = ev('k', '숙제', '2026-11-02', { type: 'check', values: { a: { checked: true }, b: { checked: false }, c: { checked: true }, out: { checked: true } } });
+    expect(evalBrief(chk, ['a', 'b', 'c', 'd'])).toBe('O 2 · X 1');
+    expect(evalBrief({ ...chk, values: {} }, ['a'])).toBe('');
     expect(courseOverviewCsvRows(groupCourseEvals({ '5-1': [e] }), [{ cls: '5-1', sids: ['a', 'b', 'c'] }, { cls: '5-2', sids: ['a'] }])).toEqual([
       ['반', '평가'],
       ['5-1', '1/3'],

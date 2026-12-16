@@ -8,7 +8,7 @@ import {
   slotSuggestions,
   rosterForSlot,
   classColor,
-  CLASS_COLORS, previousSlotOf, evalDefaultsForSlot, teachingClasses, parseClassInput } from './teachingSlot';
+  CLASS_COLORS, previousSlotOf, nextSlotOf, evalDefaultsForSlot, teachingClasses, parseClassInput } from './teachingSlot';
 import type { RosterLike } from './teachingSlot';
 
 const roster = (year: number, grade: string, classNum: string): RosterLike => ({ year, grade, classNum });
@@ -205,6 +205,14 @@ describe('지난 시간 (S5)', () => {
       date: '2026-11-04',
       period: '4',
     });
+  });
+
+  it('다음 시간 (P92 수업 창): 같은 날 뒤 교시도 보고, 끝이면 null, 수업 없는 날은 건너뛴다', () => {
+    expect(nextSlotOf(subjects, '5-2 과학', '2026-11-04', 1)).toEqual({ date: '2026-11-04', period: '4' });
+    expect(nextSlotOf(subjects, '5-2과학', '2026-11-04', 4)).toEqual({ date: '2026-11-06', period: '2' });
+    expect(nextSlotOf(subjects, '5-2 과학', '2026-11-09', 3)).toBeNull();
+    expect(nextSlotOf(subjects, '', '2026-11-02', 1)).toBeNull();
+    expect(nextSlotOf(subjects, '5-1 과학', '2026-11-02', 1, (d) => d === '2026-11-04')).toEqual({ date: '2026-11-06', period: '1' });
   });
 });
 

@@ -479,6 +479,45 @@ export function progressMarks(
   return out;
 }
 
+/** 반 하나가 그날까지 한 마지막 차시 (수업 창 '반별 진도' - P92) */
+export interface ClassStanding {
+  /** '5-1' */
+  cls: string;
+  /** 한 차시 (1부터) */
+  done: number;
+  total: number;
+  /** 그 차시를 한 날 */
+  date: string;
+}
+
+/** 'YYYY-MM-DD#교시' 두 칸의 차례 (날짜 → 교시 수) */
+const compareSlotIds = (a: string, b: string): number => {
+  const [da, pa] = a.split('#');
+  const [db, pb] = b.split('#');
+  return da.localeCompare(db) || Number(pa) - Number(pb);
+};
+
+/**
+ * 같은 과목을 하는 반마다 그날(date)까지 한 마지막 차시 (진도 겹침 marks에서 - 과정이든 반마다 따로 만든 진도든).
+ * 칸 글자에 반이 적힌 진도만('5-1 과학'), 민 교시는 세지 않는다. 반이 둘 이상일 때만 뜻이 있다 - 반 차례(학년·반 수).
+ */
+export function classStandings(marks: Readonly<Record<string, ProgressMark>>, subject: string, date: string): ClassStanding[] {
+  const want = parseSlot(subject).subject;
+  if (!want) return [];
+  const best = new Map<string, { slot: string; mark: ProgressMark }>();
+  for (const [slot, m] of Object.entries(marks)) {
+    if (m.index === null || slot.slice(0, slot.indexOf('#')) > date) continue;
+    const p = parseSlot(m.key);
+    if (!p.cls || p.subject !== want) continue;
+    const old = best.get(p.cls);
+    if (!old || compareSlotIds(slot, old.slot) > 0) best.set(p.cls, { slot, mark: m });
+  }
+  const num = (cls: string) => cls.split('-').map(Number);
+  return [...best.entries()]
+    .map(([cls, { slot, mark }]) => ({ cls, done: (mark.index ?? 0) + 1, total: mark.total, date: slot.slice(0, slot.indexOf('#')) }))
+    .sort((a, b) => num(a.cls)[0] - num(b.cls)[0] || num(a.cls)[1] - num(b.cls)[1]);
+}
+
 /** 그 차시(index, 0부터)를 하는 첫 교시. 밀린 교시는 건너뛴다. 읽은 범위에 없으면 null (S8) */
 export function slotOfLesson(timeline: ProgressTimeline, index: number): ProgressSlot | null {
   return timeline.slots.find((s) => s.lesson === index) || null;

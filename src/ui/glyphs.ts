@@ -96,6 +96,7 @@ export const GLYPHS: Readonly<Record<string, IconName>> = {
   '🚨': 'siren',
   '🧪': 'flask-conical',
   '⏪': 'rewind',
+  '⏩': 'fast-forward',
   '👣': 'footprints',
   '🧽': 'eraser',
   '🎒': 'backpack',
