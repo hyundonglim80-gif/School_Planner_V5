@@ -4,7 +4,7 @@ import { useShortcutTitle } from './keys';
 import SpaceChips from './SpaceChips';
 import GcalToggle from '../features/gcal/GcalToggle';
 import { useSpacePickerShown } from '../data/session';
-import { dateLabel, goToday, setDate, setSemesterFilter, setToggle, stepDate, useNav, type SemesterFilter } from './nav';
+import { dateLabel, goToday, setDate, setScope, setSemesterFilter, setToggle, stepDate, useNav, type SemesterFilter } from './nav';
 import { useScreenPrefs } from './screenPrefs';
 import { shortcutTarget } from '../ui/shortcutTarget';
 import { Glyph } from '../ui/Icon';
@@ -111,6 +111,18 @@ export default function SecondRow() {
         })}
         {/* 구글 캘린더 겹쳐 보기 (P36-4 - 고른 캘린더가 있을 때만, 이 기기) */}
         <GcalToggle />
+        {/* 휴대폰 월간 → 년간 (P93-7 - 아래 탭바에서 년간을 뺐다. 옆으로 밀기로도 간다). PC는 머리줄 화면 탭 */}
+        {nav.scope === 'month' && (
+          <button
+            type="button"
+            data-month-to-year
+            onClick={() => setScope('year')}
+            title="년간 화면 (학사력 - 한 해를 한눈에)"
+            className="sm:hidden tap-area px-1.5 py-0.5 text-2xs rounded-lg font-bold border bg-white text-slate-700 border-slate-300 whitespace-nowrap cursor-pointer"
+          >
+            년간
+          </button>
+        )}
       </div>
 
       {/* ◀ 날짜(누르면 오늘) 📅 ▶ - min-w-0을 두지 않는다(P57-2: 360에서 묶음이 내용보다 좁아져 가운데 맞춤 내용이 양쪽으로 넘쳐

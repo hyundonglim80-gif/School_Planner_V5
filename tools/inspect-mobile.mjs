@@ -200,8 +200,8 @@ async function runSet(browser, { name, width, height, mobile, dark }) {
     r.check((await overflowOf(page, width)) === 0, '년간 자세히가 넘치지 않는다');
     await shot(page, `${name}-year-detail`);
     await page.locator(sel('year-view', 'sheet')).click();
-    // 한눈에 (P24-3): 탭바 여섯에 없다 · 주소로 열면 위아래로 쌓는다 · 칸마다 글자
-    r.check((await page.locator(sel('tabbar-tab')).count()) === 6 && (await page.locator(sel('tabbar-tab', 'board')).count()) === 0, '탭바 여섯 - 한눈에는 없다');
+    // 한눈에 (P24-3): 탭바에 없다 · 주소로 열면 위아래로 쌓는다 · 칸마다 글자 · 년간도 탭바에 없다(P93-7 - 월간 둘째 줄 '년간')
+    r.check((await page.locator(sel('tabbar-tab')).count()) === 5 && (await page.locator(sel('tabbar-tab', 'board')).count()) === 0 && (await page.locator(sel('tabbar-tab', 'year')).count()) === 0, '탭바 다섯 - 한눈에·년간은 없다');
     await go(page, `#/board/${DAY}`);
     r.check(await waitFor(page.locator(`${sel('screen', 'board')}[data-board-stacked]`), 8000), '한눈에를 주소로 열면 위아래로 쌓는다');
     const boardDays = await page.locator(sel('week-day')).evaluateAll((els) => els.map((e) => [Math.round(e.getBoundingClientRect().width), (e.textContent ?? '').trim().length]));

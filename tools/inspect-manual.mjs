@@ -252,7 +252,7 @@ try {
   });
 
   await topic('mobile', async () => {
-    r.check((await count(sel('mobile-tabbar'))) === 1 && (await count(sel('tabbar-tab'))) === 6, '아래 탭바 (휴대폰 폭에서 보인다)');
+    r.check((await count(sel('mobile-tabbar'))) === 1 && (await count(sel('tabbar-tab'))) === 5, '아래 탭바 다섯 (휴대폰 폭에서 보인다 - 년간은 월간 둘째 줄, P93-7)');
     r.check((await count(sel('new-fab'))) === 1, '탭바 위 둥근 ＋');
   });
 

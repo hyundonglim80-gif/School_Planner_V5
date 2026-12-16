@@ -8,13 +8,20 @@ import { setScope, useNav } from './nav';
 describe('MobileTabBar (V4)', () => {
   beforeEach(() => setScope('day'));
 
-  it('여섯 화면을 보여준다 - 한눈에는 없다 (P24-3 - 390px에 들어가지 않는다)', () => {
+  it('다섯 화면을 보여준다 - 한눈에·년간은 없다 (P24-3 - 390px에 들어가지 않는다 · P93-7 - 년간은 월간 둘째 줄)', () => {
     const { container } = render(<MobileTabBar />);
-    for (const label of ['하루', '주간', '월간', '년간', '메모', '학급']) {
+    for (const label of ['하루', '주간', '월간', '메모', '학급']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
-    expect(container.querySelectorAll('[data-tabbar-tab]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-tabbar-tab]')).toHaveLength(5);
     expect(container.querySelector('[data-tabbar-tab="board"]')).toBeNull();
+    expect(container.querySelector('[data-tabbar-tab="year"]')).toBeNull();
+  });
+
+  it('년간을 보는 동안은 월간 탭이 켜진다 (P93-7)', () => {
+    const { container } = render(<MobileTabBar />);
+    act(() => setScope('year'));
+    expect(container.querySelector('[data-tabbar-tab="month"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('누르면 화면이 바뀐다', async () => {
