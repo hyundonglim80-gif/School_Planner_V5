@@ -855,7 +855,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
               onNewNamesChange={(newLabels) => setForm((f) => ({ ...f, newLabels }))}
             />
 
-            <StudentTagRow studentIds={form.studentIds} onChange={(studentIds) => setForm((f) => ({ ...f, studentIds }))} year={schoolYear} />
+            <StudentTagRow studentIds={form.studentIds} onChange={(studentIds) => setForm((f) => ({ ...f, studentIds }))} year={schoolYear} text={form.text} />
 
             {/* 첨부 (드라이브 School_Planner 폴더) · 링크 */}
             <div className="space-y-2">

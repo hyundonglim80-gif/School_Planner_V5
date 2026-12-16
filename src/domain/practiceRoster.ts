@@ -49,6 +49,6 @@ const NOTES: Readonly<Record<number, string>> = {
 export function practiceRosterRows(year: number): string[][] {
   return [
     [...ROSTER_CSV_HEADER],
-    ...STUDENTS.map(([name, gender], i) => [String(year), String(PRACTICE_GRADE), String(PRACTICE_CLASS), String(i + 1), name, gender, '재학', NOTES[i + 1] ?? '']),
+    ...STUDENTS.map(([name, gender], i) => [String(year), String(PRACTICE_GRADE), String(PRACTICE_CLASS), String(i + 1), name, gender, '재학', NOTES[i + 1] ?? '', '']),
   ];
 }

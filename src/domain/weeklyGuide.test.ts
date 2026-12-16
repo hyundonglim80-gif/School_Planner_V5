@@ -25,6 +25,17 @@ describe('주 고르기', () => {
 });
 
 describe('guideDaysOf', () => {
+  it('진도 준비물은 과목이 있는 교시에만 (P93-6)', () => {
+    const cells = [
+      { n: 1, subject: '과학' },
+      { n: 2, subject: '' },
+    ];
+    const got = guideDaysOf(['2026-10-05'], () => ({ cells }), () => [], () => ({ '1': ' 돋보기 ', '2': '자' }));
+    expect(got[0].periods).toEqual({ 1: { subject: '과학', supplies: '돋보기' } });
+    const t = guideTable(got, ['1교시'], { notices: false, supplies: true });
+    expect(t.rows[0]).toEqual(['1교시', '과학\n🎒 돋보기']);
+    expect(guideTable(got, ['1교시'], { notices: false, supplies: false }).rows[0]).toEqual(['1교시', '과학']);
+  });
   it('계산한 수업 칸에서 - 빈 교시는 빼고, 알림장 줄은 따로', () => {
     const cells = [
       { n: 1, subject: '국어 ' },
