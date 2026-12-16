@@ -206,8 +206,6 @@ async function leaveSection() {
   process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
   process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
   process.env.GCLOUD_PROJECT ||= 'schoolplannerv3';
-  process.env.CLAUDE_GITHUB_TOKEN ||= 'fake';
-  process.env.CLAUDE_OWNER_EMAILS ||= 'nobody@example.test';
   const { v5DeleteAccount } = await import('../functions/index.js');
   const need = createRequire(new URL('../functions/package.json', import.meta.url));
   const adminDb = need('firebase-admin/firestore').getFirestore();

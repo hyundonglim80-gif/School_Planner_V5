@@ -44,7 +44,6 @@ import { openLinkViewer } from '../links/open';
 import { openEventPanel, shownEventKey, useShownEventId, useShownEventKey } from '../events/open';
 import { useFocusReveal } from '../search/focus';
 import { shortcutTarget } from '../../ui/shortcutTarget';
-import DecorSpot from '../../ui/DecorSpot';
 import { useGcalShown } from '../gcal/gcalView';
 import { pressKeys } from '../../ui/pressKeys';
 import { FLOAT_TOOLS, FLOAT_TOOLS_LIST, ORDER_ARROWS_EDGE } from '../../ui/cardTools';
@@ -324,14 +323,9 @@ export default function DayEvents({ date }: { date: YMD }) {
             </p>
           ) : (
             <div data-event-empty className="flex flex-col items-center justify-center py-10 text-center text-slate-500 text-xs">
-              <DecorSpot
-                slot="events"
-                fallback={
-                  <span className="text-3xl mb-2" aria-hidden>
-                    <Glyph e="📋" />
-                  </span>
-                }
-              />
+              <span className="text-3xl mb-2" aria-hidden>
+                <Glyph e="📋" />
+              </span>
               <p>오늘의 일정이 없습니다.</p>
               <p className="mt-1 text-slate-500">+ 추가 버튼을 눌러 일정을 넣어 보세요.</p>
             </div>

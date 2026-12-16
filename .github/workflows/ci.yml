@@ -114,7 +114,7 @@ jobs:
         run: npx firebase emulators:exec --only auth,firestore --project schoolplannerv3 "npm run check:rules && npm run test:data"
 
   # 크롬 점검(P36-1 · P40-1 · P44-1 · P48-5 · P49-1 · P51-1 · P57-3) - 자주 바뀌는 화면·달력 화면·최근 바뀐 화면·메모 표·설명서(기능 명세)·단추 겹침 측정의 점검 스물넷을 하나씩(목록·까닭은 tools/ci-chrome.mjs · PLAN 5장 'P36-1'·'P40-1'·'P44 추천 셋'·'P49 추천 셋'·'P51 추천 하나'·'P57').
-  # 틀리면 CI 실패 = 배포 멈춤. 메모 요청(claude-request.yml)은 PR의 이 일까지 기다렸다 합친다.
+  # 틀리면 CI 실패 = 배포 멈춤.
   # 합친 뒤 크롬 점검 건너뛰기 (P78 - 12-10 사용자가 고름 'A: 이미 통과한 내용이면 건너뛰기').
   # PR·브랜치에서 크롬 점검이 통과하면 그 파일 트리 번호로 표시(산출물 chrome-ok-<트리>)를 남긴다(아래 chrome 일 끝).
   # main에 올라온 커밋의 트리와 같은 표시가 있으면 = 글자 하나까지 같은 코드가 이미 통과 → 크롬 점검을 건너뛴다.

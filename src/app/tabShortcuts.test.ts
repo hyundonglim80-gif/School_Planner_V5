@@ -41,11 +41,11 @@ describe('창 안 탭 열기', () => {
   });
 
   it('이미 열린 창도 같은 탭으로 다시 열면 params가 새것이다 (그새 다른 탭을 눌렀어도 넘어가게)', () => {
-    runTabShortcut('backup:import');
+    runTabShortcut('backup:tidy');
     const first = useWindows.getState().windows[0].params;
-    runTabShortcut('backup:import');
+    runTabShortcut('backup:tidy');
     const [w] = useWindows.getState().windows;
-    expect(w.params).toEqual({ tab: 'import' });
+    expect(w.params).toEqual({ tab: 'tidy' });
     expect(w.params).not.toBe(first);
   });
 

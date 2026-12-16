@@ -74,9 +74,9 @@ describe('설정 문서 나누기', () => {
     useShortcutOverrides.setState({ tabs: { 'settings:notify': { ctrl: true, alt: true, shift: false, key: 'N' } } });
     expect(binding('pc').local()).toEqual({ tabShortcuts: { 'settings:notify': { ctrl: true, alt: true, shift: false, key: 'N' } } });
     binding('pc').apply({
-      tabShortcuts: { 'backup:import': { ctrl: false, alt: true, shift: false, key: 'I' }, 'settings:zzz': { ctrl: false, alt: true, shift: false, key: 'Z' }, 'mail:in': { ctrl: false, alt: true, shift: false, key: '' } },
+      tabShortcuts: { 'backup:tidy': { ctrl: false, alt: true, shift: false, key: 'I' }, 'settings:zzz': { ctrl: false, alt: true, shift: false, key: 'Z' }, 'mail:in': { ctrl: false, alt: true, shift: false, key: '' } },
     });
-    expect(useShortcutOverrides.getState().tabs).toEqual({ 'backup:import': { ctrl: false, alt: true, shift: false, key: 'I' } });
+    expect(useShortcutOverrides.getState().tabs).toEqual({ 'backup:tidy': { ctrl: false, alt: true, shift: false, key: 'I' } });
     binding('pc').apply({});
     expect(useShortcutOverrides.getState().tabs).toEqual({});
   });

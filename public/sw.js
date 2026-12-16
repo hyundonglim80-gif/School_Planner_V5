@@ -1,4 +1,4 @@
-// sw.js - School Planner V5 서비스 워커 (P1-4 앱으로 설치 + P8-2 서버 푸시 알림 + P8-3 공유받기·오프라인 앱 + P19-3 대화 푸시 + P23-3 Claude 답 푸시 · P15-2 쪽지 푸시는 P41-3에 걷었다).
+// sw.js - School Planner V5 서비스 워커 (P1-4 앱으로 설치 + P8-2 서버 푸시 알림 + P8-3 공유받기·오프라인 앱 + P19-3 대화 푸시 · P15-2 쪽지 푸시는 P41-3에, P23-3 Claude 답 푸시는 P93-4에 걷었다).
 //
 // 오프라인 앱(P8-3 - V4 sw.js와 같은 갈래):
 //   - 화면 문서(navigate)는 **네트워크 먼저**(cache: 'reload' - 오래된 index.html이 새 판을 가리지 않게), 안 되면 담아 둔 '/'.
@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // 일정 알림 서버 푸시 (P8-2 - functions/index.js의 v5SendDueAlarms가 FCM으로 보낸다, V4 sw.js 그대로).
-// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'claude'·'sp5-request'·'sp5-revoked'인 것만 다룬다
+// FCM 웹 푸시는 { data: {...}, from, ... } 모양으로 온다 - data.type이 'event-alarm'·'chat'·'sp5-request'·'sp5-revoked'인 것만 다룬다
 // (쪽지 'mail'은 P41-3 11-17에 걷었다 - 함수 v5MailPush도 지웠다).
 // 앱 화면을 보고 있는 창이 있으면 그 창에 넘겨 알림 창·소리로 울리고(src/features/events/EventAlarms - 같은 일정은 한 번만),
 // 없으면(앱을 닫았거나 다른 앱을 보는 중) 휴대폰·PC 알림을 띄운다. 알림 tag는 앱이 띄우는 알림과 같다(겹치면 하나로).
@@ -235,10 +235,6 @@ self.addEventListener('push', (event) => {
   const d = (msg && msg.data) || msg || {};
   if (d.type === 'chat') {
     event.waitUntil(showChatNotice(d));
-    return;
-  }
-  if (d.type === 'claude') {
-    event.waitUntil(showClaudeNotice(d));
     return;
   }
   if (d.type === 'sp5-request') {
@@ -308,9 +304,9 @@ async function alarmRepeatTimes() {
   return Math.min(ALARM_REPEAT_MAX, Math.max(1, Math.round((seconds * 1000) / ALARM_REPEAT_MS)));
 }
 
-/** 앱 창(↗ 새 창 ?popout= 말고 - 대화·Claude 답 안내는 큰 창의 Shell만 띄운다) */
+/** 앱 창(↗ 새 창 ?popout= 말고 - 대화 안내는 큰 창의 Shell만 띄운다) */
 const isAppWindow = (c) => c.url.startsWith(self.registration.scope) && inSp5(c.url) && !new URL(c.url).searchParams.has('popout');
-/** 앱 창을 보고 있나 - 그러면 대화·Claude 답 푸시는 앱 안내에 맡긴다(두 번 뜨지 않게) */
+/** 앱 창을 보고 있나 - 그러면 대화 푸시는 앱 안내에 맡긴다(두 번 뜨지 않게) */
 async function appWindowShown() {
   const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   return wins.some((c) => c.visibilityState === 'visible' && isAppWindow(c));
@@ -349,24 +345,6 @@ async function showChatNotice(d) {
   });
 }
 
-// Claude 답 서버 푸시 (P23-3 - functions/index.js pushClaudeAnswer, data = { type: 'claude', item, state } - 글은 없다).
-// 앱 화면을 보고 있으면 없음(앱이 안내 - src/features/notes/claudeReceive). 없으면 메모마다 알림 하나(tag sp5-claude-<메모 id>), 다시 울리지 않는다.
-// 앱에서 그 메모 칸을 보면 이 알림을 닫는다(claudeReceive closeClaudeNotice).
-const CLAUDE_RESULT = { deployed: '✅ 배포됨', nochange: '🤖 바꾼 것 없음', failed: '❌ 실패' };
-/** 메모 id 모양이면 그대로, 아니면 '' (src/domain/claudeRequest claudeParamOf와 같다) */
-const claudeItemOf = (v) => (typeof v === 'string' && /^[A-Za-z0-9]{1,40}$/.test(v) ? v : '');
-async function showClaudeNotice(d) {
-  const item = claudeItemOf(d.item);
-  if (!item || (await appWindowShown())) return;
-  await self.registration.showNotification('🤖 Claude 답이 왔습니다', {
-    body: CLAUDE_RESULT[d.state] || '메모에서 답을 보세요.',
-    tag: `sp5-claude-${item}`,
-    icon: `${self.registration.scope}icon-192.png`,
-    badge: `${self.registration.scope}icon-192.png`,
-    data: { url: self.registration.scope, claude: item },
-  });
-}
-
 // SP5 사용 신청 서버 푸시 (P89-8 - functions/index.js v5Sp5RequestPush, data = { type: 'sp5-request', count } - 이름·메일은 없다).
 // 관리자 기기에만 온다. 앱 화면을 보고 있으면 없음(앱이 '🙋 SP5 사용 신청 n건이 기다립니다' 안내 - src/data/sp5Access useSp5PendingWatch).
 // 없으면 알림 하나(tag sp5-access-request) - 새 신청마다 그 알림을 바꿔 다시 울린다. 누르면 앱을 연다(열면 앱 안내가 환경설정 › 관리자를 알린다).
@@ -399,26 +377,24 @@ async function showSp5RevokedNotice() {
 }
 
 // 알림을 누르면 열려 있는 앱 창으로, 없으면 새로 연다.
-// 대화·Claude 답 알림은 그것을 연다: 열린 앱 창(?popout= 새 창 말고)에 'sp5-open-chat'(src/features/chat/receive)·
-// 'sp5-open-claude'(features/notes/claudeReceive)를 보내고, 없으면 '/?chat=<방 키>'·'/?claude=<메모 id>'로 연다 - 앱이 로그인한 뒤 주소에서 꺼내 그 창·칸을 연다.
+// 대화 알림은 그 방을 연다: 열린 앱 창(?popout= 새 창 말고)에 'sp5-open-chat'(src/features/chat/receive)을 보내고, 없으면 '/?chat=<방 키>'로 연다 - 앱이 로그인한 뒤 주소에서 꺼내 그 창을 연다.
+// 걷기 전에 뜬 Claude 답 알림(data.claude - P93-4)도 그냥 앱을 연다.
 // 걷기 전에 뜬 쪽지 알림(data.mail)은 그냥 앱을 연다(쪽지 창이 없다 - P41-3).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   const url = data.url || self.registration.scope;
   const chat = chatRoomOf(data.chat);
-  const claude = claudeItemOf(data.claude);
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      if (chat || claude) {
+      if (chat) {
         const app = wins.find(isAppWindow);
         if (app) {
-          app.postMessage(chat ? { type: 'sp5-open-chat', room: chat } : { type: 'sp5-open-claude', item: claude });
+          app.postMessage({ type: 'sp5-open-chat', room: chat });
           return app.focus();
         }
-        const param = chat ? `?chat=${encodeURIComponent(chat)}` : `?claude=${claude}`;
-        return self.clients.openWindow(`${self.registration.scope}${param}`);
+        return self.clients.openWindow(`${self.registration.scope}?chat=${encodeURIComponent(chat)}`);
       }
       const mine = wins.find((c) => c.url.startsWith(self.registration.scope) && inSp5(c.url));
       return mine ? mine.focus() : self.clients.openWindow(url);
