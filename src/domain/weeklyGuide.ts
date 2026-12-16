@@ -2,10 +2,13 @@
 //
 //   한 주(월~금)의 요일 × 교시 표: 과목, 날마다 알림장 줄.
 //   P91-2(12-14 사용자): 수업 '비고'를 없애 교시 칸은 과목만(옛 P10-2 '과목 + 비고(준비물)' - 비고는 그 수업에 이은 메모로 옮겼다).
+//   P93-6(12-16): 그 교시에 하는 진도 차시의 준비물을 과목 아래 줄에 '🎒 …'(넣을 것 '준비물' - 진도표가 있는 교시만).
 //   인쇄(lib/print)와 표 복사(엑셀·한글·워드에 붙여넣기 - HTML 표와 탭 글 둘 다)에 같은 표를 쓴다.
 
 export interface GuidePeriod {
   subject: string;
+  /** 그 교시 진도 차시의 준비물 (P93-6 - 없으면 빈칸·없음) */
+  supplies?: string;
 }
 
 export interface GuideDay {
@@ -18,6 +21,8 @@ export interface GuideDay {
 
 export interface GuideOptions {
   notices: boolean;
+  /** 진도 준비물 줄 (P93-6 - 옛 저장 값에 없으면 넣는다) */
+  supplies?: boolean;
 }
 
 const DAY = '일월화수목금토';
@@ -69,17 +74,20 @@ export function weekRangeText(dates: string[]): string {
   return `${f(dates[0])} ~ ${f(dates[dates.length - 1])}`;
 }
 
-/** 계산한 수업 칸 → 교시 표 (과목이 빈 교시는 뺀다). notices = 날짜 → 그날 알림장 줄 */
+/** 계산한 수업 칸 → 교시 표 (과목이 빈 교시는 뺀다). notices = 날짜 → 그날 알림장 줄 · supplies = 날짜 → 교시 번호 → 진도 준비물 (P93-6) */
 export function guideDaysOf(
   dates: string[],
   lessons: (date: string) => { cells: ReadonlyArray<{ n: number; subject: string }> },
   notices: (date: string) => string[] = () => [],
+  supplies: (date: string) => Record<string, string> = () => ({}),
 ): GuideDay[] {
   return dates.map((date) => {
     const periods: Record<number, GuidePeriod> = {};
+    const prep = supplies(date);
     for (const c of lessons(date).cells) {
       const subject = c.subject.trim();
-      if (subject) periods[c.n] = { subject };
+      const s = (prep[String(c.n)] || '').trim();
+      if (subject) periods[c.n] = s ? { subject, supplies: s } : { subject };
     }
     return { date, periods, notices: notices(date) };
   });
@@ -107,7 +115,9 @@ export function guideTable(days: GuideDay[], periodNames: string[], opts: GuideO
     rows.push([
       periodNames[n - 1] || `${n}교시`,
       ...days.map((d) => {
-        return d.periods[n]?.subject ?? '';
+        const p = d.periods[n];
+        if (!p) return '';
+        return opts.supplies !== false && p.supplies ? `${p.subject}\n🎒 ${p.supplies}` : p.subject;
       }),
     ]);
   }

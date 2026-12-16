@@ -309,6 +309,8 @@ export interface Student {
   outDate?: YMD;
   /** 특이사항 (V4 note - 명렬표 관리 칸) */
   note?: string;
+  /** 생일 'MM-DD' (P93-6 - domain/roster normalizeBirthday) */
+  birthday?: string;
 }
 
 /** classes/{classId} - classId = '{학년도}-{학년}-{반}'. 지우기 = 지운 표시(휴지통 '기타'에 '학급') */

@@ -2,6 +2,7 @@
 // 한 주(월~금)의 요일 × 교시 표(과목 - P91-2부터 비고 없음) + 날마다 알림장 → 인쇄(A4 세로)·표 복사(한글·워드는 표, 엑셀은 칸마다).
 // 재료는 지금 공간의 계산한 수업 칸(features/lessons/useLessons - 읽기만), 셈은 domain/weeklyGuide, 인쇄는 ui/print.
 // 제목·넣을 것·주마다 알리는 말은 이 기기에만 남긴다(학교·반마다 쓰는 말이 다르다 - V4 그대로). 알림장 줄 = 그날 적은 알림장(P7-2).
+// 🎒 준비물 = 그 교시 진도 차시의 준비물(P93-6 - 개인 공간 진도표, domain/progress suppliesByPeriod).
 import { useMemo, useRef, useState } from 'react';
 import { showErrorToast, showToast } from '../../app/toast';
 import type { WindowProps } from '../../app/windows';
@@ -25,6 +26,8 @@ import { readNoticeLines } from '../../domain/notices';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
 import { printNode } from '../../ui/print';
 import { useLessonsFor } from '../lessons/useLessons';
+import { useProgressMarks } from '../progress/useProgress';
+import { suppliesByPeriod } from '../../domain/progress';
 import { Glyph } from '../../ui/Icon';
 
 export interface WeeklyGuideParams {
@@ -36,7 +39,7 @@ const OPTS_KEY = 'sp5-weekly-guide-opts';
 // 사람이 친 글이라 계정마다 (공용 PC - P22-4)
 const TITLE_KEY = 'sp5-weekly-guide-title';
 const NOTES_KEY = 'sp5-weekly-guide-notes';
-const DEFAULT_OPTS: GuideOptions = { notices: true };
+const DEFAULT_OPTS: GuideOptions = { notices: true, supplies: true };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -102,7 +105,12 @@ export default function WeeklyGuideWindow({ params, close, raise }: WindowProps<
   const shown: GuideOptions = opts;
   // 알림장 줄 = 그날 적은 알림장 (보는 공간 - P7-2)
   const noticeDocs = useDocs('notices', sid);
-  const days = useMemo(() => guideDaysOf(dates, (d) => lessons[d] ?? { cells: [] }, (d) => readNoticeLines(noticeDocs[d]?.lines)), [dates, lessons, noticeDocs]);
+  // 진도 준비물 (P93-6) - 그 주 마지막 날까지 센 진도
+  const { marks } = useProgressMarks(dates[dates.length - 1] ?? '');
+  const days = useMemo(
+    () => guideDaysOf(dates, (d) => lessons[d] ?? { cells: [] }, (d) => readNoticeLines(noticeDocs[d]?.lines), (d) => suppliesByPeriod(marks, d)),
+    [dates, lessons, noticeDocs, marks],
+  );
   const table = guideTable(days, periodNames, shown);
   const fullTitle = `${title.trim() || '주간학습안내'} (${weekRangeText(dates)})`;
   const emptyWeek = days.every((d) => Object.keys(d.periods).length === 0 && d.notices.length === 0);
@@ -136,6 +144,7 @@ export default function WeeklyGuideWindow({ params, close, raise }: WindowProps<
   const thisMonday = schoolWeekOf(today)[0];
   const nextMonday = shiftWeek(thisMonday, 1);
   const optionList: Array<readonly [keyof GuideOptions, string]> = [
+    ['supplies', '준비물'],
     ['notices', '알림장'],
   ];
 
@@ -185,7 +194,7 @@ export default function WeeklyGuideWindow({ params, close, raise }: WindowProps<
           </label>
           {optionList.map(([key, label]) => (
             <label key={key} className="flex items-center gap-1 cursor-pointer">
-              <input type="checkbox" data-guide-opt={key} checked={opts[key]} onChange={(e) => setOpt(key, e.target.checked)} />
+              <input type="checkbox" data-guide-opt={key} checked={opts[key] !== false} onChange={(e) => setOpt(key, e.target.checked)} />
               {label}
             </label>
           ))}

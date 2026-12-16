@@ -1,9 +1,10 @@
-// 담임 아침 확인 줄의 칩 (P93-3) - MorningLine이 오늘·담임일 때만 나눠 받는다(첫 화면 JS).
+// 담임 아침 확인 줄의 칩 (P93-3 · 🎂 생일 P93-6) - MorningLine이 오늘·담임일 때만 나눠 받는다(첫 화면 JS).
 import { useDocs, itemsOn } from '../../data/select';
 import { KIND_LABEL, KINDS, attendanceDocId, readMarks } from '../../domain/attendance';
 import { academicYearOf } from '../../domain/dateUtils';
 import { readNoticeLines } from '../../domain/notices';
 import { isPeriod } from '../../domain/period';
+import { birthdaysOn } from '../../domain/roster';
 import { normalizeSlotText } from '../../domain/teachingSlot';
 import { Glyph } from '../../ui/Icon';
 import { pickAttendanceClass } from '../attendance/attendanceClass';
@@ -33,6 +34,7 @@ export default function MorningChips({ today, sid }: { today: string; sid: strin
   const marks = cls ? readMarks(attendance[attendanceDocId(cls.id, today)]?.records) : {};
   const counts = KINDS.map((k) => [k, Object.values(marks).filter((m) => m.kind === k).length] as const).filter(([, n]) => n > 0);
   const noticeLines = readNoticeLines(notices[today]?.lines).length;
+  const birthdays = cls ? birthdaysOn(cls.students ?? [], today) : [];
   const endingToday = itemsOn(items, today, 'event').filter((it) => isPeriod(it) && it.endDate === today && !doneOnDay(it, today)).length;
 
   return (
@@ -72,6 +74,11 @@ export default function MorningChips({ today, sid }: { today: string; sid: strin
         >
           <Glyph e="📄" /> 안 받은 서류 {missing.length}
         </button>
+      )}
+      {birthdays.length > 0 && (
+        <span data-morning="birthday" data-morning-count={birthdays.length} className={`${CHIP} bg-white text-slate-700 border-slate-200`} title="오늘 생일인 학생 (명렬표 생일 칸)">
+          <Glyph e="🎂" /> 생일 {birthdays.map((st) => st.name).join(' · ')}
+        </span>
       )}
       {endingToday > 0 && (
         <span data-morning="ending" data-morning-count={endingToday} className={`${CHIP} bg-white text-slate-700 border-slate-200`} title="여러 날에 걸친 일정 가운데 오늘이 마지막 날이고 아직 끝내지 않은 것">

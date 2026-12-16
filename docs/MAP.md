@@ -281,3 +281,4 @@
 - **V4 가져오기**: 11-11 P31에 뗐다(`src/import/v4`·`features/import`·`V4ImportSection`·`V4GroupsSection`·점검 `inspect-import-*`). 가져온 문서의 `src` 표시만 `data/types` `ImportSource`로 남아 읽힌다(DESIGN 8장).
   문서는 `docs/`, 소개는 `README.md`(에뮬레이터 순서).
 - **과목 색**(P93-5): `domain/subjectColor.ts`(`subjectColor`·`subjectKey`·`SUBJECT_COLORS`) → 하루 수업 카드 교시 칩 `[data-period-color]`·왼쪽 막대(`DayLessons` - 교과 모드는 막대만 반 색 `useClassColorOf`).
+- **생기부 바이트·생일**(P93-6): `domain/neisBytes.ts` → 메모 학생 줄 `[data-note-neis-bytes]`(`notes/StudentTags`) · 생일 `domain/roster` `normalizeBirthday`·`birthdayText`·`birthdaysOn` → 명렬표 `[data-student-field="birthday"]`(`class/RosterView`)·아침 확인 `[data-morning="birthday"]`(`day/MorningChips`) · 주간학습안내 준비물 = `weeklyGuide` `guideDaysOf` 넷째 인자.

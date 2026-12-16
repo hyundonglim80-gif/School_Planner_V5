@@ -13,6 +13,8 @@ export interface RosterStudent {
   outDate?: string;
   /** 특이사항 (V4 note) */
   note?: string;
+  /** 생일 'MM-DD' (12-16 P93-6 - 담임 아침 확인 줄 🎂. 해는 적지 않는다) */
+  birthday?: string;
 }
 
 export interface RosterClass {
@@ -143,10 +145,48 @@ export function textToGender(text: string): string {
 // ── CSV (P69 - ↑·↓ 하나씩: 내려받는 파일은 늘 학급 칸이 든 모양, 올릴 때는 학급 칸이 없는 파일(번호·이름만)도 받는다) ──
 
 /** 학급 칸 없는 파일(나이스에서 옮기거나 손으로 적은 명단)의 칸 - 지금 고른 학급으로 넣는다 */
-export const CLASS_CSV_HEADER = ['번호', '이름', '성별', '상태', '특이사항'];
-export const ROSTER_CSV_HEADER = ['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항'];
+export const CLASS_CSV_HEADER = ['번호', '이름', '성별', '상태', '특이사항', '생일'];
+export const ROSTER_CSV_HEADER = ['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항', '생일'];
 
-const studentCells = (s: RosterStudent) => [String(s.num ?? ''), s.name || '', genderToText(s.gender), isActive(s) ? '재학' : '전출', s.note || ''];
+const studentCells = (s: RosterStudent) => [String(s.num ?? ''), s.name || '', genderToText(s.gender), isActive(s) ? '재학' : '전출', s.note || '', birthdayText(s.birthday)];
+
+// ── 생일 (P93-6) - 저장은 'MM-DD', 칸·파일 글은 '3/14' ──
+
+/** 적은 글('3/14'·'3.14'·'03-14'·'3월 14일'·'2015-03-14') → 'MM-DD', 빈 글은 '', 읽을 수 없으면 null */
+export function normalizeBirthday(text: string | undefined): string | null {
+  const t = (text ?? '').trim();
+  if (!t) return '';
+  const nums = t.match(/\d+/g);
+  if (!nums) return null;
+  const pick = nums.length >= 3 && nums[0].length === 4 ? nums.slice(1, 3) : nums.length === 2 ? nums : null;
+  if (!pick) return null;
+  const m = Number(pick[0]);
+  const d = Number(pick[1]);
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= days[m - 1])) return null;
+  return `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** 'MM-DD' → '3/14' (없으면 '') */
+export function birthdayText(birthday: string | undefined): string {
+  const m = /^(\d{2})-(\d{2})$/.exec(birthday ?? '');
+  return m ? `${Number(m[1])}/${Number(m[2])}` : '';
+}
+
+/** 그날('YYYY-MM-DD')이 생일인 재학생 - 2월 29일생은 윤년이 아니면 2월 28일에 */
+export function birthdaysOn(students: readonly RosterStudent[], ymd: string): RosterStudent[] {
+  const md = ymd.slice(5, 10);
+  const year = Number(ymd.slice(0, 4));
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return students.filter((s) => isActive(s) && s.name && (s.birthday === md || (!leap && md === '02-28' && s.birthday === '02-29')));
+}
+
+/** 파일의 생일 칸 - 머리말에 '생일'이 있을 때만 읽는다(자리로 찾지 않는다 - 옛 파일의 다른 칸을 생일로 읽지 않게) */
+const birthdayOf = (header: readonly string[], row: readonly unknown[]): { birthday?: string } => {
+  const i = header.indexOf('생일');
+  const b = i === -1 ? '' : normalizeBirthday(String(row[i] ?? ''));
+  return b ? { birthday: b } : {};
+};
 
 /** 머리말에 학급 칸(학년·반)이 있나 - 있으면 파일의 학급마다, 없으면 지금 고른 학급으로 (학년도는 없어도 된다 - 지금 학급의 학년도) */
 export function hasClassColumns(header: readonly unknown[]): boolean {
@@ -191,13 +231,14 @@ const columnsOf = (header: string[], names: string[]) => Object.fromEntries(name
 /** 학급 하나 CSV → 학생 (머리말 이름으로 칸을 찾는다, 번호가 숫자가 아닌 줄은 뺀다) */
 export function parseClassCsv(rows: string[][]): CsvStudent[] {
   if (rows.length < 2) return [];
-  const col = columnsOf(rows[0].map((h) => String(h ?? '').trim()), CLASS_CSV_HEADER);
+  const header = rows[0].map((h) => String(h ?? '').trim());
+  const col = columnsOf(header, CLASS_CSV_HEADER);
   const out: CsvStudent[] = [];
   for (const row of rows.slice(1)) {
     const cell = (i: number) => String(row[i] ?? '').trim();
     const num = parseInt(cell(col['번호']), 10);
     if (!Number.isFinite(num)) continue;
-    out.push({ num, name: cell(col['이름']), gender: textToGender(cell(col['성별'])), status: cell(col['상태']).includes('전출') ? 'out' : 'active', note: cell(col['특이사항']) });
+    out.push({ num, name: cell(col['이름']), gender: textToGender(cell(col['성별'])), status: cell(col['상태']).includes('전출') ? 'out' : 'active', note: cell(col['특이사항']), ...birthdayOf(header, row) });
   }
   return out;
 }
@@ -232,7 +273,7 @@ export function parseRosterCsv(rows: string[][], fallbackYear?: number): RosterC
     }
     const key = `${year}-${grade}-${classNum}`;
     if (!byClass.has(key)) byClass.set(key, { year, grade, num: classNum, students: [] });
-    byClass.get(key)!.students.push({ num, name, gender: textToGender(cell(col['성별'])), status: cell(col['상태']).includes('전출') ? 'out' : 'active', note: cell(col['특이사항']) });
+    byClass.get(key)!.students.push({ num, name, gender: textToGender(cell(col['성별'])), status: cell(col['상태']).includes('전출') ? 'out' : 'active', note: cell(col['특이사항']), ...birthdayOf(header, row) });
   }
   const classes = [...byClass.values()].map((c) => ({ ...c, students: [...c.students].sort((a, b) => a.num - b.num) }));
   classes.sort((a, b) => a.year - b.year || a.grade - b.grade || a.num - b.num);
@@ -261,5 +302,7 @@ export function cleanStudent(s: RosterStudent): RosterStudent {
   if (s.gender === 'M' || s.gender === 'F') out.gender = s.gender;
   if (s.status === 'out' && s.outDate) out.outDate = s.outDate;
   if (s.note?.trim()) out.note = s.note.trim();
+  const b = normalizeBirthday(s.birthday);
+  if (b) out.birthday = b;
   return out;
 }

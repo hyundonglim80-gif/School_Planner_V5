@@ -7,6 +7,7 @@ import { describeClass, isActive } from '../../domain/roster';
 import { studentKeyOf, studentOfKey, type MentionCandidate } from '../../domain/studentTag';
 import { useClasses, useHubClassId, type ClassItem } from '../class/classes';
 import { Glyph } from '../../ui/Icon';
+import { neisBytes } from '../../domain/neisBytes';
 
 /** 칩 글자 '김지우' - 올해가 아닌 학급이면 '김지우 (2025 4-3)' */
 const chipText = (cls: ClassItem, name: string, num: number, year: number) => `${name || `${num}번`}${cls.year !== year ? ` (${cls.year} ${cls.grade}-${cls.num})` : ''}`;
@@ -58,8 +59,8 @@ export function StudentMentionList({
   );
 }
 
-/** 고른 학생 칩 + 🧑‍🎓 학생 고르기 */
-export function StudentTagRow({ studentIds, onChange, year }: { studentIds: string[]; onChange: (ids: string[]) => void; year: number }) {
+/** 고른 학생 칩 + 🧑‍🎓 학생 고르기 · 학생이 붙은 메모면 줄 끝에 생기부(나이스) 바이트 (P93-6 - text를 줄 때만) */
+export function StudentTagRow({ studentIds, onChange, year, text }: { studentIds: string[]; onChange: (ids: string[]) => void; year: number; text?: string }) {
   const { classes } = useClasses();
   const hub = useHubClassId();
   const [open, setOpen] = useState(false);
@@ -97,6 +98,15 @@ export function StudentTagRow({ studentIds, onChange, year }: { studentIds: stri
         >
           {open ? '닫기' : '+ 학생 고르기'}
         </button>
+        {studentIds.length > 0 && text !== undefined && text.trim() !== '' && (
+          <span
+            data-note-neis-bytes={neisBytes(text)}
+            title="생기부(나이스)에 붙여 넣을 때의 바이트 - 한글 3 · 영문·숫자·빈칸 1 · 줄바꿈 2 (라벨 줄은 빼고 셉니다)"
+            className="ml-auto text-2xs font-bold text-slate-500 tabular-nums"
+          >
+            생기부 {neisBytes(text).toLocaleString()}바이트
+          </span>
+        )}
       </div>
       {open && (
         <div className="p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2" data-note-student-picker>

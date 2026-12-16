@@ -1,5 +1,5 @@
 // 🧑‍🤝‍🧑 명렬표 (V4 components/RosterModal.tsx - 학급 화면 안에 펼친다, MENU 3-3). 위: 학년도·학년·반 고르기 · 학급 편집 · 관리 / 검색 / 암기 탭.
-//   관리: 학생 줄(번호·이름·성별·상태·특이사항·✕), 인원 + 학생 추가, ↑ CSV(학급 칸이 있으면 파일의 학급마다 - 파일에 없는 학급은 그대로, 없으면 지금 학급)
+//   관리: 학생 줄(번호·이름·성별·상태·생일(P93-6)·특이사항·✕), 인원 + 학생 추가, ↑ CSV(학급 칸이 있으면 파일의 학급마다 - 파일에 없는 학급은 그대로, 없으면 지금 학급)
 //   · ↓ CSV(학급 여러 개 고르기 - RosterCsvDown, P69), 💾 저장(Ctrl+S).
 //   검색: 학년도·학년·반·번호·이름(초성)으로 모든 학급에서 - 누르면 관리 탭의 그 줄로.
 //   고친 것은 💾 저장 전까지 이 탭에 남는다(학급 화면을 떠났다 와도). 저장 = 바뀐 학급만(features/class/classes).
@@ -13,6 +13,7 @@ import { decodeTextBytes, parseCsv } from '../../domain/csv';
 import { todayStr } from '../../domain/dateUtils';
 import { matchesName, matchRange } from '../../domain/hangul';
 import {
+  birthdayText,
   classesInScope,
   classIdOf,
   describeClass,
@@ -20,6 +21,7 @@ import {
   hasClassColumns,
   indexOfPick,
   isActive,
+  normalizeBirthday,
   numOptions,
   parseClassCsv,
   parseRosterCsv,
@@ -628,6 +630,7 @@ function StudentTable({
             <th className="p-2.5 w-28">이름</th>
             <th className="p-2.5 text-center w-17">성별</th>
             <th className="p-2.5 text-center w-19">상태</th>
+            <th className="p-2.5 text-center w-18">생일</th>
             <th className="p-2.5">특이사항</th>
             <th className="p-2.5 text-center w-9" aria-label="삭제" />
           </tr>
@@ -666,6 +669,18 @@ function StudentTable({
                   <option value="active">재학</option>
                   <option value="out">전출</option>
                 </select>
+              </td>
+              <td className="p-1.5 text-center">
+                <input
+                  type="text"
+                  data-student-field="birthday"
+                  value={birthdayText(st.birthday) || (st.birthday ?? '')}
+                  onChange={(e) => onChange(row, { birthday: e.target.value })}
+                  placeholder="3/14"
+                  aria-label="생일"
+                  title={normalizeBirthday(st.birthday) === null ? '날짜를 읽지 못했습니다 - 3/14 꼴로 적어 주세요 (저장하면 빠집니다)' : '월/일 - 담임 아침 확인 줄에 🎂'}
+                  className={`${input} w-16 text-center tabular-nums text-slate-600 ${normalizeBirthday(st.birthday) === null ? 'border-red-400!' : ''}`}
+                />
               </td>
               <td className="p-1.5">
                 <input type="text" data-student-field="note" value={st.note ?? ''} onChange={(e) => onChange(row, { note: e.target.value })} placeholder="특이사항, 조사표 내용, 상담 메모..." aria-label="특이사항" className={`${input} w-full text-slate-600`} />

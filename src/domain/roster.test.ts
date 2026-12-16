@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv, toCsv } from './csv';
 import {
   addStudents,
+  birthdaysOn,
+  birthdayText,
+  normalizeBirthday,
   classesInScope,
   classIdOf,
   classIdsInScope,
@@ -120,7 +123,7 @@ describe('CSV (V4 rosterCsv·csvHelper)', () => {
   });
   it('내려받는 파일은 학급 하나여도 학년도·학년·반이 든 모양 - 다시 올리면 제 학급으로', () => {
     const rows = rosterCsvRows([cls(2027, 5, 2, students)]);
-    expect(rows[0]).toEqual(['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항']);
+    expect(rows[0]).toEqual(['학년도', '학년', '반', '번호', '이름', '성별', '상태', '특이사항', '생일']);
     expect(hasClassColumns(rows[0])).toBe(true);
     const back = parseRosterCsv(parseCsv(toCsv(rows)));
     expect(back.classes.map(classIdOf)).toEqual(['2027-5-2']);
@@ -179,5 +182,44 @@ describe('CSV (V4 rosterCsv·csvHelper)', () => {
       [1, '새학생', 'new1'],
       [2, '김하늘', 'a'],
     ]);
+  });
+});
+
+describe('생일 (P93-6)', () => {
+  it('여러 꼴로 적어도 MM-DD - 빈 글은 빈 값, 틀린 날은 null', () => {
+    expect(normalizeBirthday('3/14')).toBe('03-14');
+    expect(normalizeBirthday('3.14')).toBe('03-14');
+    expect(normalizeBirthday('03-14')).toBe('03-14');
+    expect(normalizeBirthday('3월 14일')).toBe('03-14');
+    expect(normalizeBirthday('2015-03-14')).toBe('03-14');
+    expect(normalizeBirthday('2/29')).toBe('02-29');
+    expect(normalizeBirthday('')).toBe('');
+    expect(normalizeBirthday('  ')).toBe('');
+    expect(normalizeBirthday('2/30')).toBeNull();
+    expect(normalizeBirthday('13/1')).toBeNull();
+    expect(normalizeBirthday('봄')).toBeNull();
+    expect(normalizeBirthday('314')).toBeNull();
+    expect(birthdayText('03-14')).toBe('3/14');
+    expect(birthdayText(undefined)).toBe('');
+  });
+  it('그날 생일인 재학생 - 전출생 빼고, 2월 29일생은 평년 2월 28일에', () => {
+    const st: RosterClass['students'] = [
+      { sid: 'a', num: 1, name: '가', status: 'active', birthday: '03-14' },
+      { sid: 'b', num: 2, name: '나', status: 'out', birthday: '03-14' },
+      { sid: 'c', num: 3, name: '다', status: 'active', birthday: '02-29' },
+    ];
+    expect(birthdaysOn(st, '2027-03-14').map((s) => s.sid)).toEqual(['a']);
+    expect(birthdaysOn(st, '2027-02-28').map((s) => s.sid)).toEqual(['c']);
+    expect(birthdaysOn(st, '2028-02-28').map((s) => s.sid)).toEqual([]);
+    expect(birthdaysOn(st, '2028-02-29').map((s) => s.sid)).toEqual(['c']);
+  });
+  it('파일 생일 칸 - 내려받고 다시 올리면 그대로, 머리말에 생일이 없으면 읽지 않는다, 저장할 때 다듬는다', () => {
+    const rows = rosterCsvRows([cls(2027, 5, 2, [{ sid: 'a', num: 1, name: '가', status: 'active', birthday: '03-14' }])]);
+    expect(rows[1].at(-1)).toBe('3/14');
+    expect(parseRosterCsv(parseCsv(toCsv(rows))).classes[0].students[0].birthday).toBe('03-14');
+    expect(parseClassCsv([['번호', '이름', '성별', '상태', '특이사항', '생일'], ['1', '가', '', '', '', '5.5']])[0].birthday).toBe('05-05');
+    expect(parseClassCsv([['번호', '이름', '성별', '상태', '특이사항'], ['1', '가', '', '', '', '5.5']])[0].birthday).toBeUndefined();
+    expect(cleanStudent({ sid: 'a', num: 1, name: '가', status: 'active', birthday: '5/5' }).birthday).toBe('05-05');
+    expect(cleanStudent({ sid: 'a', num: 1, name: '가', status: 'active', birthday: '봄' }).birthday).toBeUndefined();
   });
 });
