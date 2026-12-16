@@ -18,18 +18,21 @@ import {
   attendanceDocId,
   cleanMark,
   historyOf,
+  missingPapers,
+  needsPaper,
   readMarks,
   recordText,
   summaryRangeOf,
   tallyByStudent,
   togglePeriod,
+  togglePaper,
   withKind,
   type AttendanceKind,
   type AttendanceMark,
   type AttendanceMarks,
   type SummaryRange,
 } from '../../domain/attendance';
-import { academicYearOf, addDays, shortDateLabel } from '../../domain/dateUtils';
+import { academicYearOf, academicYearRange, addDays, shortDateLabel, todayStr } from '../../domain/dateUtils';
 import { describeClass, isActive } from '../../domain/roster';
 import { normalizeSlotText } from '../../domain/teachingSlot';
 import { printNode } from '../../ui/print';
@@ -166,6 +169,22 @@ export default function AttendancePanel({ params, close, raise }: WindowProps<At
   // 전출한 학생은 빼되, 그날 기록이 이미 있으면 보인다
   const students = (cls?.students ?? []).filter((s) => isActive(s) || marks[s.sid]).sort((a, b) => a.num - b.num);
   const markedCount = students.filter((s) => marks[s.sid]).length;
+
+  // 📄 안 받은 서류 (P93-3) - 이 학급 학년도 처음부터 오늘까지, 보는 날은 고치는 중인 것으로
+  const today = todayStr();
+  const yearSpan = academicYearRange(cls?.year ?? academicYearOf(date));
+  const missing = classId
+    ? missingPapers(
+        [...Object.values(docs).filter((d) => d.id !== docId), ...(docId ? [{ classId, date, records: marks }] : [])],
+        classId,
+        yearSpan[0],
+        today < yearSpan[1] ? today : yearSpan[1],
+      )
+    : [];
+  const nameOf = (sid: string) => {
+    const st = cls?.students.find((x) => x.sid === sid);
+    return st ? `${st.num}번 ${st.name}` : '(지운 학생)';
+  };
 
   // ── 누계 ──
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -307,6 +326,19 @@ export default function AttendancePanel({ params, close, raise }: WindowProps<At
                             >
                               {glyphText(r.note ? `📝 ${r.note}` : '＋ 사유 적기')}
                             </button>
+                            {/* 📄 서류 받음 (P93-3) - 미인정은 서류가 없다, 옛 출결은 '모름' */}
+                            {needsPaper(r) && (
+                              <button
+                                type="button"
+                                data-attendance-paper={r.paper === true ? 'yes' : r.paper === false ? 'no' : 'unknown'}
+                                aria-pressed={r.paper === true}
+                                onClick={() => edit((m) => togglePaper(m, st.sid))}
+                                title="결석계·진단서·체험학습 보고서 같은 출결 서류를 받았나 - 누르면 바뀝니다"
+                                className={chip(r.paper === true, 'bg-emerald-50 text-emerald-800 border-emerald-300')}
+                              >
+                                {glyphText(r.paper === true ? '📄 서류 받음' : r.paper === false ? '📄 서류 안 받음' : '📄 서류 모름')}
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -346,6 +378,28 @@ export default function AttendancePanel({ params, close, raise }: WindowProps<At
                 })}
                 {students.length === 0 && <p className="text-center text-slate-500 py-6">이 학급에 학생이 없습니다.</p>}
               </div>
+              {missing.length > 0 && (
+                <div data-attendance-missing={missing.length} className="border border-amber-200 bg-amber-50/60 rounded-xl px-3 py-2 space-y-1">
+                  <div className="font-bold text-amber-800">
+                    <Glyph e="📄" /> 안 받은 서류 {missing.length}
+                  </div>
+                  <ul className="flex flex-col gap-0.5">
+                    {missing.map((p) => (
+                      <li key={`${p.date}_${p.sid}`}>
+                        <button
+                          type="button"
+                          data-attendance-missing-row={`${p.date}_${p.sid}`}
+                          onClick={() => moveDate(p.date)}
+                          className="text-left hover:underline cursor-pointer"
+                          title="그날 출석부로"
+                        >
+                          <span className="text-slate-500">{shortDateLabel(p.date)}</span> <b>{nameOf(p.sid)}</b> {recordText(p.mark)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="text-slate-500">
                 적지 않은 학생은 출석입니다. 고친 뒤 잠시 두면 저절로 저장되고(저장 단추·Ctrl+S도 됩니다), 그날 기록 칸에 '<Glyph e="📋" /> 출결'로 보이고, 학생 기록(누가기록)에도 모입니다.
               </p>
