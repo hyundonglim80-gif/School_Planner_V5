@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { deleteDB } from 'idb';
-import { deleteDraft, draftsDbName, DRAFT_DELAY_MS, listDrafts, onDraftsChange, readDraft, resetDraftsForTest, useDraft, wipeDrafts, writeDraft } from './drafts';
+import { deleteDraft, deleteDraftsByPrefix, OLD_CHAT_DRAFT_PREFIXES, draftsDbName, DRAFT_DELAY_MS, listDrafts, onDraftsChange, readDraft, resetDraftsForTest, useDraft, wipeDrafts, writeDraft } from './drafts';
 import { useSession } from './session';
 
 vi.mock('./firebase', () => ({ auth: {}, db: {} }));
@@ -57,6 +57,17 @@ describe('보관 저장소', () => {
     await deleteDraft(UID, 'event:u_me:new:2026-10-30');
     expect(heard).toHaveBeenCalledTimes(3);
     expect(await listDrafts(UID)).toEqual([]);
+  });
+});
+
+describe('걷은 칸의 남은 글 (P96 - 💬 대화)', () => {
+  it('열쇠 앞머리가 맞는 것만 지운다 - 메모·일정 글은 그대로', async () => {
+    await writeDraft(UID, 'chat:g_1~all', { text: '방 글' });
+    await writeDraft(UID, 'unsent:chat:d_a_b', [{ id: 'x', text: '보내는 중', attachments: [] }]);
+    await writeDraft(UID, 'note:u_me:n1', { text: '메모' });
+    expect(await deleteDraftsByPrefix(UID, OLD_CHAT_DRAFT_PREFIXES)).toBe(2);
+    expect((await listDrafts(UID)).map((d) => d.key)).toEqual(['note:u_me:n1']);
+    expect(await deleteDraftsByPrefix(UID, OLD_CHAT_DRAFT_PREFIXES)).toBe(0);
   });
 });
 

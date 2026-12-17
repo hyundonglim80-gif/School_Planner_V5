@@ -3,15 +3,14 @@
 //                         앱의 어느 저장 길로 써도(하루·주간·여러 개 고르기·끌어 옮기기·가져오기 …) 여기서 한 번에 잡힌다.
 //   2) v5SendDueAlarms  - 매분 pendingAt <= 지금인 칸을 골라 받는 사람의 기기 토큰(spaces/u_{uid}/pushTokens)으로 FCM을 보낸다.
 //   3) v5CleanupAlarms  - 하루 한 번 30일 지난 칸을 지운다.
-//   5) v5ChatPush       - 그룹 대화 글(v5Chat/{sid}/chatRooms/{all | r_…}/chatMsgs/{id})이 생기면 방 사람 기기에 '💬 보낸 사람 · 방 이름'을 알린다(P19 - chatPlan.js).
-//   6) v5DmPush         - 1:1 글(v5Dm/{pairId}/chatMsgs/{id})이 생기면 상대 기기에. 둘 다 🔕인 사람은 빼고, 방의 마지막 글만 알린다(잇단 글은 뒤 글이).
-//                         같은 방 새 글은 앱 sw.js가 알림 하나를 소리 없이 바꾼다. 대화 쓰기는 앱이 규칙을 지나 한 묶음으로 한다 - 이 함수가 꺼져도 글은 간다.
-//   7) v5DeleteAccount  - 🚪 탈퇴(P88-2): 앱이 부른다. 내 자료(개인 공간·내 그룹·대화의 내 글·승인 기록 …)를 모두 지우고 로그인 계정까지(accountPlan.js).
+//   7) v5DeleteAccount  - 🚪 탈퇴(P88-2): 앱이 부른다. 내 자료(개인 공간·내 그룹·옛 대화의 내 글·승인 기록 …)를 모두 지우고 로그인 계정까지(accountPlan.js).
 //   8) v5Sp5RequestPush - 🙋 SP5 사용 신청(sp5Access/{메일})이 새로 '신청'이 되면 관리자(슈퍼 + admin/admins) 기기에 '새 SP5 사용 신청 · 기다리는 n건'(P89-8 - sp5Plan.js).
 //                         이름·메일·남긴 말은 싣지 않는다 · 같은 신청에 두 번 보내지 않는다(v5sp5Push/{메일} = 보낸 신청 시각 - 함수만).
 //                         승인된 사람을 빼면(승인 → 뺌·거절) 그 사람 기기에 '⛔ SP5 사용 승인이 거절되었습니다'(P90 - 같은 트리거, 표시 칸 revokedAtMs = 정한 때).
 //   (메모로 Claude 요청 v5ClaudeRequest는 12-16 P93-4에 걷었다 - 합치면 자동 내보내기가 운영에서 지운다. 옛 요청 칸 v5claude는 탈퇴가 지운다)
-//   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다. 💬 대화가 같은 일을 한다)
+//   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다)
+//   (💬 대화 푸시 v5ChatPush·v5DmPush(5·6번)는 12-17 P96에 대화와 함께 걷었다 - 합치면 자동 내보내기가 운영에서 지운다.
+//    서버에 남은 대화 글(v5Chat·v5Dm·v5ChatReads)은 지우지 않는다 - TTL이 1년 안에 지우고, 그 전에 탈퇴하면 v5DeleteAccount가 내 글을 지운다)
 // 계산은 alarmPlan.js(순수 함수, alarmPlan.test.js). v5alarms는 규칙상 앱이 못 읽고 못 쓴다(이 함수들만, 관리자 권한).
 //
 // ⚠️ V4와 같은 Firebase 프로젝트다 - 함수 이름이 V4(alarmIndexUser·sendDueAlarms …)와 겹치면 서로 덮는다. 그래서 이름마다 v5를 붙인다.
@@ -22,13 +21,12 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
-import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { ALARM_WINDOW_MS, eachSettled, isDeadTokenError, planItemAlarm, pushData, recipientsOf, touchesAlarm } from './alarmPlan.js';
 import { chunks, isDeadPushToken } from './pushPlan.js';
-import { chatPushData, chatRecipients, chatTitle, isLastMsg } from './chatPlan.js';
 import { isSuperEmail, ownStorageObjects, recentLoginProblem, roomCleanup } from './accountPlan.js';
 import { isNewSp5Request, isSp5Revoke, requestAtMs, sp5AdminRecipients, sp5RequestPushData, sp5RevokedPushData } from './sp5Plan.js';
 
@@ -123,7 +121,7 @@ async function sendAlarm(doc, now, messaging) {
 }
 
 /**
- * 대화·SP5 신청 푸시 - 토큰 500개씩 보내고 앱을 지웠거나 알림을 끈 기기 토큰만 지운다(invalid-argument는 두기 - pushPlan isDeadPushToken).
+ * SP5 신청·승인 거둠 푸시 - 토큰 500개씩 보내고 앱을 지웠거나 알림을 끈 기기 토큰만 지운다(invalid-argument는 두기 - pushPlan isDeadPushToken).
  * 글자 data만 싣는다(sw.js가 알림을 그린다). 돌려주는 것 = 받은 수·지운 토큰 수·오류 코드.
  */
 async function multicast(tokens, data) {
@@ -148,50 +146,6 @@ async function multicast(tokens, data) {
   await Promise.all(dead.map((ref) => ref.delete().catch(() => {})));
   return { ok, dead: dead.length, errors };
 }
-
-// 대화 알림 (P19-1 ■3). 받는 사람 = 방 문서·그룹 문서로 셈(chatPlan.js) - 사람마다 설정을 읽지 않는다(🔕는 방 muted).
-// 방의 마지막 글이 아니면 건너뛴다(뒤 글의 실행이 알린다 - 잇단 글마다 울리지 않게). 다시 시도하지 않는다(놓치면 앱을 열 때 머리줄 💬 n).
-async function pushChat({ label, roomKey, kind, id, msg, room, spaceMembers, groupName }) {
-  if (!msg || !room) {
-    logger.info(`${label} 건너뜀 - 글·방 없음`, { roomKey, id });
-    return;
-  }
-  if (!isLastMsg(room, id)) {
-    logger.info(`${label} 건너뜀 - 뒤 글이 있다`, { roomKey, id });
-    return;
-  }
-  const to = chatRecipients({ kind, spaceMembers, roomMembers: room.members, muted: room.muted, from: msg.from });
-  const tokens = (await Promise.all(to.map((uid) => tokensOf(uid)))).flat();
-  if (tokens.length === 0) {
-    logger.info(`${label} 건너뜀 - 받는 사람 기기 토큰 없음`, { roomKey, id, to: to.length });
-    return;
-  }
-  const data = chatPushData({ room: roomKey, senderName: msg.fromName, title: chatTitle({ kind, groupName, roomName: room.name }) });
-  const { ok, dead, errors } = await multicast(tokens, data);
-  logger.info(`${label} 보냄`, { roomKey, id, to: to.length, tokens: tokens.length, ok, removed: dead, errors });
-}
-
-export const v5ChatPush = onDocumentCreated({ document: 'v5Chat/{sid}/chatRooms/{roomId}/chatMsgs/{id}', retry: false }, async (event) => {
-  const { sid, roomId, id } = event.params;
-  const [space, room] = await Promise.all([db.collection('spaces').doc(sid).get(), db.collection('v5Chat').doc(sid).collection('chatRooms').doc(roomId).get()]);
-  const s = space.data();
-  await pushChat({
-    label: '대화 알림',
-    roomKey: `${sid}~${roomId}`,
-    kind: roomId === 'all' ? 'all' : 'room',
-    id,
-    msg: event.data?.data(),
-    room: room.data(),
-    spaceMembers: s?.kind === 'group' ? s.members : {},
-    groupName: s?.name,
-  });
-});
-
-export const v5DmPush = onDocumentCreated({ document: 'v5Dm/{pairId}/chatMsgs/{id}', retry: false }, async (event) => {
-  const { pairId, id } = event.params;
-  const room = await db.collection('v5Dm').doc(pairId).get();
-  await pushChat({ label: '1:1 알림', roomKey: pairId, kind: 'dm', id, msg: event.data?.data(), room: room.data() });
-});
 
 // 🙋 SP5 사용 신청 관리자 알림 (P89-8 - 사용 편의 분석: 새 신청은 관리자가 앱을 열어야 알았다).
 // 받는 사람 = 슈퍼 + 관리자 목록의 메일 → 로그인 계정(uid) → 그 개인 공간의 기기 토큰. 앱을 보고 있는 관리자는 앱 안내(useSp5PendingWatch)가 알린다(sw.js).

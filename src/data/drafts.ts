@@ -103,6 +103,19 @@ export async function listDrafts(uid: string): Promise<Array<Draft<unknown> & { 
   return (rows ?? []).map((r) => ({ key: r.key, value: r.value, savedAt: r.savedAt })).sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/**
+ * 걷은 칸이 남긴 글을 열쇠 앞머리로 지운다 (P96 - 💬 대화 방 글 칸 'chat:<방 키>'·보내는 중 'unsent:chat:<방 키>').
+ * 그 칸이 없어 되살릴 길이 없는데 로그아웃 물음의 '쓰던 글 보관 n개'에 섞인다. 지운 수를 돌려준다(고장 나면 0).
+ */
+export const OLD_CHAT_DRAFT_PREFIXES = ['chat:', 'unsent:chat:'] as const;
+export async function deleteDraftsByPrefix(uid: string, prefixes: readonly string[]): Promise<number> {
+  const gone = (await listDrafts(uid)).filter((d) => prefixes.some((p) => d.key.startsWith(p)));
+  if (!gone.length) return 0;
+  await run(uid, 'readwrite', (store) => Promise.all(gone.map((d) => store.delete(d.key))));
+  changed();
+  return gone.length;
+}
+
 /** 보관이 바뀌면(적기·지우기 - 이 탭에서) 알린다. 돌려준 함수 = 그만 듣기 */
 const listeners = new Set<() => void>();
 export function onDraftsChange(fn: () => void): () => void {

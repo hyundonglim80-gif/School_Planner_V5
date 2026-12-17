@@ -83,11 +83,12 @@ jobs:
 
       # 코드에서 뺀 함수(사용자가 고른 것만 아래 목록에) - firebase는 지울 함수가 있으면 묻느라 멈춰서, 있을 때만 먼저 지운다.
       # 12-16 P93-4 사용자 결정 카드 '검사 통과하면 합치기' = v5ClaudeRequest(메모로 Claude 요청). 지운 뒤에는 없어서 건너뛴다.
+      # 12-17 P96 사용자 '대화도 걷어줘' = v5ChatPush·v5DmPush(💬 대화 푸시).
       - name: Retire removed functions
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
-          for fn in v5ClaudeRequest; do
+          for fn in v5ClaudeRequest v5ChatPush v5DmPush; do
             url="https://cloudfunctions.googleapis.com/v2/projects/$PROJECT/locations/$REGION/functions/$fn"
             code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$url")
             if [ "$code" = 404 ]; then echo "$fn 없음 - 건너뜀"; continue; fi

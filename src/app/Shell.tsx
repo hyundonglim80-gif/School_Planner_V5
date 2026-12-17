@@ -28,6 +28,7 @@ import { ServerRunners } from './ServerRunners';
 import { useWeekShortcuts } from '../features/week/prefs';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
 import { retireOldClipboard } from '../data/clipboardRetire';
+import { deleteDraftsByPrefix, OLD_CHAT_DRAFT_PREFIXES } from '../data/drafts';
 import { useSession } from '../data/session';
 import AutoBackupBanner from '../features/backup/AutoBackupBanner';
 import StorageAttachBanner from '../features/backup/StorageAttachBanner';
@@ -120,11 +121,14 @@ export default function Shell() {
   useTrashAutoEmpty();
   // 겹쳐 볼 구글 캘린더 받기 (P36-3 - 고른 것이 없으면 하는 일 없음)
   useGcalOverlayAuto();
-  // 구글 캘린더 자동 보내기·Claude 요청·💬 대화 듣기는 서버가 있어야 한다 - 아래 <ServerRunners />(SP5만, P66-2)
+  // 구글 캘린더 자동 보내기는 서버가 있어야 한다 - 아래 <ServerRunners />(SP5만, P66-2)
   // 📋 클립보드 탭은 P93-9에 걷었다 - 이 기기에 남은 옛 복사 목록(비밀번호·캡처가 지나간 것)을 지운다
+  // 💬 대화는 P96에 걷었다 - 방 글 칸이 남긴 쓰던 글·보내는 중 글(쓰던 글 보관)을 지운다(로그아웃 물음의 수에 섞이지 않게)
   const uid = useSession((s) => s.user?.uid);
   useEffect(() => {
-    if (uid) void retireOldClipboard(uid);
+    if (!uid) return;
+    void retireOldClipboard(uid);
+    void deleteDraftsByPrefix(uid, OLD_CHAT_DRAFT_PREFIXES);
   }, [uid]);
   // 서버가 아직 받지 않은 저장이 있으면 탭을 닫기 전에 묻는다 (P14-6 ■1 - 끊긴 동안 쓰기는 메모리에만)
   usePendingWritesGuard();

@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:data": "vitest run --config vitest.data.config.ts",
-    "test:functions": "node --test functions/alarmPlan.test.js functions/chatPlan.test.js functions/pushPlan.test.js functions/accountPlan.test.js functions/sp5Plan.test.js",
+    "test:functions": "node --test functions/alarmPlan.test.js functions/pushPlan.test.js functions/accountPlan.test.js functions/sp5Plan.test.js",
     "lint": "oxlint",
     "emu": "firebase emulators:start --only auth,firestore --project schoolplannerv3",
     "seed": "node tools/seed.mjs",

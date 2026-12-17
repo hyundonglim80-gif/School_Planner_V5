@@ -1,5 +1,5 @@
 // 파일을 끌고 있는 동안 놓는 칸 위의 덮개 (P21-1 - ui/fileDrop). 칸 상자는 relative.
-// 칸이 보이는 자리보다 길면(대화 방) 글은 보이는 자리 가운데에 붙는다(sticky).
+// 칸이 보이는 자리보다 길면 글은 보이는 자리 가운데에 붙는다(sticky).
 import { Glyph } from './Icon';
 export default function FileDropCover() {
   return (

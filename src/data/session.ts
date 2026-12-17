@@ -23,7 +23,7 @@ export interface SessionUser {
 interface SessionState {
   /** 새로고침 직후 로그인 상태를 아직 모른다 */
   loading: boolean;
-  /** SP5에 들어온 사람 - 이 값이 있어야 서버 구독(설정·사본·그룹·대화 …)이 돈다 */
+  /** SP5에 들어온 사람 - 이 값이 있어야 서버 구독(설정·사본·그룹 …)이 돈다 */
   user: SessionUser | null;
   /**
    * 구글로 들어왔지만 SP5 사용 권한을 아직 모르거나 없다(P65) - 이 동안 user는 없다(막힌 계정은 서버를 하나도 부르지 않는다).

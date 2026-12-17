@@ -64,7 +64,7 @@ function DeviceLine({ className }: { className: string }) {
     try {
       // 누른 바로 그 자리에서 부른다 - 앞에 다른 기다림을 두면 휴대폰이 허용 창을 막는다
       await enablePush();
-      showToast('이 기기에서 일정 알림·대화를 받습니다. 앱을 닫아도 알려 줍니다.');
+      showToast('이 기기에서 일정 알림을 받습니다. 앱을 닫아도 알려 줍니다.');
     } catch (e) {
       showErrorToast(e instanceof Error ? e.message : '알림을 켜지 못했습니다.', e);
     } finally {

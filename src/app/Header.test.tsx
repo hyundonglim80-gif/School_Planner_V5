@@ -7,7 +7,6 @@ import { useNav } from './nav';
 import { registerWindow, resetWindowsForTest, useWindows } from './windows';
 import * as toast from './toast';
 import { useSession } from '../data/session';
-import { useChatStore } from '../data/chatStore';
 import { useMySpaces, useSpaceChoice, useSpaceOverlay } from '../data/spaceChoice';
 import { askLogout } from '../features/auth/askLogout';
 import { trackPointerPress } from '../ui/pointerPress';
@@ -193,31 +192,16 @@ describe('계정 칸 (MENU.md 3-5)', () => {
   });
 });
 
-describe('머리줄 💬 대화 (P19-2 ■3)', () => {
-  it('든 그룹이 없으면 없다 · 있으면 늘 · 안 읽은 방 수(나간 그룹 방은 빼고) · 그룹을 나와도 안 읽은 1:1이 있으면', () => {
-    const group = { id: 'g_1', name: '협의회', ownerId: 'u1', members: { u1: 'owner' as const } };
-    const room = (key: string, kind: 'all' | 'dm', sid: string) => ({
-      key, kind, sid, name: '', members: [], names: {}, lastId: 'm', lastAt: 1000, lastFrom: 'u2', lastFromName: '이', lastText: '안녕', muted: [], reads: {},
-    });
-    act(() => {
-      useMySpaces.setState({ groups: [], loaded: true });
-      useChatStore.setState({ rooms: {}, reads: {}, ready: true });
-    });
+describe('머리줄에 💬 대화는 없다 (P96 - 12-17 사용자 \'대화도 걷어줘\')', () => {
+  it('든 그룹이 있어도 머리줄·계정 칸에 대화 단추가 없다', async () => {
+    const user = userEvent.setup();
+    useSession.setState({ loading: false, user: { uid: 'u1', email: 't@example.com', displayName: '김선생', photoURL: '' } });
+    act(() => useMySpaces.setState({ groups: [{ id: 'g_1', name: '협의회', ownerId: 'u1', members: { u1: 'owner' as const } }], loaded: true }));
     const { container } = render(<Header />);
-    const btn = () => container.querySelector<HTMLElement>('[data-header-chat]');
-    expect(btn()).toBeNull();
-    act(() => useMySpaces.setState({ groups: [group], loaded: true }));
-    expect(btn()?.dataset.headerChat).toBe('0');
-    act(() => useChatStore.setState({ rooms: { 'g_1~all': room('g_1~all', 'all', 'g_1'), 'g_9~all': room('g_9~all', 'all', 'g_9') }, reads: {}, ready: true }));
-    expect(container.querySelector('[data-header-chat-count]')).toHaveTextContent('1');
-    expect(btn()?.getAttribute('aria-label')).toBe('대화 - 안 읽은 대화 1개');
-    act(() => useChatStore.setState({ reads: { 'g_1~all': 2000 } }));
-    expect(container.querySelector('[data-header-chat-count]')).toBeNull();
-    act(() => {
-      useMySpaces.setState({ groups: [], loaded: true });
-      useChatStore.setState({ rooms: { d_u1_u2: room('d_u1_u2', 'dm', 'g_1') } });
-    });
-    expect(btn()?.dataset.headerChat).toBe('1');
-    act(() => useChatStore.setState({ rooms: {}, reads: {}, ready: false }));
+    expect(container.querySelector('[data-header-chat]')).toBeNull();
+    await user.click(container.querySelector('[data-account]')!);
+    expect(container.querySelector('[data-account-groups]')).not.toBeNull();
+    expect(container.querySelector('[data-account-chat]')).toBeNull();
   });
 });
+
