@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { hasLiteMirror } from '../data/liteMirror';
 import { useSession } from '../data/session';
 import { personalSpaceId } from '../data/space';
-import { useChatReceiver } from '../features/chat/receive';
 import { useGcalAuto } from '../features/gcal/useGcalAuto';
 import { lazyWithReload } from './lazyWithReload';
 import { liteMoveDecided } from './liteMoveAsk';
@@ -17,12 +16,10 @@ const LiteMoveOffer = lazyWithReload(
 /** 첫 화면이 자리 잡은 뒤에 본다 (다른 첫 안내·받기와 겹치지 않게) */
 const LITE_MOVE_DELAY_MS = 2000;
 
-/** 껍데기 몫: 구글 캘린더 자동 보내기(서버 큐) · 💬 대화 듣기 · 이 기기 SPL5 자료 옮기기 안내(P89-2) */
+/** 껍데기 몫: 구글 캘린더 자동 보내기(서버 큐) · 이 기기 SPL5 자료 옮기기 안내(P89-2) - 💬 대화 듣기는 P96에 대화와 함께 걷었다 */
 export function ServerRunners() {
   // 구글 캘린더 자동 보내기 (P8-1)
   useGcalAuto();
-  // 💬 대화 - 내가 든 방 듣기 → 대화 창 목록 (P19-2 - 새 창은 대화 창이 스스로)
-  useChatReceiver();
   // 이 기기의 SPL5 자료 → SP5 (P89-2)
   const ask = useLiteMoveAsk();
   // 창을 닫으면(나중에·옮김·옮기지 않기) 이번 열기 동안은 다시 띄우지 않는다

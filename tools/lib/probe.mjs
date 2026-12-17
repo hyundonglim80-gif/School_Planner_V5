@@ -26,8 +26,8 @@ export const SITE = process.env.SITE || 'http://localhost:5175/';
 //   다만 서버 시각과 '오늘'을 견주는 것은 빗나간다: 미래 날이면 휴지통 자동 비우기(12-01부터 90일)가 방금 지운 것도
 //   오래된 것으로 보고 지운다 - 휴지통을 보는 점검은 그 계정 settings/common trashDays를 0(끄기)으로 두고 돌린다(P49-1 inspect-evaluations).
 //   점검이 이 파일보다 먼저 날짜를 세면 빗나간다(점검은 맨 위에서 probe를 부른다 - ESM은 부른 것부터 돈다).
-//   서버 규칙이 기기 시각을 request.time과 견주는 쓰기도 빗나간다: 미래 날이면 대화 글의 expireAt(지금 + 1년)이 규칙의 한도를 넘어
-//   막힌다(P52-1 inspect-chat - 점검이 보내는 글도 앱이 보내는 글도) - 그런 점검은 미래 날로 볼 수 없다(진짜 그날에는 서버 시각도 그날이라 상관없다).
+//   서버 규칙이 기기 시각을 request.time과 견주는 쓰기도 빗나간다: 미래 날이면 기기 시각으로 정한 한도(옛 대화 글의 expireAt - P52-1, P96에 걷음)가
+//   규칙의 한도를 넘어 막힌다 - 그런 점검은 미래 날로 볼 수 없다(진짜 그날에는 서버 시각도 그날이라 상관없다).
 // 자료가 한 학년도에 묶인 점검은 pinToday로 '오늘'을 그 학년도의 하루에 묶는다(P52-1) - 아래 pinToday.
 const RealDate = Date;
 function shiftDate(shift) {

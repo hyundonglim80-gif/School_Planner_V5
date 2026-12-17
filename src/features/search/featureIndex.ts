@@ -40,7 +40,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'layout', section: 'startupScope', title: '시작 화면', words: '처음 화면 앱을 열 때 마지막에 보던 화면' },
   // 알림
   { tab: 'notify', section: 'alarm-sound', title: '알림 소리', words: '소리 알람 소리 길이 울림 미리 듣기' },
-  { tab: 'notify', section: 'push', title: '일정 알림·대화 (앱을 닫아도)', words: '푸시 알림 켜기 이 기기 알림 앱을 닫아도 대화 알림', only: 'sp5' },
+  { tab: 'notify', section: 'push', title: '일정 알림 (앱을 닫아도)', words: '푸시 알림 켜기 이 기기 알림 앱을 닫아도', only: 'sp5' },
   // 학교
   { tab: 'school', section: 'teaching', title: '교사 유형', words: '담임 전담 교과 중등' },
   { tab: 'school', section: 'forward', title: '이월', words: '지난 일정 오늘로 가져오기 이월 기간' },

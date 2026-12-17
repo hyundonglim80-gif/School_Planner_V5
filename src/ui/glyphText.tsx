@@ -12,7 +12,7 @@ export function glyphText(text: string, className = ''): ReactNode {
 }
 
 /**
- * 글 맨 앞의 이모지 하나만 아이콘으로 (P54-1) - 뒤에 사용자가 적은 이름(그룹·대화 방·라벨)이 오는 글.
+ * 글 맨 앞의 이모지 하나만 아이콘으로 (P54-1) - 뒤에 사용자가 적은 이름(그룹·라벨)이 오는 글.
  *   이름 속 이모지는 사용자가 쓴 글이라 그대로 둔다('👥 📚독서 모임' → 아이콘 + '📚독서 모임').
  */
 export function leadGlyph(text: string, className = ''): ReactNode {
