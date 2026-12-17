@@ -8,7 +8,7 @@ import { WIPE_CHANNEL, wipeSeenKey } from './wipeMark';
 
 /**
  * 전체 초기화에서도 남기는 이 기기 값 - 앞이 같으면(그 뒤 '-'·':'로 이어지는 계정별 값도) 남긴다.
- * 고르기(SP5/SPL5) · SP5 승인 기억 · 알림 기기 · SPL5 구글 연결 · 설정 주인 · 전체 초기화 표시 · 앱 파일 다시 받기 표시 · SPL5 처음 '어떻게 시작할까요?'(P89-1) · SP5 'SPL5 자료 옮길까요?'(P89-2) · SP5 신청을 기다리는 기기(P89-8).
+ * 고르기(SP5/SPL5) · SP5 승인 기억 · 알림 기기 · SPL5 구글 연결 · 설정 주인 · 전체 초기화 표시 · 앱 파일 다시 받기 표시 · SPL5 처음 '어떻게 시작할까요?'(P89-1) · SP5 'SPL5 자료 옮길까요?'(P89-2) · SP5 신청을 기다리는 기기(P89-8) · 처음 쓰는 선생님 안내 창을 닫은 기억(P97 - 초기화해도 다시 띄우지 않는다).
  */
 export const KEEP_KEYS: readonly string[] = [
   'sp5-app',
@@ -22,6 +22,7 @@ export const KEEP_KEYS: readonly string[] = [
   'sp5-settings-owner',
   'sp5-wipe-seen',
   'sp5-chunk-reloaded',
+  'sp5-first-guide',
 ];
 
 /** 전체 초기화에서 남기는 localStorage 열쇠인가 - 앱 열쇠(sp5- · sp5_)가 아니면 건드리지 않는다 */

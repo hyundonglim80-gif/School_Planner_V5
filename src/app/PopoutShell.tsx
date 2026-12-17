@@ -21,6 +21,7 @@ import { handleAppKeyDown, POPOUT_KEYS } from './keys';
 import PendingWritesBanner from './PendingWritesBanner';
 import { usePendingWritesGuard } from './pendingWritesGuard';
 import WindowHost from './WindowHost';
+import FirstGuideHost from './FirstGuideHost';
 import { useNav } from './nav';
 import { useSplitWindowSize } from './popoutSplit';
 import { rememberPopupRect, sendNavToOpener, sendParamsToOpener, usePopupBridge } from './popupWindows';
@@ -102,6 +103,8 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
       {/* 📴 끊겨 저장을 기다림 (P14-6 ■1) - 창 위에 */}
       <PendingWritesBanner floating />
       <WindowHost />
+      {/* 팝업창 안 설명서의 '처음 안내 다시 보기' (P97) - 저절로 열지는 않는다 */}
+      <FirstGuideHost />
       {/* 구글 캘린더 자동 보내기 · Claude 요청 진행 - 서버가 있어야 한다(SP5만, P66-2) */}
       {!LITE && <PopoutServerRunners />}
       {/* 오른쪽 분할 칸이 둘 이상이면 위에 탭 · 경계선 · ▶ 분할 칸 닫기 (P43 - 큰 창 오른쪽 칸과 같다). 창 가득 칸(창 층 z)보다 위에 */}

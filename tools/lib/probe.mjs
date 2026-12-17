@@ -169,8 +169,9 @@ export async function launch() {
  * 새 창(빈 기기 저장소). 화면 오류(pageerror)와 묻는 창(confirm)을 모은다.
  * dialogs.answer = true/false 로 다음 confirm의 답을 정한다(기본 아니오 - 지우지 않는 쪽).
  */
-export async function newPage(browser, { width = 1400, height = 900, ...context } = {}) {
+export async function newPage(browser, { width = 1400, height = 900, firstGuide = false, ...context } = {}) {
   // context = Playwright 창 설정 더 (휴대폰: isMobile·hasTouch·deviceScaleFactor - P9-3 inspect-mobile)
+  // firstGuide = 처음 쓰는 선생님 안내 창(P97)을 닫아 두지 않는다 (inspect-first-guide)
   const ctx = await browser.newContext({ viewport: { width, height }, ...context });
   // 점검이 화면 안에서 앱 모듈을 부를 때는 앱이 받은 주소 그대로 - 개발 서버는 고친 파일 뒤에 '?t=…'를 붙여 내려
   // '/src/…'를 그냥 부르면 다른 모듈(되돌리기 더미가 따로)이 된다(P9-3 inspect-data Ctrl+Z). window.__appModule('/src/data/undo.ts')
@@ -186,6 +187,16 @@ export async function newPage(browser, { width = 1400, height = 900, ...context 
       /* about:blank 등 */
     }
   });
+  // 처음 쓰는 선생님 안내 창(P97)은 닫아 둔 기기로 - 새 계정·빈 SPL5를 여는 점검이 창에 막히지 않게(창은 inspect-first-guide가 firstGuide로 본다) · 4178은 위와 같은 까닭으로 빼다
+  if (!firstGuide) {
+    await ctx.addInitScript(() => {
+      try {
+        if (location.port !== '4178' && localStorage.getItem('sp5-first-guide') === null) localStorage.setItem('sp5-first-guide', 'off');
+      } catch {
+        /* about:blank 등 */
+      }
+    });
+  }
   if (FAKE_SHIFT) await ctx.addInitScript(`(${shiftDate})(${FAKE_SHIFT})`);
   const page = await ctx.newPage();
   trackPage(page);

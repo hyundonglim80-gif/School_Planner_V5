@@ -14,6 +14,7 @@ import { runFromButton, useShortcutOverrides } from '../../app/keys';
 import { useLayoutPrefs, windowMode } from '../../app/layoutPrefs';
 import { sendRunToOpener } from '../../app/popupWindows';
 import { showToast } from '../../app/toast';
+import { openFirstGuide } from '../../app/firstGuideGate';
 import { useCommonSettings } from '../../app/prefs';
 import type { WindowProps } from '../../app/windows';
 import {
@@ -815,6 +816,22 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
         )
       ) : (
         <>
+          {/* 처음 쓰는 선생님 안내 창 다시 보기 (P97 - 처음 열 때 저절로 뜨는 창과 같다, '다시 보지 않기'를 골랐어도) */}
+          <button
+            type="button"
+            data-help-guide-open
+            onClick={openFirstGuide}
+            className="w-full text-left px-3 py-2.5 bg-white hover:bg-sky-50 border border-sky-200 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
+          >
+            <span className="text-base shrink-0 text-primary">
+              <Glyph e="💡" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-slate-800 group-hover:text-primary">처음 안내 다시 보기</span>
+              <span className="block text-slate-500">꼭 알아야 할 다섯 가지(시간표 · 오늘 수업 · 일정·메모 적기 · 검색 · 설명서)를 한 화면에</span>
+            </span>
+            <span className="text-slate-300 group-hover:text-primary shrink-0">›</span>
+          </button>
           {/* 처음 쓰는 사람 - 따라 하기 (P70) */}
           <button
             type="button"
