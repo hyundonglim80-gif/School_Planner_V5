@@ -37,6 +37,7 @@ import NewYearBanner from '../features/newYear/NewYearBanner';
 import { useShareReceiver } from '../features/share/receive';
 import NewBuildBanner from './NewBuildBanner';
 import InstallBanner from './InstallBanner';
+import FirstGuideHost from './FirstGuideHost';
 import { WhenStartDone } from '../features/lessons/WhenStartDone';
 import PendingWritesBanner from './PendingWritesBanner';
 import ShortcutRecordGate from './ShortcutRecordGate';
@@ -223,6 +224,8 @@ export default function Shell() {
       <WindowHost />
       {!LITE && <ServerRunners />}
       {LITE && <LiteRunners />}
+      {/* 👣 처음 쓰는 선생님께 안내 창 (P97 - 저절로 여는 때는 위 껍데기 문 둘, 설명서 첫 화면에서도) - 열 때만 받는다 */}
+      <FirstGuideHost />
       {/* 수업 비고 → 그 수업에 이은 메모 (P91-2 - 남아 있을 때만) */}
       <BigoMoveRunner />
       {/* ⏰ 일정 알림 (앱 안 - 서버 푸시는 P8-2) */}

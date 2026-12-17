@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { DEFAULT_TEACHING_MODE } from '../domain/teachingMode';
 import { resetStartPausedForTest } from '../features/lessons/startSteps';
 import { LiteRunners } from './LiteRunners';
+import { FIRST_GUIDE_KEY, resetFirstGuideForTest } from './firstGuideGate';
 import { useInstall } from './install';
 import { useCommonLoaded, useCommonSettings } from './prefs';
 
@@ -20,8 +21,11 @@ const shown = () => waitFor(() => expect(q('[data-lite-notice]')).not.toBeNull()
 describe('SPL5 자료 백업 안내 창', () => {
   // 처음 여는 기기 '어떻게 시작할까요?'(P89-1)는 이미 고른 기기 - LiteWelcome.test
   // '👣 시작 준비' 카드(P89-5)가 선 동안은 쉰다 - 여기는 카드를 닫은 계정
+  // 처음 쓰는 선생님 안내 창(P97)은 '다시 보지 않기'를 고른 기기 - 그 창을 기다리는 것은 FirstGuide.test
   beforeEach(() => {
     localStorage.setItem('sp5-lite-welcome', '1');
+    localStorage.setItem(FIRST_GUIDE_KEY, 'off');
+    resetFirstGuideForTest();
     resetStartPausedForTest();
     useCommonLoaded.setState({ loaded: true });
     useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: true });

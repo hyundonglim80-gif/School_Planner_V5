@@ -9,6 +9,7 @@ import type { SpaceCollection } from '../data/types';
 import { DEFAULT_TEACHING_MODE } from '../domain/teachingMode';
 import { resetStartPausedForTest } from '../features/lessons/startSteps';
 import { LiteRunners } from './LiteRunners';
+import { FIRST_GUIDE_KEY, resetFirstGuideForTest } from './firstGuideGate';
 import { LITE_WELCOME_KEY, WELCOME_DATA_COLLS } from './liteWelcome';
 import { useCommonLoaded, useCommonSettings } from './prefs';
 
@@ -40,6 +41,9 @@ function seedAll(status: 'live' | 'loading', docs: Partial<Record<SpaceCollectio
 beforeEach(() => {
   cleanup();
   localStorage.clear();
+  // 처음 쓰는 선생님 안내 창(P97)은 닫은 기기 - 고른 뒤 그 창이 뜨는 것은 FirstGuide.test
+  localStorage.setItem(FIRST_GUIDE_KEY, 'off');
+  resetFirstGuideForTest();
   resetMirrorStore();
   useSession.setState({ loading: false, user: { uid: 'me', email: '', displayName: '', photoURL: '' } });
   // '👣 시작 준비' 카드(P89-5)를 닫은 계정 - 카드가 선 동안 백업 안내 창이 쉬는 것은 LiteBackupNotice.test

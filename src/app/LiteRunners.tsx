@@ -5,6 +5,7 @@ import { LITE_PAGES } from '../data/lite';
 import { useHasLive } from '../data/select';
 import { usePersonalSpaceId } from '../data/session';
 import { useStartPaused } from '../features/lessons/startSteps';
+import { useFirstGuideAuto } from './firstGuideGate';
 import { lazyWithReload } from './lazyWithReload';
 import { liteNoticeOff } from './liteNotice';
 import { liteWelcomeDone, markLiteWelcomeDone, WELCOME_DATA_COLLS, WELCOME_WAIT_MS } from './liteWelcome';
@@ -32,6 +33,7 @@ const LitePagesMoved = lazyWithReload(
  * 기기 자료 지키기 요청 - 앱을 열 때 한 번, 앱으로 설치했을 때 한 번 더(크롬은 설치한 앱을 지켜 준다) · 첫 화면 '자료 백업' 안내 창
  * · 처음 여는 기기는 그 앞에 '어떻게 시작할까요?'(P89-1 - 고른 그때는 백업 안내 창을 띄우지 않는다, 다음에 열 때부터)
  * · '👣 시작 준비' 카드가 서 있는 동안은 백업 안내 창도 쉰다(P89-5)
+ * · '어떻게 시작할까요?'를 고른 뒤 '👣 처음 쓰는 선생님께' 안내 창(P97 - 새로 시작하는 기기·'다시 보지 않기'를 체크하지 않은 기기) - 정하는 동안·떠 있는 동안 백업 안내 창은 기다린다
  */
 export function LiteRunners() {
   useEffect(() => {
@@ -45,6 +47,8 @@ export function LiteRunners() {
   const [welcome, endWelcome] = useLiteWelcome();
   // '👣 시작 준비' 카드가 선 동안(이번에 연 동안 섰었으면 내내)은 백업 안내 창을 쉰다 - 카드의 💾 드라이브 백업·📱 설치 단계가 대신(P89-5)
   const startPaused = useStartPaused();
+  // 처음 쓰는 선생님 안내 창(P97) - 고르기 창이 끝난 뒤(옛 주소 판은 '주소가 바뀌었습니다'만) · 창 자리는 껍데기(FirstGuideHost)
+  const guideBusy = useFirstGuideAuto(!LITE_PAGES && welcome === 'done');
   if (welcome === 'wait') return null;
   if (welcome === 'ask') {
     const start = () => {
@@ -57,7 +61,7 @@ export function LiteRunners() {
       </Suspense>
     );
   }
-  if (!notice || (!LITE_PAGES && startPaused !== false)) return null;
+  if (!notice || (!LITE_PAGES && (startPaused !== false || guideBusy))) return null;
   return (
     <Suspense fallback={null}>
       {LITE_PAGES ? <LitePagesMoved onClose={() => setNotice(false)} /> : <LiteBackupNotice onClose={() => setNotice(false)} />}
