@@ -39,3 +39,9 @@ export function useDayViewOf(pane: DayViewPane): DayView {
 
 /** ☰/▦ - 지금 보기(now)의 반대를 고른 값으로 적는다 */
 export const toggleDayView = (pane: DayViewPane, now: DayView) => useDayView.setState({ [pane]: now === 'card' ? 'list' : 'card' });
+
+/**
+ * 일정 칸의 '완료 n' 줄 접기 (12-18 P98 사용자 '완료된 일정을 아래로 내리고 필요시 완료된 일정이 있는 곳을 접을 수 있도록') -
+ * 이 기기에 기억(하루 화면·한눈에 하루 칸이 같은 값), 처음은 펼침.
+ */
+export const useEventDoneFold = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: 'sp5-event-done-fold' }));

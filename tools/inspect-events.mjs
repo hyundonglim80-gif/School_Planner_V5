@@ -1,6 +1,7 @@
 // tools/inspect-events.mjs - P3-1: 하루 화면의 일정을 실제 크롬에서 본다 (끝 조건: 저장마다 서버 문서 하나만 바뀐다).
 //   1) 하루 화면: 그날 일정 카드(라벨 칩·⏰·기한·🔗), 다른 날 일정은 없다.
 //   2) ☐ 완료 = 그 일정 문서 하나(done) - 다른 일정의 updatedAt은 그대로. 라벨 칩 = 완료 풀기.
+//   2-1) P98: 끝낸 일정은 '▼ 완료 n' 줄 아래로, 줄을 누르면 접고 편다(서버에 쓰지 않는다 - 이 기기에 기억, 새로 열어도 접힌 채).
 //   3) ▲ 순서 = 옮긴 일정의 order 하나.
 //   4) + 추가 → 새 일정 칸(맨 위 라벨) → Ctrl+S = 새 문서 하나, 칸은 그 일정의 수정 칸이 되고 카드를 짚는다.
 //   5) 고치기 = 그 문서의 바뀐 칸만. 날짜를 바꿔 '옮기고 저장' = date만, 안내의 되돌리기 = 원래 날짜.
@@ -93,6 +94,24 @@ try {
   r.check(undone?.done === false && undone.doneAt === undefined, '한 번 더 = 완료 풀기 (doneAt 지움)');
   r.check((await page.locator(sel('toast')).count()) === 0, '완료에는 안내가 뜨지 않는다 (V4 그대로)');
 
+  r.section('끝낸 일정은 완료 줄 아래로 · 접기 (P98)');
+  const fold = page.locator(sel('event-done-fold'));
+  const order = () => page.locator(`${sel('event-card')}, ${sel('event-done-fold')}`).evaluateAll((els) => els.map((e) => e.dataset.eventCard ?? 'fold'));
+  r.check(await waitFor(fold, 3000), "'완료 n' 줄");
+  let seen = await order();
+  r.check(seen.indexOf('insp_ev3') < seen.indexOf('fold') && seen.indexOf('fold') < seen.indexOf('insp_ev2'), `끝낸 둘째는 완료 줄 아래, 셋째는 위 (${seen.filter((x) => x === 'fold' || x.startsWith('insp_')).join(',')})`);
+  before = await stamps();
+  await fold.click();
+  r.check(await waitFor(async () => (await card('insp_ev2').count()) === 0, 2000), '줄을 누르면 끝낸 일정이 접힌다');
+  r.check((await fold.getAttribute('data-event-done-fold')) === 'closed' && (await card('insp_ev3').isVisible()), '끝내지 않은 일정은 그대로');
+  await page.reload();
+  await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
+  await waitFor(card('insp_ev3'), 8000);
+  r.check((await fold.getAttribute('data-event-done-fold')) === 'closed' && (await card('insp_ev2').count()) === 0, '새로 열어도 접힌 채 (이 기기에 기억)');
+  await fold.click();
+  r.check(await waitFor(card('insp_ev2'), 2000), '다시 누르면 펼친다');
+  r.check(changed(before, await stamps()).length === 0, '접고 펴기는 서버에 쓰지 않는다');
+
   r.section('순서 = 문서 하나');
   before = await stamps();
   await card('insp_ev3').hover();
@@ -102,9 +121,9 @@ try {
   r.check(
     await waitFor(async () => {
       const now = await page.locator(sel('event-card')).evaluateAll((els) => els.map((e) => e.dataset.eventCard));
-      return now.indexOf('insp_ev3') < now.indexOf('insp_ev2');
+      return now.indexOf('insp_ev3') < now.indexOf('insp_ev1');
     }),
-    '셋째가 둘째 위로',
+    '셋째가 첫째 위로 (둘째는 끝내 완료 줄 아래 - 끝내지 않은 것끼리)',
   );
 
   r.section('새 일정 칸 → 저장 = 문서 하나 → 수정 칸');

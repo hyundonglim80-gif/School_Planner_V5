@@ -10,11 +10,12 @@ import { applyBase, resetMirrorStore, setStatus, trackColl } from '../../data/mi
 import { useSession } from '../../data/session';
 import { useMySpaces, useSpaceChoice, useSpaceOverlay } from '../../data/spaceChoice';
 import { useMulti } from '../events/multi';
+import { useFocusTarget } from '../search/focus';
 import { spaceHue } from '../../domain/spaceColor';
 import { undoCount } from '../../data/undo';
 import type { WriteOp } from '../../data/repo';
 import DayEvents from './DayEvents';
-import { useDayView } from './dayView';
+import { useDayView, useEventDoneFold } from './dayView';
 import { setCardCols } from '../../app/cardCols';
 import { useEntryOpen } from '../notes/entryOpen';
 
@@ -95,10 +96,10 @@ afterEach(() => {
 });
 
 describe('하루 일정 칸', () => {
-  it('그날의 일정만 차례대로 (기록·다른 날·지운 것은 빼고), 수와 카드', () => {
+  it('그날의 일정만 차례대로 (기록·다른 날·지운 것은 빼고 - 끝낸 것은 아래로), 수와 카드', () => {
     seed();
     render(<DayEvents date={DAY} />);
-    expect(cards()).toEqual(['a', 'b', 'c']);
+    expect(cards()).toEqual(['a', 'c', 'b']);
     expect(q('[data-event-count]')?.textContent).toBe('3');
     const a = q('[data-event-card="a"]')!;
     // 모르는 라벨은 칩을 그리지 않는다
@@ -214,7 +215,7 @@ describe('하루 일정 칸', () => {
       fireEvent.click(q('[data-event-view-toggle="card"]')!);
       expect(useDayView.getState().events).toBe('list');
       expect(q('[data-day-events]')?.dataset.eventView).toBe('list');
-      expect(cards()).toEqual(['a', 'b', 'c', 'f']);
+      expect(cards()).toEqual(['a', 'c', 'f', 'b']);
       const grid = q('[data-event-card="a"]')!.parentElement!;
       expect(grid.className).toContain('grid-cols-1');
       expect(grid.className).not.toContain('grid-cols-2');
@@ -279,6 +280,89 @@ describe('하루 일정 칸', () => {
     }
   });
 
+  it("끝낸 일정은 '▼ 완료 n' 줄 아래로 (차례 값은 그대로) - ▲▼는 각 무리 안에서, 줄을 누르면 접고 편다 (이 기기에 기억)", async () => {
+    useEventDoneFold.setState({ folded: false });
+    const docs = new Map(items);
+    docs.set('d2', { ...base, kind: 'event', date: DAY, text: '일정 d2', labelIds: [], order: 'a0a', done: true });
+    seed('live', docs);
+    try {
+      render(<DayEvents date={DAY} />);
+      expect(cards()).toEqual(['a', 'c', 'd2', 'b']);
+      const fold = () => q('[data-event-done-fold]')!;
+      expect(fold().dataset.eventDoneFold).toBe('open');
+      expect(fold().dataset.eventDoneCount).toBe('2');
+      expect(fold().textContent).toContain('완료');
+      // 줄은 끝내지 않은 것 다음, 끝낸 것 앞
+      const order = qa('[data-event-card], [data-event-done-fold]').map((e) => e.dataset.eventCard ?? 'fold');
+      expect(order).toEqual(['a', 'c', 'fold', 'd2', 'b']);
+      expect(fold().className).toContain('col-span-full');
+      // 머리 수는 모두
+      expect(q('[data-event-count]')?.textContent).toBe('4');
+      // ▲▼: 끝내지 않은 것의 맨 아래 ▼·끝낸 것의 맨 위 ▲는 꺼짐 - 옮기면 그 무리 안에서 order 하나만
+      expect(q('[data-event-card="c"] [data-event-down]')).toBeDisabled();
+      expect(q('[data-event-card="d2"] [data-event-up]')).toBeDisabled();
+      await act(async () => fireEvent.click(q('[data-event-card="b"] [data-event-up]')!));
+      // 문서 하나 - 끝낸 두 일정끼리만 (끝내지 않은 것의 차례 값은 건드리지 않는다)
+      expect(written.batches[0]).toHaveLength(1);
+      const op = written.batches[0][0] as { at: { id: string }; changes: Record<string, string> };
+      expect(['b', 'd2']).toContain(op.at.id);
+      expect(Object.keys(op.changes)).toEqual(['order']);
+      // 접기 - 끝낸 카드만 숨는다, 이 기기에 기억
+      fireEvent.click(fold());
+      expect(useEventDoneFold.getState().folded).toBe(true);
+      expect(fold().dataset.eventDoneFold).toBe('closed');
+      expect(fold().getAttribute('aria-expanded')).toBe('false');
+      expect(cards()).toEqual(['a', 'c']);
+      // Shift 범위 고르기도 보이는 것만
+      fireEvent.click(q('[data-event-card="a"]')!, { ctrlKey: true });
+      fireEvent.click(q('[data-event-card="c"]')!, { shiftKey: true });
+      expect(useMulti.getState().picks.map((p) => p.id).sort()).toEqual(['a', 'c']);
+      act(() => useMulti.setState({ on: false, picks: [], anchor: null }));
+      fireEvent.click(fold());
+      expect(useEventDoneFold.getState().folded).toBe(false);
+      expect(cards()).toEqual(['a', 'c', 'd2', 'b']);
+    } finally {
+      useEventDoneFold.setState({ folded: false });
+      useMulti.setState({ on: false, picks: [], anchor: null });
+    }
+  });
+
+  it('끝낸 것이 없으면 완료 줄이 없다 · 접혀 있어도 끝내지 않은 것은 그대로', () => {
+    useEventDoneFold.setState({ folded: true });
+    const docs = new Map(items);
+    docs.delete('b');
+    seed('live', docs);
+    try {
+      render(<DayEvents date={DAY} />);
+      expect(q('[data-event-done-fold]')).toBeNull();
+      expect(cards()).toEqual(['a', 'c']);
+    } finally {
+      useEventDoneFold.setState({ folded: false });
+    }
+  });
+
+  it('검색이 접힌 완료 줄 안의 일정을 짚으러 오면 그 동안만 편다 (기억한 값은 그대로)', () => {
+    useEventDoneFold.setState({ folded: true });
+    seed();
+    try {
+      render(<DayEvents date={DAY} />);
+      expect(cards()).toEqual(['a', 'c']);
+      // 끝내지 않은 일정을 짚으면 그대로 접힌 채
+      act(() => useFocusTarget.setState({ target: { id: 'a', kind: 'event', date: DAY, at: 1 } }));
+      expect(cards()).toEqual(['a', 'c']);
+      act(() => useFocusTarget.setState({ target: { id: 'b', kind: 'event', date: DAY, at: 2 } }));
+      expect(cards()).toEqual(['a', 'c', 'b']);
+      expect(useEventDoneFold.getState().folded).toBe(true);
+      // 줄을 누르면 지금 보이는 것의 반대(접기)를 기억한다
+      fireEvent.click(q('[data-event-done-fold]')!);
+      expect(cards()).toEqual(['a', 'c']);
+      expect(useEventDoneFold.getState().folded).toBe(true);
+    } finally {
+      useEventDoneFold.setState({ folded: false });
+      useFocusTarget.setState({ target: null });
+    }
+  });
+
   it('▼ 접으면 카드와 + 추가를 숨긴다', () => {
     seed();
     render(<DayEvents date={DAY} />);
@@ -304,7 +388,7 @@ describe('이월 (계산 - DESIGN 5-1)', () => {
   it('오늘 칸: 오늘 것 아래에 따라오는 일정을 ↪ m/d부터 (수에 넣는다), 끝낸 것·이월 아닌 것·기간 밖 처음 것은 빼고', () => {
     seed('live', carriedItems);
     render(<DayEvents date={DAY} />);
-    expect(cards()).toEqual(['a', 'b', 'c', 'f2', 'f1']);
+    expect(cards()).toEqual(['a', 'c', 'f2', 'f1', 'b']);
     expect(q('[data-event-count]')?.textContent).toBe('5');
     expect(q('[data-event-card="f1"]')!.dataset.eventCarried).toBe('2026-10-05');
     expect(q('[data-event-card="f1"] [data-event-since]')?.textContent).toContain('10/5부터');
@@ -333,7 +417,7 @@ describe('이월 (계산 - DESIGN 5-1)', () => {
     seed('live', carriedItems);
     useNav.setState({ date: '2026-10-05' });
     render(<DayEvents date="2026-10-05" />);
-    expect(cards()).toEqual(['done', 'plain', 'f1']);
+    expect(cards()).toEqual(['plain', 'f1', 'done']);
     expect(q('[data-event-card="f1"]')!.dataset.eventAway).toBe('1');
     expect(q('[data-event-card="done"]')!.dataset.eventAway).toBeUndefined();
     expect(q('[data-event-card="plain"] [data-event-to-today]')).toBeNull();
@@ -481,7 +565,7 @@ describe('겹쳐 보기 (P17-2)', () => {
 
   it('주 공간 것 아래에 공간마다 구분 줄 + 그 공간 그날 일정 (그 공간 라벨 · 머리 수는 주 공간 것만)', () => {
     render(<DayEvents date={DAY} />);
-    expect(cards()).toEqual(['a', 'b', 'c', 'g1']);
+    expect(cards()).toEqual(['a', 'c', 'b', 'g1']);
     expect(q('[data-event-count]')!.dataset.eventCount).toBe('3');
     const group = q(`[data-overlay-group="${GA}"]`)!;
     expect(group.querySelector('[data-overlay-name]')!.textContent).toBe('👥 3학년');
@@ -509,6 +593,21 @@ describe('겹쳐 보기 (P17-2)', () => {
     expect(written.batches.at(-1)!.map((o) => [o.at.sid, o.at.id])).toEqual([[GA, 'g1']]);
     act(() => useWindows.setState({ windows: [{ key: 1, id: 'event', params: { sid: GA, date: DAY, id: 'g1' }, openedAt: 1, raisedAt: 1 }] }));
     expect(q('[data-event-card="g1"]')!.className).toContain('ring-primary');
+  });
+
+  it('겹친 공간의 끝낸 일정도 그 공간 줄의 아래로, 완료 줄 수에 들고 접으면 숨는다', () => {
+    applyBase(GA, 'items', new Map([...gItems, ['g0', { ...base, kind: 'event', date: DAY, text: '끝낸 그룹 일정', labelIds: [], order: 'Zz', done: true }]]));
+    try {
+      render(<DayEvents date={DAY} />);
+      expect(cards()).toEqual(['a', 'c', 'b', 'g1', 'g0']);
+      expect(q('[data-event-done-fold]')!.dataset.eventDoneCount).toBe('2');
+      fireEvent.click(q('[data-event-done-fold]')!);
+      expect(cards()).toEqual(['a', 'c', 'g1']);
+      // 그 공간 수는 그대로
+      expect(q(`[data-overlay-group="${GA}"] [data-overlay-count]`)!.dataset.overlayCount).toBe('2');
+    } finally {
+      useEventDoneFold.setState({ folded: false });
+    }
   });
 
   it('여러 개 고르는 동안 겹친 일정은 눌러도 아무 일 없다', () => {

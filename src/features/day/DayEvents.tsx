@@ -9,6 +9,8 @@
 // - ▲▼ 순서 = 옮긴 일정의 order 하나만 (features/events/eventOps reorderOps).
 // - 이월(DESIGN 5-1 - 계산): 오늘 칸은 오늘 것 아래에 따라오는 일정을 '↪ 10/5부터'와 함께(▲▼는 각 무리 안에서),
 //   지난 날 칸에서는 그 일정을 흐리게 '→ 오늘로'(누르면 오늘). 오늘 칸에서 끝내면 그날로 옮겨 적는다(eventOps carriedDoneChanges).
+// - 끝낸 일정은 아래로(12-18 P98 사용자 요청): 끝내지 않은 것(오늘 것 → 따라오는 것) 다음 '▼ 완료 n' 줄 아래에 - ▲▼·끌기는 그 무리 안에서.
+//   줄을 누르면 접고 편다(이 기기에 기억 - dayView useEventDoneFold, 겹친 공간의 끝낸 것도 함께). 차례 값(order)은 그대로 - 보이는 자리만.
 // - 여러 개 고르기(features/events/multi): Ctrl+누르기·Shift 범위·휴대폰 길게 누르기로 바로 시작, 고르는 동안 누르면 고르기·풀기(V4 그대로).
 // - 쓰기마다 문서 하나, 되돌리기는 Ctrl+Z(완료·순서는 안내 없이 - V4도 띄우지 않았다).
 // - 겹쳐 보기(P17-2 - 둘째 줄 공간 칩 Ctrl·길게 누르기): 주 공간 것 아래에 공간마다 구분 줄 '👥 그룹A n' + 그 공간 일정(그 공간 라벨 트리로, 카드 = 공간 색 배경).
@@ -48,7 +50,7 @@ import { useGcalShown } from '../gcal/gcalView';
 import { pressKeys } from '../../ui/pressKeys';
 import { FLOAT_TOOLS, FLOAT_TOOLS_LIST, ORDER_ARROWS_EDGE } from '../../ui/cardTools';
 import { Glyph } from '../../ui/Icon';
-import { useDayViewOf } from './dayView';
+import { useDayViewOf, useEventDoneFold } from './dayView';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from './DayViewToggle';
@@ -77,6 +79,9 @@ const quiet = () => {
   /* 실패 안내는 저장 도우미가 이미 했다 */
 };
 const nothing = () => {};
+
+/** 끝내지 않은 것 먼저, 끝낸 것은 뒤로 (각 무리 안은 차례 그대로) */
+const doneLast = (list: readonly ItemDoc[], day: string): ItemDoc[] => [...list.filter((ev) => !doneOn(ev, day)), ...list.filter((ev) => doneOn(ev, day))];
 
 /** 겹쳐 보는 공간 하나의 구분 줄 '👥 그룹A 2 ----'(이름은 공간 색 배경 - 카드와 같은 색) + 그 공간 카드 (휴대폰 2열에서도 줄은 한 줄을 다 쓴다) */
 function OverlayGroup({ space, count, children }: { space: OverlaySpace; count: number; children: ReactNode }) {
@@ -129,8 +134,28 @@ export default function DayEvents({ date }: { date: YMD }) {
   const shownCount = count + overlayCount + gcal.length;
   const shownKey = useShownEventKey();
   const [collapsed, setCollapsed] = useState(false);
+  // 끝낸 일정은 아래로 (12-18 P98 사용자 요청 - 전에는 차례 그대로라 오늘 칸에서 끝낸 따라오던 일정이 위로 올라갔다):
+  // 끝내지 않은 것(오늘 것 → ↪ 따라오는 것) 다음에 '▼ 완료 n' 줄, 그 아래 끝낸 것. 줄을 누르면 접는다(이 기기에 기억 - 겹친 공간의 끝낸 것도 함께)
+  const undone = events.filter((ev) => !doneOn(ev, date));
+  const doneList = events.filter((ev) => doneOn(ev, date));
+  const overlayDone = overlays.reduce((n, o) => n + o.events.filter((ev) => doneOn(ev, date)).length, 0);
+  const doneCount = doneList.length + overlayDone;
+  const foldPicked = useEventDoneFold((s) => s.folded);
+  // 검색이 접힌 완료 줄 안의 일정을 짚으러 오면 그 동안만 편다(기억한 값은 그대로)
+  const [peek, setPeek] = useState(false);
+  const doneFolded = foldPicked && !peek;
+  const toggleDoneFold = () => {
+    setPeek(false);
+    useEventDoneFold.setState({ folded: !doneFolded });
+  };
   // 검색 결과로 이 날 일정을 짚으러 오면 접힌 칸을 편다
-  useFocusReveal((t) => t.kind === 'event' && t.date === date, () => setCollapsed(false));
+  useFocusReveal(
+    (t) => t.kind === 'event' && t.date === date,
+    (t) => {
+      setCollapsed(false);
+      if (doneList.some((ev) => ev.id === t.id)) setPeek(true);
+    },
+  );
   // ⏰ 표시를 누르면 알림 시각 창 (여기서는 누르는 즉시 저장 - V4 그대로)
   const [alarmFor, setAlarmFor] = useState<ItemDoc | null>(null);
   // 사본도 서버 소식도 아직 없으면 '없다' 대신 받는 중이라고 한다
@@ -144,7 +169,7 @@ export default function DayEvents({ date }: { date: YMD }) {
   // 여러 개 고르기: 고르는 동안이거나 Ctrl·Shift와 함께 누르면 고른다 (아니면 수정 칸)
   const multi = useMulti();
   const pickedHere = new Set(multi.picks.filter((p) => p.day === date).map((p) => p.id));
-  const visible: EventPick[] = [...events, ...follow].map((ev) => ({ id: ev.id, day: date }));
+  const visible: EventPick[] = [...undone, ...follow, ...(doneFolded ? [] : doneList)].map((ev) => ({ id: ev.id, day: date }));
   const cardClick = (ev: ItemDoc, e: ReactMouseEvent) => {
     const p = { id: ev.id, day: date };
     if (e.shiftKey) pickRange(visible, p);
@@ -163,6 +188,32 @@ export default function DayEvents({ date }: { date: YMD }) {
     if (isGrouped(ev)) setScopeFor(ev);
     else void deleteEvent(sid, ev).catch(quiet);
   };
+  // 주 공간 일정 카드 하나 - ▲▼·끌기는 그 무리(끝내지 않은 것 / 끝낸 것) 안에서
+  const mainCard = (ev: ItemDoc, idx: number, list: readonly ItemDoc[], group: string) => (
+    <EventCard
+      key={ev.id}
+      ev={ev}
+      list={asList}
+      day={date}
+      labels={itemLabels(tree, ev.labelIds)}
+      editing={shownId === ev.id}
+      today={today}
+      first={idx === 0}
+      last={idx === list.length - 1}
+      dragProps={reorderDragProps(`${group}:${date}`, idx, (f, t) => move(list, f, t), !multi.on)}
+      // 지난 날 칸: 오늘로 따라가는 일정은 흐리게 '→ 오늘로'
+      away={carried.ids.has(ev.id)}
+      picked={pickedHere.has(ev.id)}
+      onCardClick={(e) => cardClick(ev, e)}
+      onLongPress={() => togglePick({ id: ev.id, day: date })}
+      onOpenLinks={() => sid && openLinkViewer({ sid, id: ev.id })}
+      onAlarm={() => setAlarmFor(ev)}
+      onDelete={() => remove(ev)}
+      onToggle={() => toggleDone(ev)}
+      onUp={() => move(list, idx, idx - 1)}
+      onDown={() => move(list, idx, idx + 1)}
+    />
+  );
 
   return (
     <section
@@ -237,31 +288,7 @@ export default function DayEvents({ date }: { date: YMD }) {
         >
           {shownCount > 0 ? (
             <>
-              {events.map((ev, idx) => (
-                <EventCard
-                  key={ev.id}
-                  ev={ev}
-                  list={asList}
-                  day={date}
-                  labels={itemLabels(tree, ev.labelIds)}
-                  editing={shownId === ev.id}
-                  today={today}
-                  first={idx === 0}
-                  last={idx === events.length - 1}
-                  dragProps={reorderDragProps(`event:${date}`, idx, (f, t) => move(events, f, t), !multi.on)}
-                  // 지난 날 칸: 오늘로 따라가는 일정은 흐리게 '→ 오늘로'
-                  away={carried.ids.has(ev.id)}
-                  picked={pickedHere.has(ev.id)}
-                  onCardClick={(e) => cardClick(ev, e)}
-                  onLongPress={() => togglePick({ id: ev.id, day: date })}
-                  onOpenLinks={() => sid && openLinkViewer({ sid, id: ev.id })}
-                  onAlarm={() => setAlarmFor(ev)}
-                  onDelete={() => remove(ev)}
-                  onToggle={() => toggleDone(ev)}
-                  onUp={() => move(events, idx, idx - 1)}
-                  onDown={() => move(events, idx, idx + 1)}
-                />
-              ))}
+              {undone.map((ev, idx) => mainCard(ev, idx, undone, 'event'))}
               {follow.map((ev, idx) => (
                 <EventCard
                   key={ev.id}
@@ -286,9 +313,28 @@ export default function DayEvents({ date }: { date: YMD }) {
                   onDown={() => move(follow, idx, idx + 1)}
                 />
               ))}
+              {/* '▼ 완료 n ----' 줄 (P98) - 누르면 끝낸 일정을 접고 편다(휴대폰 2열에서도 줄은 한 줄을 다 쓴다) */}
+              {doneCount > 0 && (
+                <button
+                  type="button"
+                  data-event-done-fold={doneFolded ? 'closed' : 'open'}
+                  data-event-done-count={doneCount}
+                  aria-expanded={!doneFolded}
+                  onClick={toggleDoneFold}
+                  title={doneFolded ? '끝낸 일정 펼치기' : '끝낸 일정 접기 (이 기기에 기억)'}
+                  className="tap-area col-span-full flex items-center gap-1.5 pt-1.5 text-2xs font-bold text-slate-500 hover:text-slate-700 min-w-0 cursor-pointer select-none"
+                >
+                  <Glyph e={doneFolded ? '▶' : '▼'} />
+                  <span>완료</span>
+                  <span className="px-1.5 rounded-full bg-slate-100 text-slate-500 shrink-0">{doneCount}</span>
+                  <span className="flex-1 border-t border-dashed border-slate-200" />
+                </button>
+              )}
+              {!doneFolded && doneList.map((ev, idx) => mainCard(ev, idx, doneList, 'event-done'))}
               {overlays.map(({ space, events: list }) => (
                 <OverlayGroup key={space.sid} space={space} count={list.length}>
-                  {list.map((ev) => (
+                  {/* 끝낸 것은 그 공간 줄의 아래로, 완료 줄을 접으면 숨긴다 */}
+                  {(doneFolded ? list.filter((ev) => !doneOn(ev, date)) : doneLast(list, date)).map((ev) => (
                     <EventCard
                       key={`${space.sid}/${ev.id}`}
                       ev={ev}
