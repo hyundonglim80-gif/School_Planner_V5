@@ -42,8 +42,10 @@ export default function DayBody({ date }: { date: string }) {
   // 위 칸 높이 - 넓은 화면에서만(좁으면 수업·일정이 쌓여 칸 안 스크롤이 둘이 된다)
   const topH = usePaneWidth('dayTop');
 
+  // 나란히 설 때 수업 칸은 그 칸 폭으로 머리 단추 글을 접는다(@container - 한눈에 칸과 같게). P99-2: 본문 폭으로 재면
+  // 오른쪽 칸이 열린 PC 1400에서 수업 칸은 500px 남짓인데 단추 글이 서서 ☰·⚙만 둘째 줄로 떨어졌다
   const lessons = row ? (
-    <div data-day-top-scroll className="min-h-0 h-full overflow-y-auto overscroll-contain rounded-xl print:h-auto print:overflow-visible">
+    <div data-day-top-scroll className="@container min-h-0 h-full overflow-y-auto overscroll-contain rounded-xl print:h-auto print:overflow-visible">
       <DayLessons date={date} />
     </div>
   ) : (

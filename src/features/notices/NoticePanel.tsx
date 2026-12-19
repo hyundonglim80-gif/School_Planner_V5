@@ -28,6 +28,7 @@ import { saveNotice } from './actions';
 import type { NoticePanelParams, NoticeTab } from './open';
 import { useTabTarget } from '../../app/keys';
 import { Glyph } from '../../ui/Icon';
+import { BTN_SUB } from '../../ui/buttons';
 import { glyphText } from '../../ui/glyphText';
 
 type ListRange = 'month' | '30days' | 'year';
@@ -221,7 +222,7 @@ export default function NoticePanel({ params, close, raise }: WindowProps<Notice
                     data-notice-draft={target ?? ''}
                     onClick={loadDraft}
                     title="다음 수업일의 준비물과 일정을 줄로 더합니다 (주말·공휴일·방학은 건너뜁니다)"
-                    className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl font-bold cursor-pointer"
+                    className={`px-3 py-1.5 ${BTN_SUB} rounded-xl font-bold cursor-pointer`}
                   >
                     <Glyph e="📥" /> 다음 수업일 불러오기
                   </button>

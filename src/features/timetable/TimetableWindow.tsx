@@ -35,7 +35,7 @@ import { shortcutTarget } from '../../ui/shortcutTarget';
 import { useTabTarget } from '../../app/keys';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
-import { BTN_MAIN } from '../../ui/buttons';
+import { BTN_MAIN, BTN_SUB } from '../../ui/buttons';
 
 export type TimetableTab = 'teaching' | 'grid' | 'periods' | 'terms';
 
@@ -348,7 +348,7 @@ export default function TimetableWindow({ params, close, raise }: WindowProps<Ti
             data-timetable-new-year
             onClick={() => openWindow('newYear')}
             title="새 학급·시간표·방학·담임반을 새 학년도에 맞춥니다"
-            className="px-2.5 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+            className={`px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold transition-colors cursor-pointer`}
           >
             <Glyph e="🌱" /> 새 학년도
           </button>
@@ -359,7 +359,7 @@ export default function TimetableWindow({ params, close, raise }: WindowProps<Ti
             {...shortcutTarget('progress')}
             onClick={() => openProgress()}
             title="과목마다 차시 목록을 붙여 넣고 시간표를 따라 몇 차시인지 봅니다"
-            className="px-2.5 py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+            className={`px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold transition-colors cursor-pointer`}
           >
             <Glyph e="📘" /> 진도 관리
           </button>
