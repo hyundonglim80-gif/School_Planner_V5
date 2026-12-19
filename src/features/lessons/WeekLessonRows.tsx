@@ -6,6 +6,7 @@
 import type { LessonDayView } from '../../domain/lessons';
 import { slotId, type ProgressMark } from '../../domain/progress';
 import { parseSlot, type ClassColorClasses } from '../../domain/teachingSlot';
+import { subjectColor } from '../../domain/subjectColor';
 import { pressKeys } from '../../ui/pressKeys';
 import { Glyph } from '../../ui/Icon';
 import { LessonWraps } from './CalendarLessons';
@@ -90,10 +91,11 @@ export default function WeekLessonRows({ date, view, rows, nowPeriod, isClassUni
                     : `${n}교시 (비어 있음${c?.changed ? ` - 이날만 비움, 시간표: ${c.base}` : ''}) - 눌러서 수업 적기`
                 }
                 className={`h-7 flex items-center gap-1.5 px-2 rounded-lg border text-xs cursor-pointer transition-colors ${
-                  filled ? 'bg-slate-50 border-slate-100 hover:bg-slate-100' : 'bg-white/40 border-dashed border-slate-200 hover:bg-slate-50'
+                  // 과목 색 왼쪽 막대 (P99-2 - 하루 수업 카드와 같은 색 · 교과 모드는 반 칩이 색이라 막대 없이) · 교시 글은 회색(옛 파랑 - 일정보다 먼저 눈에 들어왔다)
+                  filled ? `bg-slate-50 border-slate-100 hover:bg-slate-100 ${slot?.cls ? '' : `border-l-2 ${subjectColor(text).bar}`}` : 'bg-white/40 border-dashed border-slate-200 hover:bg-slate-50'
                 } ${now ? 'ring-2 ring-primary/60 bg-blue-50' : ''}`}
               >
-                <span className={`font-bold text-xs shrink-0 ${filled ? 'text-primary' : 'text-slate-300'}`}>{n}교시</span>
+                <span className={`font-bold text-xs shrink-0 ${filled ? 'text-slate-500' : 'text-slate-300'}`}>{n}교시</span>
                 <span className="flex-1 min-w-0 flex items-center gap-1">
                   {slot?.cls ? (
                     <>
@@ -103,7 +105,7 @@ export default function WeekLessonRows({ date, view, rows, nowPeriod, isClassUni
                       {slot.subject && <span className="shrink-0 max-w-[60%] truncate text-2xs font-semibold text-slate-600">{slot.subject}</span>}
                     </>
                   ) : (
-                    <span data-week-lesson-text className={`truncate text-xs flex-1 ${filled ? 'font-semibold text-slate-800' : 'text-slate-300'}`}>
+                    <span data-week-lesson-text className={`truncate text-xs flex-1 ${filled ? 'font-semibold text-slate-700' : 'text-slate-300'}`}>
                       {filled ? text : '-'}
                     </span>
                   )}

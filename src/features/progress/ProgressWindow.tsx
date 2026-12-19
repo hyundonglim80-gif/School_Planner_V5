@@ -72,7 +72,7 @@ import { progressLinkId } from '../links/linkOps';
 import { openLinker, openLinkViewer } from '../links/open';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
-import { BTN_MAIN, PICK_ON } from '../../ui/buttons';
+import { BTN_MAIN, BTN_SUB, PICK_ON } from '../../ui/buttons';
 
 const FIELDS: Array<{ key: LessonField; label: string; title?: string }> = [
   { key: 'unit', label: '단원' },
@@ -783,7 +783,7 @@ export default function ProgressWindow({ params, close, raise }: WindowProps<Pro
                   data-progress-csv-open
                   onClick={() => csvInputRef.current?.click()}
                   title="CSV 파일의 차시 표를 불러옵니다 (예시 CSV와 같은 칸)"
-                  className="px-2 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg cursor-pointer"
+                  className={`px-2 py-1 text-xs font-bold ${BTN_SUB} rounded-lg cursor-pointer`}
                 >
                   <Glyph e="📂" /> CSV 불러오기
                 </button>

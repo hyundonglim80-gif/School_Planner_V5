@@ -27,12 +27,13 @@ export interface AppliedRow extends Piece {
   today: boolean;
 }
 
+// 요일 머리는 한 색 (P99-2 - 월 파랑·화 보라·수 초록·목 주황·금 빨강이었다. 빨강은 공휴일·일요일 뜻이라 금요일이 쉬는 날처럼 보였다)
 const DAYS = [
-  { key: '1', label: '월요일', color: 'text-cobalt-600' },
-  { key: '2', label: '화요일', color: 'text-indigo-600' },
-  { key: '3', label: '수요일', color: 'text-emerald-600' },
-  { key: '4', label: '목요일', color: 'text-amber-600' },
-  { key: '5', label: '금요일', color: 'text-rose-600' },
+  { key: '1', label: '월요일', color: 'text-slate-700' },
+  { key: '2', label: '화요일', color: 'text-slate-700' },
+  { key: '3', label: '수요일', color: 'text-slate-700' },
+  { key: '4', label: '목요일', color: 'text-slate-700' },
+  { key: '5', label: '금요일', color: 'text-slate-700' },
 ] as const;
 
 interface Props {

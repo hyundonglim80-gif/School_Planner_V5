@@ -251,7 +251,7 @@ export default function EvaluationWindow({ params, close, raise, setParams }: Wi
             )}
             <div className="flex items-center gap-2">
               {valuesDirty && <span className="text-xs font-bold text-amber-600" data-eval-dirty>저장 전</span>}
-              <button type="button" onClick={askClose} className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+              <button type="button" onClick={askClose} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer">
                 닫기
               </button>
               {canEdit && (

@@ -6,10 +6,16 @@
 //     V4는 세로 글자가 읽기 어려워 칸에서 뺐다(ROADMAP 15, Claude 권장). 둘씩이면 칩이 22px라 두 글자 과목이 가로로 들어간다).
 //     교과 모드 '5-2 과학'은 반만('5-2'). 누르면 칸을 누른 것(그날 목록) - 칩이 작아 교시를 겨누기 어렵다.
 //   - 띠·두 줄씩: 글씨를 줄여도 넘치는 긴 과목('창의적 체험활동')은 앞부터 … (P57-2 - 가운데만 '적 체험'으로 잘려 보였다), 전체는 title.
+//   - 색 (P99-2 - 진한 초록 테 칩이 날마다 여섯씩 일정보다 먼저 눈에 들어왔다): 옅은 회색 칩 + 왼쪽에 과목 색 막대(하루 수업 카드와 같은 과목 색 - domain/subjectColor).
 import { parseSlot } from '../../domain/teachingSlot';
+import { subjectColor } from '../../domain/subjectColor';
 import { fitToWidthFontSize } from '../../domain/typeScale';
 import { hasLessons, type LessonSubjects } from './lessonSubjects';
 import { shortcutTakesPress } from '../../ui/pointerPress';
+
+/** 수업 칩 바탕 (P99-2) - 일정보다 한 단계 낮게: 옅은 회색 + 과목 색 왼쪽 막대 */
+const CHIP_BASE = 'border border-slate-200 border-l-2 bg-slate-50 text-slate-600';
+const chipOf = (subject: string) => `${CHIP_BASE} ${subjectColor(subject).bar}`;
 
 interface Props {
   date: string;
@@ -43,7 +49,7 @@ export function LessonStrip({ date, subjects, tag, onOpen, height = 20 }: Props 
               onOpen?.(date, i + 1);
             }}
             style={{ height }}
-            className="flex-1 min-w-0 flex items-center justify-center border border-emerald-300 rounded-[3px] bg-emerald-50 text-emerald-700 font-bold overflow-hidden cursor-pointer hover:bg-emerald-200 transition-colors [container-type:inline-size]"
+            className={`flex-1 min-w-0 flex items-center justify-center rounded-[3px] ${chipOf(subject)} font-semibold overflow-hidden cursor-pointer hover:bg-slate-100 transition-colors [container-type:inline-size]`}
             title={`${subject} (${i + 1}교시) - 누르면 고치기`}
           >
             <span className="min-w-0 truncate text-2xs tracking-tighter leading-none" style={{ fontSize: fitToWidthFontSize(subject) }}>
@@ -66,11 +72,11 @@ export function LessonWraps({ date, subjects, tag, onOpen }: Props) {
         if (!subject) return null;
         const body = (
           <>
-            <span className="text-2xs text-emerald-500">{i + 1}</span>
+            <span className="text-2xs text-slate-500">{i + 1}</span>
             <span className="max-w-[90px] truncate">{subject}</span>
           </>
         );
-        const cls = 'flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold';
+        const cls = `flex items-center gap-1 px-1.5 py-0.5 rounded-lg ${chipOf(subject)} text-xs font-semibold`;
         const data = { [`data-${tag}-lesson`]: i + 1 };
         return onOpen ? (
           <button
@@ -107,7 +113,7 @@ export function LessonCount({ date, subjects, tag }: Omit<Props, 'onOpen'>) {
   const list = subjects.map((s, i) => (s ? `${i + 1}교시 ${s}` : '')).filter(Boolean);
   return (
     <div {...{ [`data-${tag}-lessons`]: date }} data-lesson-count={n} title={list.join('\n')} className="mt-0.5 mb-1 flex">
-      <span className="inline-flex items-center px-1.5 py-px rounded-[3px] border border-emerald-300 bg-emerald-50 text-emerald-700 text-2xs font-bold leading-tight whitespace-nowrap">
+      <span className="inline-flex items-center px-1.5 py-px rounded-[3px] border border-slate-200 bg-slate-50 text-slate-600 text-2xs font-semibold leading-tight whitespace-nowrap">
         수업 {n}
       </span>
     </div>
@@ -132,7 +138,7 @@ export function LessonGrid({ date, subjects, tag }: Omit<Props, 'onOpen'>) {
             key={i}
             {...{ [`data-${tag}-lesson`]: i + 1 }}
             title={`${i + 1}교시 ${subject}`}
-            className="h-[13px] min-w-0 flex items-center justify-center rounded-[3px] border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold overflow-hidden [container-type:inline-size]"
+            className={`h-[13px] min-w-0 flex items-center justify-center rounded-[3px] ${chipOf(subject)} font-semibold overflow-hidden [container-type:inline-size]`}
           >
             <span className="min-w-0 truncate text-2xs tracking-tighter leading-none" style={{ fontSize: fitToWidthFontSize(text) }}>
               {text}
