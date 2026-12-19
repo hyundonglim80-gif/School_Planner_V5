@@ -119,6 +119,8 @@ export default function DayLessons({ date }: { date: string }) {
   const isToday = date === today;
   const nowMs = useClock(isToday);
   const nowState = isToday && !loading ? periodStateAt(times, new Date(nowMs), view.cells.length) : null;
+  // 교시 시각이 하나도 없으면 오늘 칸에 '⏰ 교시 시각 넣기' (P99-1 - 처음 교시는 이름만이라 지금 교시·남은 시간·수업 종·교실 화면 시계가 꺼진 채 시작한다)
+  const [bellHintOff, setBellHintOff] = useState(() => readBellHintOff());
   const { isClassUnit, showHomeroomTools, preset, mode } = useTeaching();
   const classColorOf = useClassColorOf(date, sid);
 
@@ -179,6 +181,7 @@ export default function DayLessons({ date }: { date: string }) {
   const cellOf = (n: number) => view.cells.find((c) => c.n === n);
   // 시간표가 없는 날 (P93-7 - '과목 미등록' 여섯 줄 대신 한 줄 안내): 쉬는 날이 아니고, 그날 시간표가 없고, 어느 교시에도 적은 것이 없다
   const noTimetable = !view.off && !view.timetable && view.cells.every((c) => !c.subject && !c.linkIds.length && !c.attachments.length);
+  const showBellHint = isToday && !loading && !bellHintOff && !view.off && !noTimetable && validPeriods(times).length === 0;
   const [blankShownFor, setBlankShownFor] = useState<string | null>(null);
   const blankFolded = noTimetable && blankShownFor !== date;
 
@@ -304,6 +307,32 @@ export default function DayLessons({ date }: { date: string }) {
             <span data-now-line className="min-w-0 truncate text-xs font-bold text-primary bg-blue-50 border border-blue-100 rounded-lg px-2 py-1" title={nowLine}>
               <Glyph e="🕘" /> {nowLine}
             </span>
+          </div>
+        )}
+        {!collapsed && showBellHint && (
+          <div className="order-3 @min-[37.5rem]:order-2 basis-full @min-[37.5rem]:basis-auto flex items-center gap-0.5 @min-[37.5rem]:justify-end min-w-0 @min-[37.5rem]:flex-1">
+            <button
+              type="button"
+              data-bell-hint
+              onClick={() => openWindow('timetable', { tab: 'periods' })}
+              title="교시 시각을 넣으면 지금 몇 교시인지·남은 시간·수업 종·교실 화면 시계가 맞춰집니다"
+              className={`tap-area min-w-0 truncate px-2 py-1 rounded-lg text-xs font-bold ${BTN_SUB} cursor-pointer`}
+            >
+              <Glyph e="⏰" /> 교시 시각 넣기
+            </button>
+            <button
+              type="button"
+              data-bell-hint-off
+              onClick={() => {
+                writeBellHintOff();
+                setBellHintOff(true);
+              }}
+              title="이 기기에서 다시 보지 않기"
+              aria-label="교시 시각 안내 닫기"
+              className="tap-area shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              ✕
+            </button>
           </div>
         )}
         {!collapsed && (
@@ -736,4 +765,21 @@ export default function DayLessons({ date }: { date: string }) {
       {!collapsed && <DayMeals date={date} />}
     </section>
   );
+}
+
+/** '⏰ 교시 시각 넣기'를 닫았나 (P99-1 - 이 기기에. 시각을 넣으면 저절로 사라지니 닫기는 시각 없이 쓰려는 선생님 몫) */
+const BELL_HINT_KEY = 'sp5-bell-hint-off';
+function readBellHintOff(): boolean {
+  try {
+    return localStorage.getItem(BELL_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeBellHintOff() {
+  try {
+    localStorage.setItem(BELL_HINT_KEY, '1');
+  } catch {
+    /* 기억 못 해도 이번엔 닫힌다 */
+  }
 }

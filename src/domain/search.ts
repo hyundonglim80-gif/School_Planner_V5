@@ -227,3 +227,19 @@ export function searchEvals<T extends EvalSearchable>(evals: readonly T[], q: Se
     .filter((e) => all || `${e.title}\n${e.subject ?? ''}`.toLowerCase().includes(raw))
     .sort((a, b) => b.date.localeCompare(a.date) || (a.period ?? 99) - (b.period ?? 99));
 }
+
+/** 오늘에서 가까운 차례 (P99-1) - 오늘·지난 날은 늦은 날부터, 앞날은 이른 날부터 그 뒤에, 날짜 모르는 것은 맨 뒤 · 같은 날은 들어온 차례 */
+export function sortNearToday<T extends { date?: string | null }>(rows: readonly T[], today: string): T[] {
+  const rank = (d: string | null | undefined) => (!d ? 2 : d <= today ? 0 : 1);
+  return rows
+    .map((r, i) => [r, i] as const)
+    .sort(([a, ia], [b, ib]) => {
+      const ra = rank(a.date);
+      const rb = rank(b.date);
+      if (ra !== rb) return ra - rb;
+      if (ra === 0) return b.date!.localeCompare(a.date!) || ia - ib;
+      if (ra === 1) return a.date!.localeCompare(b.date!) || ia - ib;
+      return ia - ib;
+    })
+    .map(([r]) => r);
+}

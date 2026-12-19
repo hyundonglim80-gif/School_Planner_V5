@@ -1,6 +1,6 @@
 // 검색 셈 - 갈래·기간(메모는 만든 날)·빈 검색어 = 모두·표 칸 글·첨부는 파일마다·날짜 내림차순
 import { describe, expect, it } from 'vitest';
-import { lessonSpan, scopeRange, SEARCH_KINDS, searchItems, searchLessons, wantsData, wantsHelp, type SearchKind, type Searchable } from './search';
+import { lessonSpan, scopeRange, SEARCH_KINDS, searchItems, searchLessons, sortNearToday, wantsData, wantsHelp, type SearchKind, type Searchable } from './search';
 import type { LessonSource } from './lessons';
 
 const ts = (d: string) => new Date(`${d}T09:00:00`).getTime();
@@ -95,5 +95,28 @@ describe('수업 찾기 (계산한 수업 칸 - P6-1)', () => {
     expect(searchLessons(src, q('', [], { start: '2026-10-06', end: '2026-10-06' })).map((h) => h.text)).toEqual(['국어']);
     expect(lessonSpan(src)).toEqual({ start: '2026-10-05', end: '2026-10-09' });
     expect(lessonSpan({ timetables: [], days: {}, count: 6 })).toBeNull();
+  });
+});
+
+describe('sortNearToday (P99-1 - 오늘에서 가까운 차례)', () => {
+  it('오늘 → 지난 날(늦은 날부터) → 앞날(이른 날부터) → 날짜 모르는 것', () => {
+    const rows = [
+      { id: 'next-year', date: '2027-02-26' },
+      { id: 'no-date', date: null },
+      { id: 'yesterday', date: '2026-12-18' },
+      { id: 'tomorrow', date: '2026-12-20' },
+      { id: 'today', date: '2026-12-19' },
+      { id: 'march', date: '2026-03-02' },
+    ];
+    expect(sortNearToday(rows, '2026-12-19').map((r) => r.id)).toEqual(['today', 'yesterday', 'march', 'tomorrow', 'next-year', 'no-date']);
+  });
+  it('같은 날은 들어온 차례 그대로', () => {
+    const rows = [
+      { id: 'a', date: '2026-12-19' },
+      { id: 'b', date: '2026-12-19' },
+      { id: 'c', date: '2026-12-25' },
+      { id: 'd', date: '2026-12-25' },
+    ];
+    expect(sortNearToday(rows, '2026-12-19').map((r) => r.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

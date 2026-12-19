@@ -1,5 +1,5 @@
 // 검색 (V4 components/SearchModal.tsx) - 맨 위 🔍·단축키 'search'. 창 'search'(오른쪽 칸).
-//   - 기기 사본에서 **치는 대로** 찾는다(V4는 '데이터 찾기'를 눌러 기간마다 서버를 읽었다). 검색어를 비우면 고른 기간의 모든 것.
+//   - 기기 사본에서 **치는 대로** 찾는다(V4는 '데이터 찾기'를 눌러 기간마다 서버를 읽었다). 검색어를 비우면 고른 기간의 모든 것(수업 칸은 '수업' 항목을 고른 때만 - P99-1). 차례는 오늘에서 가까운 것부터(domain/search sortNearToday).
 //   - 갈래(여러 개)·기간(보고 있는 날 기준)·라벨로 거른다. 결과는 50개씩(더 보기).
 //   - 결과를 누르면 그 자리(그날 하루 화면·메모 화면)로 가서 찾은 카드를 짚는다(features/search/focus). 오른쪽 칸이라 검색 창은 그대로 -
 //     휴대폰은 화면을 덮으므로 닫는다. ✏️는 그 항목의 쓰는 칸, 📎는 그 파일을 연다.
@@ -16,7 +16,8 @@ import { isEmptyFilter, matchLabels } from '../../domain/labelTree';
 import { labelColor } from '../../domain/labels';
 import { ownTitle } from '../../domain/noteTitle';
 import { academicYearOf } from '../../domain/dateUtils';
-import { scopeRange, SEARCH_KINDS, SEARCH_SCOPES, searchItems, searchEvals, searchLessons, wantsData, wantsHelp, type LessonHit, type SearchHit, type SearchKind, type SearchScope } from '../../domain/search';
+import { useToday } from '../../ui/useToday';
+import { scopeRange, SEARCH_KINDS, SEARCH_SCOPES, searchItems, searchEvals, searchLessons, sortNearToday, wantsData, wantsHelp, type LessonHit, type SearchHit, type SearchKind, type SearchScope } from '../../domain/search';
 import { semesterConfigOf } from '../../domain/semester';
 import { itemLabels, useDocs, useLabelTree, type LabelTree } from '../../data/select';
 import { useCurrentSpaceId } from '../../data/session';
@@ -78,6 +79,7 @@ function hasLabel(item: ItemDoc, labelId: string, eventTree: LabelTree, noteTree
 export default function SearchWindow({ close, raise }: WindowProps) {
   const sid = useCurrentSpaceId();
   const date = useNav((s) => s.date);
+  const today = useToday();
   const items = useDocs('items', sid);
   const lessonSrc = useLessonSource(sid);
   const dayCards = useAllDayCards(sid);
@@ -102,18 +104,19 @@ export default function SearchWindow({ close, raise }: WindowProps) {
     const found = searchItems(live, q);
     const itemRows: Row[] = (labelId ? found.filter((h) => hasLabel(h.item, labelId, eventTree, noteTree)) : found).map((hit) => ({ t: 'item', key: hit.key, date: hit.date, hit }));
     // 수업은 라벨이 없다 - 라벨로 거르면 뺀다
-    const lessonRows: Row[] = labelId ? [] : searchLessons(lessonSrc, q).map((hit) => ({ t: 'lesson', key: hit.key, date: hit.date, hit }));
+    // 검색어가 비면 '수업' 항목을 고른 때만 (P99-1 - 시간표가 만든 과목 칸이 학년 끝 날까지 수천 줄이라 메모·일정을 밀어냈다)
+    const lessonsWanted = !labelId && (term.trim() !== '' || kinds.has('lesson'));
+    const lessonRows: Row[] = lessonsWanted ? searchLessons(lessonSrc, q).map((hit) => ({ t: 'lesson', key: hit.key, date: hit.date, hit })) : [];
     // 날짜 내림차순, 날짜를 모르는 메모는 맨 뒤 (같은 날은 항목 먼저 - 둘 다 이미 차례대로)
     // 그날 알림장·출결 카드는 '기록' 갈래 (라벨이 없다)
     const cardRows: Row[] =
       labelId || !(kinds.size === 0 || kinds.has('memo')) ? [] : searchDayCards(dayCards, term, q.range).map((card) => ({ t: 'card', key: card.key, date: card.date, card }));
     const evalRows: Row[] = labelId ? [] : searchEvals(evals, q).map((ev) => ({ t: 'eval', key: `eval:${ev.id}`, date: ev.date, ev }));
-    const rows = [...itemRows, ...lessonRows, ...cardRows, ...evalRows];
-    return rows
-      .map((r, i) => [r, i] as const)
-      .sort(([a, ia], [b, ib]) => (a.date && b.date ? b.date.localeCompare(a.date) || ia - ib : a.date ? -1 : b.date ? 1 : ia - ib))
-      .map(([r]) => r);
-  }, [items, lessonSrc, dayCards, evals, term, kinds, rangeKey, labelId, eventTree, noteTree]);
+    // 차례 (P99-1 - 날짜 늦은 차례라 내년 2월 수업 칸부터 나왔다): 오늘에서 가까운 것부터 = 오늘 → 지난 날(늦은 날부터) → 앞날(이른 날부터) → 날짜 모르는 메모.
+    //   과목만 적힌 수업 칸은 메모·일정·조사표 뒤 (같은 차례로)
+    const others = [...itemRows, ...cardRows, ...evalRows];
+    return [...sortNearToday(others, today), ...sortNearToday(lessonRows, today)];
+  }, [items, lessonSrc, dayCards, evals, term, kinds, rangeKey, labelId, eventTree, noteTree, today]);
 
   const toggleKind = (k: SearchKind | 'all') => {
     setVisible(PAGE_SIZE);
@@ -182,7 +185,7 @@ export default function SearchWindow({ close, raise }: WindowProps) {
             setKeyword(e.target.value);
             setVisible(PAGE_SIZE);
           }}
-          placeholder="치는 대로 찾습니다 (비우면 고른 기간의 모든 것)"
+          placeholder="치는 대로 찾습니다 (비우면 오늘에서 가까운 메모·일정부터)"
           autoFocus
           className="w-full px-3 py-2.5 text-sm font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
