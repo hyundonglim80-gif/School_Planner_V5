@@ -5,6 +5,7 @@
 //   저장·Ctrl+S, 좁은 화면에서 배경을 누르면 고친 것을 저장하고 닫는다(닫기·✕·ESC는 저장하지 않는다).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAskClose, useUnsavedCheck, type WindowProps } from '../../app/windows';
+import { detectDeviceKind } from '../../app/deviceKind';
 import { academicYearOf, shortDateLabel } from '../../domain/dateUtils';
 import { classLabelOf } from '../../domain/roster';
 import { useClasses } from '../class/classes';
@@ -113,6 +114,8 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
 
   // ✕ 칸 비우기 (10-29 메모 요청 #122·#123 - 수업을 바꿀 때 학년-반·과목을 하나씩 지우지 않게): 칸에서만 지운다(저장 전 - 새로 적고 저장).
   const fieldsRef = useRef<HTMLDivElement>(null);
+  // 손가락 화면은 칸을 열어도 커서를 넣지 않는다 (P99-1 - 수업 정보(P92)를 보려고 눌렀는데 자판이 올라와 가렸다). 과목 칸을 누르면 그때 적는다.
+  const [touchFirst] = useState(() => detectDeviceKind() === 'mobile');
   const formEmpty = !form.subject.trim();
   const clearForm = () => {
     startTyping({ subject: '' });
@@ -238,7 +241,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 onChange={(e) => set({ subject: e.target.value })}
                 placeholder="과목"
                 aria-label="과목"
-                autoFocus
+                autoFocus={!touchFirst}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             )}

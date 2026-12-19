@@ -16,6 +16,7 @@
 // - 맨 아래 '📝 이은 메모' = 이 일정에 이은 메모의 제목·본문(EventLinkedMemos - 12-16, 없으면 없다).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUnsavedCheck, type WindowProps } from '../../app/windows';
+import { detectDeviceKind } from '../../app/deviceKind';
 import { showToast } from '../../app/toast';
 import { addDays, daysBetween, shortDateLabel } from '../../domain/dateUtils';
 import { carriedSince } from '../../domain/forward';
@@ -82,6 +83,8 @@ const ATTR_ROW: ReadonlyArray<{ key: AttrKey; name: string; title: string; color
 export default function EventPanel({ params, close, raise, setParams }: WindowProps<EventPanelParams>) {
   const { sid } = params;
   const isEditing = !!params.id;
+  // 손가락 화면(휴대폰·태블릿)에서 있는 일정을 열면 글 칸에 커서를 넣지 않는다 (P99-1 - 읽거나 완료만 하려 해도 자판이 올라와 칸 절반을 가렸다). 새 일정은 곧바로 적게 그대로.
+  const [touchFirst] = useState(() => detectDeviceKind() === 'mobile');
   const items = useDocs('items', sid);
   const stored = params.id ? items[params.id] : undefined;
   const item = stored && !stored.deletedAt ? stored : undefined;
@@ -525,7 +528,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
               <span className="block text-xs font-bold text-slate-500 mb-1">일정 내용</span>
               <AutoTextarea
                 ref={textRef}
-                autoFocus
+                autoFocus={!isEditing || !touchFirst}
                 data-event-text-input
                 value={form.text}
                 onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
