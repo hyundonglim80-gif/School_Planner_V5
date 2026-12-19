@@ -14,3 +14,8 @@ export const CHIP_BLUE = 'bg-blue-50 text-blue-700';
 export const CHIP_GREEN = 'bg-emerald-50 text-emerald-700';
 /** 개수 배지 */
 export const COUNT_BADGE = 'text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+/**
+ * 출결 '출석' 켜짐 (P99-3 - 반 전체가 꽉 찬 초록이라 결석·지각이 묻혔다): 옅게 · 결석·지각 같은 예외만 진하게(꽉 찬 빨강 그대로).
+ * 출석부 · 교과 출결 · 자리표 학생 카드가 함께 쓴다.
+ */
+export const PRESENT_ON = 'bg-emerald-50 text-emerald-700 border-emerald-200';

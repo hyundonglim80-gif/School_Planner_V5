@@ -9,9 +9,28 @@ import { compareOrder, rekeyOrders } from '../../domain/order';
 import { writeOp, type Changes, type WriteOp } from '../../data/repo/ops';
 import { itemPath, orderBefore, reorderOps, type ItemDoc } from '../events/eventOps';
 
-/** 기록 카드 머리줄의 쓴 시각 (V4 그대로 '오후 03:12') */
+/** 기록 카드 머리줄의 쓴 시각 '오후 3:12' (P99-3 - V4의 '오후 03:12'에서 앞 0을 뺐다) */
 export const timeLabel = (ms: number | undefined) =>
-  ms ? new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
+  ms ? new Date(ms).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * 메모 화면 카드의 쓴 때 - 한 줄에 짧게 (P99-3 - '12월 19일 오후 01:28'이 휴대폰 2열 카드에서 두 줄이었다):
+ * 오늘 쓴 것 = '오후 1:28' · 올해 = '12/19' · 그 전 = '25.12.19'. 다 적힌 때는 createdFullLabel(마우스를 올리면).
+ */
+export function createdShortLabel(ms: number | undefined, now: number = Date.now()): string {
+  if (!ms) return '';
+  const d = new Date(ms);
+  const t = new Date(now);
+  if (d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate()) return timeLabel(ms);
+  if (d.getFullYear() === t.getFullYear()) return `${d.getMonth() + 1}/${d.getDate()}`;
+  return `${two(d.getFullYear() % 100)}.${two(d.getMonth() + 1)}.${two(d.getDate())}`;
+}
+
+/** 쓴 때 다 적기 '2026년 12월 19일 오후 1:28' (카드 쓴 때의 title) */
+export const createdFullLabel = (ms: number | undefined) =>
+  ms ? new Date(ms).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
 /** 즐겨찾기 / 풀기에 바꿀 칸 (풀면 칸을 지운다 - 켠 것만 적는다) */
 export function favoriteChanges(favorite: boolean): Changes<'items'> {

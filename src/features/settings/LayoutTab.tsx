@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { setWindowPlace, useLayoutPrefs, windowPlace } from '../../app/layoutPrefs';
 import { detectDeviceKind } from '../../app/deviceKind';
+import { isPhoneTabHidden } from '../../app/route';
 import { setEnableScrollNav, setStartupScope, setToggle, useNav } from '../../app/nav';
 import { useShortcutTitle } from '../../app/keys';
 import { setScreenPref, setSpaceOverlayOn, useScreenPrefs } from '../../app/screenPrefs';
@@ -27,6 +28,8 @@ export default function LayoutTab() {
   const [device] = useState(detectDeviceKind);
   const withShortcutKey = useShortcutTitle();
   // 휴대폰(손가락 화면)에는 단축키 안내를 적지 않는다 - 누를 키보드가 없다 (P59-3)
+  // 휴대폰 시작 화면에는 아래 탭에 없는 한눈에·년간을 내지 않는다(P99-3 - 고르면 탭에 없는 화면으로 열렸다) · 이미 고른 값은 그대로 둔다
+  const startupOptions = device === 'mobile' ? STARTUP_OPTIONS.filter((o) => o.value === 'last' || o.value === nav.startupScope || !isPhoneTabHidden(o.value)) : STARTUP_OPTIONS;
   const withKey: typeof withShortcutKey = (text, id) => (device === 'mobile' ? text : withShortcutKey(text, id));
 
   return (
@@ -86,7 +89,7 @@ export default function LayoutTab() {
       </Section>
 
       <Section id="startupScope" title="시작 화면" saved="split" desc="앱을 열 때 처음 화면 (새로고침은 보던 화면 그대로)">
-        <Choices name="startupScope" option="startupScope" value={nav.startupScope} onChange={setStartupScope} options={STARTUP_OPTIONS} />
+        <Choices name="startupScope" option="startupScope" value={nav.startupScope} onChange={setStartupScope} options={startupOptions} />
       </Section>
 
       {/* P93-7 - 처음엔 자주 바꾸는 것(화면 표시·창 위치·시작 화면)만, 나머지는 고급 */}

@@ -39,6 +39,8 @@ export interface EntryCardProps {
   pathOf?: (id: string) => string;
   /** 머리줄의 날짜·시각 글 */
   dateText: string;
+  /** 쓴 때를 다 적은 글 - 마우스를 올리면 (메모 화면 카드는 dateText가 짧다 - P99-3) */
+  dateTitle?: string;
   /** 시각 옆에 작게 */
   note?: string;
   /** 날짜 링크 칩 (메모 화면 - P10-3). 누르면 그날 하루 화면 */
@@ -202,7 +204,7 @@ export default function EntryCard(props: EntryCardProps) {
             ))}
           </span>
           {/* 쓴 시각 - 휴대폰은 늘(환경설정에서 숨길 수 있다 - card-time). PC는 마우스를 올리면 뜨는 묶음 안(자리를 차지하지 않는다 - 12-11) */}
-          <span className="card-time text-xs text-slate-500 pointer-fine:hidden" data-entry-date>
+          <span className="card-time text-xs text-slate-500 pointer-fine:hidden whitespace-nowrap" data-entry-date title={props.dateTitle}>
             {dateText}
           </span>
           {props.note && (
@@ -288,7 +290,7 @@ export default function EntryCard(props: EntryCardProps) {
         <div data-entry-tools className={FLOAT_TOOLS}>
           {/* 쓴 시각 (PC - 사용자가 고름 '올렸을 때만', 12-11부터 이 묶음 안이라 자리를 차지하지 않는다) */}
           {dateText && (
-            <span data-entry-date-hover className="px-1 text-2xs text-slate-500 whitespace-nowrap">
+            <span data-entry-date-hover className="px-1 text-2xs text-slate-500 whitespace-nowrap" title={props.dateTitle}>
               {dateText}
             </span>
           )}

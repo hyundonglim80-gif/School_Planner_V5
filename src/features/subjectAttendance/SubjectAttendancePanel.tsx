@@ -20,6 +20,7 @@ import { saveSubjectCell } from './actions';
 import { openSubjectAttendanceSummary, type SubjectAttendanceCellParams } from './open';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
+import { PRESENT_ON } from '../../ui/chips';
 
 export default function SubjectAttendancePanel({ params, close, raise }: WindowProps<SubjectAttendanceCellParams>) {
   const { classId, date, n } = params;
@@ -137,7 +138,7 @@ export default function SubjectAttendancePanel({ params, close, raise }: WindowP
                           {st.name || '(이름 없음)'}
                         </span>
                         <div className={`flex items-center gap-1 flex-wrap ${busy === st.sid ? 'opacity-60' : ''}`}>
-                          <button type="button" data-subject-att-kind="present" onClick={() => setKind(st.sid, null)} aria-pressed={!r} className={chip(!r, 'bg-emerald-700 text-white border-emerald-700')}>
+                          <button type="button" data-subject-att-kind="present" onClick={() => setKind(st.sid, null)} aria-pressed={!r} className={chip(!r, PRESENT_ON)}>
                             출석
                           </button>
                           {SUBJECT_KINDS.map((k) => (

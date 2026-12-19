@@ -26,6 +26,7 @@ import { useClassHub } from '../seating/seatingData';
 import { createEvaluations, type NewEval } from './evalData';
 import { useCourseEvalTargets } from './useCourseTargets';
 import { Glyph } from '../../ui/Icon';
+import { BTN_MAIN } from '../../ui/buttons';
 
 interface Props {
   /** 저장할 공간 (창을 연 공간) */
@@ -365,9 +366,12 @@ export default function EvalCreateForm({ sid, date, place, slot, onCreated }: Pr
         </label>
       )}
 
-      <button type="submit" data-eval-create-submit disabled={busy} className="w-full py-2.5 bg-primary text-white rounded-xl font-bold text-sm shadow-xs hover:bg-primary/90 transition-all cursor-pointer disabled:opacity-60">
-        생성
-      </button>
+      {/* 다른 창의 바닥 '저장'처럼 오른쪽 끝 주 단추 하나 (P99-3 - 폭을 다 차지한 큰 '생성' 단추가 창 바닥 '닫기'와 따로 놀았다) */}
+      <div className="flex justify-end">
+        <button type="submit" data-eval-create-submit disabled={busy} className={`px-5 py-2 rounded-xl font-bold text-sm shadow-xs transition-colors cursor-pointer disabled:opacity-60 ${BTN_MAIN}`}>
+          만들기
+        </button>
+      </div>
     </form>
   );
 }

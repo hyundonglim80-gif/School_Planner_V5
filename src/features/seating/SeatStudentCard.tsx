@@ -22,6 +22,7 @@ import { EVAL_TYPE_LABEL, evalHasStudent, evalTextField, hasScoreCuts, isFreeEva
 import { saveEvalStudentValue, useEvalsOn, type EvalItem } from '../evaluations/evalData';
 import { Glyph } from '../../ui/Icon';
 import { BTN_MAIN } from '../../ui/buttons';
+import { PRESENT_ON } from '../../ui/chips';
 
 interface Props {
   /** 개인 공간 */
@@ -200,7 +201,7 @@ export default function SeatStudentCard({ sid, cls, student, date, stored, marks
                 data-seat-att-kind="present"
                 onClick={() => record && saveMarks(withKind(marks, student.sid, null))}
                 aria-pressed={!record}
-                className={chip(!record, 'bg-emerald-700 text-white border-emerald-700')}
+                className={chip(!record, PRESENT_ON)}
               >
                 출석
               </button>
