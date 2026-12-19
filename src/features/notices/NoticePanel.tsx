@@ -249,6 +249,7 @@ export default function NoticePanel({ params, close, raise }: WindowProps<Notice
                   onChange={(e) => setText(e.target.value)}
                   placeholder={'예:\n국어 준비물: 색연필\n현장체험학습 동의서 제출'}
                   aria-label="알림장 내용"
+                  title={NOTICE_HINT}
                   className="w-full min-h-[120px] p-3 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary leading-relaxed"
                   autoFocus
                 />
@@ -278,7 +279,8 @@ export default function NoticePanel({ params, close, raise }: WindowProps<Notice
                   </ol>
                 </div>
               )}
-              <p className="text-slate-500">저장하면 그날 메모 칸 맨 위에 '<Glyph e="📢" /> 알림장'으로 보입니다. 다른 날로 옮기면 적던 것은 그 날에 저장합니다.</p>
+              {/* 해 봐도 모르는 것(어디에 보이나·날을 옮기면) - PC는 늘 적지 않고 글 칸에 마우스를 올리면(P99-3 · CLAUDE.md 5장 '창 안 회색 안내 글'), 휴대폰은 글 그대로 */}
+              <p className="text-slate-500 pointer-fine:hidden">저장하면 그날 메모 칸 맨 위에 '<Glyph e="📢" /> 알림장'으로 보입니다. 다른 날로 옮기면 적던 것은 그 날에 저장합니다.</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -373,3 +375,6 @@ export default function NoticePanel({ params, close, raise }: WindowProps<Notice
     </SidePanelFrame>
   );
 }
+
+/** 알림장 글 칸에 마우스를 올리면 (PC - 휴대폰은 칸 아래 글) */
+const NOTICE_HINT = "저장하면 그날 메모 칸 맨 위에 '📢 알림장'으로 보입니다. 다른 날로 옮기면 적던 것은 그 날에 저장합니다.";

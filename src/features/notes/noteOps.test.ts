@@ -3,6 +3,7 @@ import type { ItemDoc } from '../events/eventOps';
 import {
   canMoveNote,
   checkLineChanges,
+  createdShortLabel,
   favoriteChanges,
   favoriteFirst,
   memoKey,
@@ -139,5 +140,22 @@ describe('끌어 놓아 순서 바꾸기', () => {
   it('즐겨찾기와 나머지 사이·같은 자리는 옮기지 않는다', () => {
     expect(noteDragOps('u_me', shown, 0, 3)).toBeNull();
     expect(noteDragOps('u_me', shown, 1, 1)).toBeNull();
+  });
+});
+
+describe('createdShortLabel (P99-3 - 메모 화면 카드 쓴 때 한 줄)', () => {
+  const at = (y: number, m: number, d: number, h = 13, min = 28) => new Date(y, m - 1, d, h, min).getTime();
+  const now = at(2026, 12, 19, 15, 0);
+  it('오늘 쓴 것은 시각만, 앞 0 없이', () => {
+    expect(createdShortLabel(at(2026, 12, 19, 13, 28), now)).toBe('오후 1:28');
+    expect(createdShortLabel(at(2026, 12, 19, 9, 5), now)).toBe('오전 9:05');
+  });
+  it('올해 다른 날은 월/일, 그 전 해는 yy.mm.dd', () => {
+    expect(createdShortLabel(at(2026, 12, 18), now)).toBe('12/18');
+    expect(createdShortLabel(at(2026, 3, 2), now)).toBe('3/2');
+    expect(createdShortLabel(at(2025, 12, 31), now)).toBe('25.12.31');
+  });
+  it('쓴 때가 없으면 빈 글', () => {
+    expect(createdShortLabel(undefined, now)).toBe('');
   });
 });

@@ -38,7 +38,7 @@ import { useProgressNoteLinks } from '../links/useProgressLinks';
 import LabelFilterChips, { FILTER_HELP, FilterChip, FilterHint } from '../notes/LabelFilterChips';
 import { setMemoFilter, useLabelFilters, type MemoFilter } from '../notes/labelFilter';
 import { emptyText } from './memoEmpty';
-import { canMoveNote } from '../notes/noteOps';
+import { canMoveNote, createdFullLabel, createdShortLabel } from '../notes/noteOps';
 import { MEMO_SORT_OPTIONS, setMemoSortKey, sortMemos, toggleMemoSortDir, useMemoSort } from './memoSort';
 import { openNotePanel, useShownNoteId } from '../notes/open';
 import { useFocusReveal } from '../search/focus';
@@ -84,9 +84,9 @@ function useColumnCount(ref: React.RefObject<HTMLElement | null>, min: number) {
   return { count, fit };
 }
 
-/** 'n월 n일 오후 3:20' (V4 MemoCard) */
+/** 목록 줄의 쓴 때 'n월 n일 오후 3:20' (V4 MemoCard · P99-3 앞 0을 뺐다). 카드는 짧게 한 줄 - noteOps createdShortLabel */
 const createdText = (ms: number | undefined) =>
-  ms ? new Date(ms).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  ms ? new Date(ms).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
 /** 날짜 칩을 누르면 그날 하루 화면 */
 const openDay = (d: string) => {
@@ -258,7 +258,8 @@ export default function MemoScreen() {
                   item={m}
                   labels={itemLabels(tree, m.labelIds)}
                   pathOf={pathOf}
-                  dateText={createdText(m.createdAt)}
+                  dateText={createdShortLabel(m.createdAt)}
+                  dateTitle={createdFullLabel(m.createdAt)}
                   dates={dates}
                   onOpenDate={openDay}
                   editing={shownId === m.id}

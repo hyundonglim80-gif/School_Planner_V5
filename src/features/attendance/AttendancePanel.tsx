@@ -47,6 +47,7 @@ import type { AttendancePanelParams, AttendanceTab } from './open';
 import { useTabTarget } from '../../app/keys';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
+import { PRESENT_ON } from '../../ui/chips';
 
 /** 고친 뒤 이만큼 손을 떼면 저장 (V4 UX-AUDIT C4 - 결석 한 번 누르고 저장까지 3번이던 것을 2번으로) */
 const AUTO_SAVE_MS = 2500;
@@ -294,7 +295,7 @@ export default function AttendancePanel({ params, close, raise }: WindowProps<At
                           {st.name || '(이름 없음)'}
                         </span>
                         <div className="flex items-center gap-1 flex-wrap">
-                          <button type="button" data-attendance-kind="present" aria-pressed={!r} onClick={() => edit((m) => withKind(m, st.sid, null))} className={chip(!r, 'bg-emerald-700 text-white border-emerald-700')}>
+                          <button type="button" data-attendance-kind="present" aria-pressed={!r} onClick={() => edit((m) => withKind(m, st.sid, null))} className={chip(!r, PRESENT_ON)}>
                             출석
                           </button>
                           {KINDS.map((k) => (

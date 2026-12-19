@@ -72,7 +72,7 @@ export default function App() {
       )}
       {/* 어느 빌드가 돌고 있는지 화면에서 본다(V4 규칙). */}
       {/* 환경설정 '빌드 번호 화면 구석에도'(P59-3)를 끄면 숨긴다 - 글은 남긴다(앱 탭에는 늘) */}
-      <p data-build-id hidden={!buildId} className="pointer-events-none fixed bottom-1 right-2 text-[10px] text-slate-500">
+      <p data-build-id hidden={!buildId} className="pointer-events-none fixed bottom-1 right-2 px-1 rounded bg-white/85 text-[10px] text-slate-500">
         빌드 {__BUILD_ID__}
       </p>
     </>
