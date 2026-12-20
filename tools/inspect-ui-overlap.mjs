@@ -142,15 +142,17 @@ const SETS = [
   { name: 'ph360-font130', dev: PH360, prefs: { fontSizes: ALL_FONT(130) }, screens: 'all', windows: FEW },
   { name: 'ph390-dark', dev: PH390, theme: 'dark', screens: 'all', windows: FEW },
   // 환경설정 화면 배치 (P59-1) - 휴대폰 선택지를 모두 바꾼 모습 + 칸 머리 ⇅를 누른 하루·메모 화면
-  { name: 'ph360-p59', dev: PH360, prefs: { memoNavAt: 'top', orderArrows: 'toggle', cardTime: false }, local: { 'sp5-card-cols': CARD_COLS(1) }, screens: ['day', 'memo'], windows: ['settings-layout', 'note-view'], extra: ['reorderOn'] },
+  //   (P99-4 12-20 - 휴대폰 메모 라벨 칸 기본이 위 칩 줄이 되어, 바꾼 모습 = 왼쪽 칸 · 기본 휴대폰 상황이 위 칩 줄을 본다)
+  { name: 'ph360-p59', dev: PH360, prefs: { memoNavAt: 'side', orderArrows: 'toggle', cardTime: false }, local: { 'sp5-card-cols': CARD_COLS(1) }, screens: ['day', 'memo'], windows: ['settings-layout', 'note-view'], extra: ['reorderOn'] },
   // 카드 열 (#206 - 이 기기 값): 휴대폰 3열·PC 5열 - 좁은 카드에서 수업 첫 줄이 줄을 바꾸고 칩·단추가 겹치지 않나
   { name: 'ph360-cols3', dev: PH360, local: { 'sp5-card-cols': CARD_COLS(3) }, screens: ['day', 'memo'], windows: ['settings-layout'] },
   { name: 'pc1400-cols5', dev: PC1400, local: { 'sp5-card-cols': CARD_COLS(5) }, screens: ['day', 'board', 'memo'], windows: [], hover: true },
   // 화면 배치 달력 (P59-2) - 월요일부터·월간 화면 맞춤·주간 과목 칩·월간 '수업 n'
   { name: 'pc1400-p59', dev: PC1400, common: { weekStart: 1 }, prefs: { monthFit: true, weekLessons: 'chips', monthLessons: 'count' }, screens: ['month', 'week', 'board', 'year'], windows: ['settings-layout'] },
   { name: 'pc1400-p59cal', dev: PC1400, prefs: { monthFit: true }, screens: ['month'], windows: [] },
-  { name: 'ph360-p59cal', dev: PH360, common: { weekStart: 1 }, prefs: { monthFit: true, weekLessons: 'chips', monthLessons: 'count' }, screens: ['month', 'week', 'year'], windows: [], extra: ['sheet'] },
-  { name: 'ph390-p59', dev: PH390, prefs: { memoNavAt: 'top', orderArrows: 'toggle' }, screens: ['day', 'memo'], windows: [], extra: ['reorderOn'] },
+  //   휴대폰 주간 수업 기본이 과목 칩(P99-4)이라 바꾼 모습 = 교시마다 한 줄
+  { name: 'ph360-p59cal', dev: PH360, common: { weekStart: 1 }, prefs: { monthFit: true, weekLessons: 'rows', monthLessons: 'count' }, screens: ['month', 'week', 'year'], windows: [], extra: ['sheet'] },
+  { name: 'ph390-p59', dev: PH390, prefs: { memoNavAt: 'side', orderArrows: 'toggle' }, screens: ['day', 'memo'], windows: [], extra: ['reorderOn'] },
   // P89-5 '👣 시작 준비' 카드 - 교사 유형을 아직 고르지 않은 계정(카드 안 고르기 줄까지 가장 큰 모습)
   { name: 'ph390-start', dev: PH390, common: { teaching: null, firstStepsDone: false }, screens: ['day'], windows: [] },
   { name: 'ph360-start', dev: PH360, common: { teaching: null, firstStepsDone: false }, screens: ['day', 'board'], windows: [] },

@@ -22,7 +22,7 @@ import { setPalette } from './palette';
 import { readContrast, readDim, setContrast, setCvd, setDim } from './viewAids';
 import { showToast } from './toast';
 import { useShortcutOverrides } from './keys';
-import { setScreenPref, setSpaceOverlayOn, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type WeekLessons, type MonthLessons } from './screenPrefs';
+import { SCREEN_DEFAULTS, setScreenPref, setSpaceOverlayOn, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type WeekLessons, type MonthLessons } from './screenPrefs';
 import { setCardCols, useCardCols } from './cardCols';
 import { CARD_COLS_VALUES, isCardCols, type CardCols, type CardColsKey } from '../domain/cardCols';
 
@@ -156,7 +156,8 @@ const OPTIONS: Record<string, OptionDef> = {
   memoNavAt: {
     kind: 'choice',
     title: '메모 화면 라벨 칸',
-    def: 'side',
+    // 이 기기 기본 - 휴대폰은 위 칩 줄(P99 12-20)
+    def: SCREEN_DEFAULTS.memoNavAt,
     values: () => MEMO_NAV_OPTIONS,
     get: () => useScreenPrefs.getState().memoNavAt,
     set: (v) => setScreenPref('memoNavAt', v as MemoNavAt),
@@ -172,7 +173,8 @@ const OPTIONS: Record<string, OptionDef> = {
   weekLessons: {
     kind: 'choice',
     title: '주간 수업',
-    def: 'rows',
+    // 이 기기 기본 - 휴대폰은 과목 칩(P99 12-20)
+    def: SCREEN_DEFAULTS.weekLessons,
     values: () => WEEK_LESSONS_OPTIONS,
     get: () => useScreenPrefs.getState().weekLessons,
     set: (v) => setScreenPref('weekLessons', v as WeekLessons),

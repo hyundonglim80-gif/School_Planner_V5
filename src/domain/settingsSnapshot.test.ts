@@ -16,15 +16,19 @@ import { readSettings } from './settings';
 
 // 기기·계정 칸 표 흉내 (진짜 표 app/prefs와 칸 이름은 같게 - 묶음에 드는 칸 + 빠지는 칸 하나씩)
 const isObj = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
-const specs: SnapshotSpecs = {
-  device: {
+// 기기 칸은 종류마다 - 메모 라벨 칸은 휴대폰 기본이 다르다(P99 12-20 app/screenPrefs screenDefaultsFor)
+const deviceSpecOf = (memoNavAt: string) =>
+  ({
     fontSizes: customField<Fields>({}, (v) => (isObj(v) ? v : undefined)),
     popupStyle: oneOfField('side', ['side', 'center', 'popup']),
     showWeekend: boolField(true),
     shortcutOverrides: customField<Fields>({}, (v) => (isObj(v) ? v : undefined)),
+    memoNavAt: oneOfField(memoNavAt, ['side', 'top']),
     // 빠지는 칸 - 학기 칩은 때를 따른다
     semesterFilter: oneOfField<string | number>('all', ['all', 1, 2]),
-  } as SettingsSpec<Fields>,
+  }) as SettingsSpec<Fields>;
+const specs: SnapshotSpecs = {
+  device: { pc: deviceSpecOf('side'), mobile: deviceSpecOf('top') },
   common: {
     forwardDays: intField(14, 1, 60),
     palette: customField('cobalt', (v) => (typeof v === 'string' ? v : undefined)),
@@ -69,6 +73,16 @@ describe('saveIntoSnapshot - 지금 값을 묶음에', () => {
     expect(second.pc?.prefs).toEqual({ popupStyle: 'popup' });
     expect(second.common).toEqual({ forwardDays: 20 });
     expect(second.at).toBe(2);
+  });
+
+  it('기기 종류마다 그 종류 기본과 다른 것만 - 휴대폰에서 고른 왼쪽 칸은 PC에서 읽고 저장해도 남는다 (P99 12-20)', () => {
+    const phone = saveIntoSnapshot(null, 'mobile', specs, now({ device: { memoNavAt: 'side' } }), 1);
+    expect(phone.mobile?.prefs).toEqual({ memoNavAt: 'side' });
+    const read = readSnapshot(JSON.parse(JSON.stringify(snapshotDoc(phone))), specs);
+    expect(read?.mobile?.prefs).toEqual({ memoNavAt: 'side' });
+    const pc = saveIntoSnapshot(read, 'pc', specs, now({ device: { memoNavAt: 'side' } }), 2);
+    expect(pc.pc?.prefs).toEqual({});
+    expect(pc.mobile?.prefs).toEqual({ memoNavAt: 'side' });
   });
 
   it('지금 값에 틀린 값이 섞여 있으면 기본으로 (묶음에 적지 않는다)', () => {
@@ -120,7 +134,7 @@ describe('resolveResetValues - 초기화가 가는 값 (내 것 → 관리자 �
     const r = resolveResetValues('pc', specs, mine, admin);
     expect(r.deviceFrom).toBe('mine');
     expect(r.commonFrom).toBe('mine');
-    expect(r.device).toEqual({ fontSizes: {}, popupStyle: 'popup', showWeekend: true, shortcutOverrides: {} });
+    expect(r.device).toEqual({ fontSizes: {}, popupStyle: 'popup', showWeekend: true, shortcutOverrides: {}, memoNavAt: 'side' });
     expect(r.common).toEqual({ forwardDays: 3, palette: 'cobalt' });
     expect(r.local).toEqual({ ...LOCAL_DEFAULT, theme: 'light' });
   });
@@ -148,7 +162,9 @@ describe('resolveResetValues - 초기화가 가는 값 (내 것 → 관리자 �
     expect(a.local.boardMain).toBe(30);
     const none = resolveResetValues('pc', specs, null, null);
     expect([none.deviceFrom, none.commonFrom]).toEqual(['app', 'app']);
-    expect(none.device).toEqual({ fontSizes: {}, popupStyle: 'side', showWeekend: true, shortcutOverrides: {} });
+    expect(none.device).toEqual({ fontSizes: {}, popupStyle: 'side', showWeekend: true, shortcutOverrides: {}, memoNavAt: 'side' });
+    // 휴대폰 몫은 휴대폰 기본으로 (P99 12-20)
+    expect(resolveResetValues('mobile', specs, null, null).device.memoNavAt).toBe('top');
     expect(none.local).toEqual(LOCAL_DEFAULT);
     expect(none.local.theme).toBe('dark'); // 정하지 않은 밝기 = 어둡게 (#113)
   });
