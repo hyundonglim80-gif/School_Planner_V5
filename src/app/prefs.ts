@@ -49,7 +49,7 @@ import { isKnownTabShortcut } from './tabShortcuts';
 import { useNav, type SemesterFilter, type StartupScope, STARTUP_SCOPES } from './nav';
 import { detectDeviceKind, type DeviceKind } from './deviceKind';
 import type { WeekStart } from '../domain/dateUtils';
-import { SCREEN_DEFAULTS, SCREEN_KEYS, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type ScreenPrefs, type WeekLessons, type MonthLessons } from './screenPrefs';
+import { SCREEN_KEYS, screenDefaultsFor, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type ScreenPrefs, type WeekLessons, type MonthLessons } from './screenPrefs';
 
 // PC인가 휴대폰인가는 app/deviceKind에 (창 목록도 본다)
 export { detectDeviceKind, type DeviceKind };
@@ -97,31 +97,41 @@ const tabShortcutsField: SettingField<TabBindings> = { def: {}, read: (v) => rea
 const customShortcutsField: SettingField<CustomBindings> = { def: {}, read: readCustomBindings };
 const pressTargetsField: SettingField<PressTargets> = { def: {}, read: readPressTargets };
 
-export const DEVICE_PREFS: SettingsSpec<DevicePrefs> = {
-  fontSizes: customField<FontSizes>({}, readFontSizes),
-  popupStyle: oneOfField<PopupStyle>('side', ['side', 'center', 'popup']),
-  sideAt: oneOfField<SideAt>('right', ['right', 'left']),
-  startupScope: oneOfField<StartupScope>('last', STARTUP_SCOPES),
-  shortcutOverrides: overridesField,
-  tabShortcuts: tabShortcutsField,
-  customShortcuts: customShortcutsField,
-  pressTargets: pressTargetsField,
-  showWeekend: boolField(true),
-  showEvents: boolField(true),
-  showClass: boolField(true),
-  semesterFilter: oneOfField<SemesterFilter>('all', ['all', 1, 2]),
-  semesterFilterAt: customField<string>('', (v) => (typeof v === 'string' && /^(\d{4}-[12])?$/.test(v) ? v : undefined)),
-  enableScrollNav: boolField(false),
-  memoNavAt: oneOfField<MemoNavAt>(SCREEN_DEFAULTS.memoNavAt, ['side', 'top']),
-  orderArrows: oneOfField<OrderArrowsMode>(SCREEN_DEFAULTS.orderArrows, ['always', 'toggle']),
-  cardTime: boolField(SCREEN_DEFAULTS.cardTime),
-  monthFit: boolField(SCREEN_DEFAULTS.monthFit),
-  weekLessons: oneOfField<WeekLessons>(SCREEN_DEFAULTS.weekLessons, ['rows', 'chips']),
-  monthLessons: oneOfField<MonthLessons>(SCREEN_DEFAULTS.monthLessons, ['chips', 'count']),
-  headerToggles: boolField(SCREEN_DEFAULTS.headerToggles),
-  buildId: boolField(SCREEN_DEFAULTS.buildId),
-  spaceOverlay: boolField(SCREEN_DEFAULTS.spaceOverlay),
-};
+/**
+ * 기기 칸 표 - 그 기기 종류의 기본으로(P99 12-20: 화면 배치 둘은 휴대폰 기본이 다르다 - app/screenPrefs screenDefaultsFor).
+ * 묶음(초기화·처음 설정)은 다른 종류 몫도 그 종류 표로 읽는다(app/settingsReset RESET_SPECS).
+ */
+export function devicePrefsFor(kind: DeviceKind): SettingsSpec<DevicePrefs> {
+  const screen = screenDefaultsFor(kind);
+  return {
+    fontSizes: customField<FontSizes>({}, readFontSizes),
+    popupStyle: oneOfField<PopupStyle>('side', ['side', 'center', 'popup']),
+    sideAt: oneOfField<SideAt>('right', ['right', 'left']),
+    startupScope: oneOfField<StartupScope>('last', STARTUP_SCOPES),
+    shortcutOverrides: overridesField,
+    tabShortcuts: tabShortcutsField,
+    customShortcuts: customShortcutsField,
+    pressTargets: pressTargetsField,
+    showWeekend: boolField(true),
+    showEvents: boolField(true),
+    showClass: boolField(true),
+    semesterFilter: oneOfField<SemesterFilter>('all', ['all', 1, 2]),
+    semesterFilterAt: customField<string>('', (v) => (typeof v === 'string' && /^(\d{4}-[12])?$/.test(v) ? v : undefined)),
+    enableScrollNav: boolField(false),
+    memoNavAt: oneOfField<MemoNavAt>(screen.memoNavAt, ['side', 'top']),
+    orderArrows: oneOfField<OrderArrowsMode>(screen.orderArrows, ['always', 'toggle']),
+    cardTime: boolField(screen.cardTime),
+    monthFit: boolField(screen.monthFit),
+    weekLessons: oneOfField<WeekLessons>(screen.weekLessons, ['rows', 'chips']),
+    monthLessons: oneOfField<MonthLessons>(screen.monthLessons, ['chips', 'count']),
+    headerToggles: boolField(screen.headerToggles),
+    buildId: boolField(screen.buildId),
+    spaceOverlay: boolField(screen.spaceOverlay),
+  };
+}
+
+/** 이 기기 종류의 기기 칸 표 (계정 맞추기·초기화가 이 기기 값에 쓴다) */
+export const DEVICE_PREFS: SettingsSpec<DevicePrefs> = devicePrefsFor(detectDeviceKind());
 
 /** 지금 이 기기의 기기 칸 값 (초기화 설정 묶음도 여기서 모은다 - app/settingsSnapshot) */
 export function currentDevicePrefs(): DevicePrefs {

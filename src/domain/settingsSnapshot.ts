@@ -137,9 +137,12 @@ export interface SettingsSnapshot {
   mobile?: DeviceSnapshot;
 }
 
-/** 기기·계정 칸의 표 (app/prefs DEVICE_PREFS·COMMON_SETTINGS) */
+/**
+ * 기기·계정 칸의 표 (app/prefs devicePrefsFor·COMMON_SETTINGS). 기기 칸은 종류마다 - 기본이 다른 칸이 있다(P99 12-20 휴대폰 화면 배치 둘):
+ * 다른 종류 몫을 이 기기 표로 읽으면 그 종류에서 고른 값(이 기기 기본과 같은)이 빠져, 이 기기 몫을 저장할 때 함께 사라진다.
+ */
 export interface SnapshotSpecs {
-  device: SettingsSpec<Fields>;
+  device: Record<DeviceSort, SettingsSpec<Fields>>;
   common: SettingsSpec<Fields>;
 }
 
@@ -150,7 +153,7 @@ function subSpec(spec: SettingsSpec<Fields>, keys: readonly string[]): SettingsS
   return out;
 }
 
-const deviceSpec = (specs: SnapshotSpecs) => subSpec(specs.device, RESET_DEVICE_KEYS);
+const deviceSpec = (specs: SnapshotSpecs, kind: DeviceSort) => subSpec(specs.device[kind], RESET_DEVICE_KEYS);
 const commonSpec = (specs: SnapshotSpecs) => subSpec(specs.common, RESET_COMMON_KEYS);
 const localSpec = LOCAL_PREFS as unknown as SettingsSpec<Fields>;
 
@@ -170,7 +173,7 @@ const sparsePick = (spec: SettingsSpec<Fields>, values: Fields): Fields => spars
  */
 export function saveIntoSnapshot(prev: SettingsSnapshot | null, kind: DeviceSort, specs: SnapshotSpecs, now: CurrentValues, at: number): SettingsSnapshot {
   const part: DeviceSnapshot = {
-    prefs: sparsePick(deviceSpec(specs), now.device),
+    prefs: sparsePick(deviceSpec(specs, kind), now.device),
     local: sparsePick(localSpec, now.local as unknown as Fields),
     at,
   };
@@ -184,10 +187,10 @@ export function saveIntoSnapshot(prev: SettingsSnapshot | null, kind: DeviceSort
 const isObj = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
 const atOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 
-function readDevicePart(v: unknown, specs: SnapshotSpecs): DeviceSnapshot | undefined {
+function readDevicePart(v: unknown, specs: SnapshotSpecs, kind: DeviceSort): DeviceSnapshot | undefined {
   if (!isObj(v)) return undefined;
   return {
-    prefs: sparsePick(deviceSpec(specs), isObj(v.prefs) ? v.prefs : {}),
+    prefs: sparsePick(deviceSpec(specs, kind), isObj(v.prefs) ? v.prefs : {}),
     local: sparsePick(localSpec, isObj(v.local) ? v.local : {}),
     at: atOf(v.at),
   };
@@ -198,7 +201,7 @@ export function readSnapshot(data: unknown, specs: SnapshotSpecs): SettingsSnaps
   if (!isObj(data) || !isObj(data.common)) return null;
   const out: SettingsSnapshot = { common: sparsePick(commonSpec(specs), data.common), at: atOf(data.at) };
   for (const kind of ['pc', 'mobile'] as const) {
-    const part = readDevicePart(data[kind], specs);
+    const part = readDevicePart(data[kind], specs, kind);
     if (part) out[kind] = part;
   }
   return out;
@@ -232,7 +235,7 @@ export function resolveResetValues(kind: DeviceSort, specs: SnapshotSpecs, mine:
   const devicePart = mine?.[kind] ? { from: 'mine' as const, part: mine[kind] } : admin?.[kind] ? { from: 'admin' as const, part: admin[kind] } : null;
   const commonPart = mine ? { from: 'mine' as const, part: mine.common } : admin ? { from: 'admin' as const, part: admin.common } : null;
   return {
-    device: readSettings(deviceSpec(specs), devicePart?.part.prefs ?? {}),
+    device: readSettings(deviceSpec(specs, kind), devicePart?.part.prefs ?? {}),
     local: readSettings(LOCAL_PREFS, devicePart?.part.local ?? {}),
     common: readSettings(commonSpec(specs), commonPart?.part ?? {}),
     deviceFrom: devicePart?.from ?? 'app',

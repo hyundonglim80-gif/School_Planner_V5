@@ -4,7 +4,8 @@ import { SCOPES } from './route';
 import { STARTUP_SCOPES, useNav } from './nav';
 import { useLayoutPrefs } from './layoutPrefs';
 import { useShortcutOverrides } from './keys';
-import { startPrefsSync, useCommonSettings } from './prefs';
+import { devicePrefsFor, startPrefsSync, useCommonSettings } from './prefs';
+import { readSettings, sparseSettings } from '../domain/settings';
 import { SCREEN_DEFAULTS, useScreenPrefs } from './screenPrefs';
 
 // 서버 없이: 맞추기가 받은 문서 이름과 이음(binding)만 모은다
@@ -143,6 +144,15 @@ describe('설정 문서 나누기', () => {
     binding('pc').apply({});
     expect(useScreenPrefs.getState()).toMatchObject(SCREEN_DEFAULTS);
     expect(document.documentElement.dataset.cardTime).toBeUndefined();
+  });
+
+  it('기기 칸 표는 그 종류 기본으로 (P99 12-20): 휴대폰 문서는 왼쪽 칸·한 줄을 고른 것만 적고, 없으면 위 칩 줄·과목 칩', () => {
+    const phone = devicePrefsFor('mobile');
+    expect(readSettings(phone, {})).toMatchObject({ memoNavAt: 'top', weekLessons: 'chips', monthLessons: 'chips' });
+    expect(sparseSettings(phone, readSettings(phone, { memoNavAt: 'side', weekLessons: 'rows' }))).toEqual({ memoNavAt: 'side', weekLessons: 'rows' });
+    expect(sparseSettings(phone, readSettings(phone, { memoNavAt: 'top', weekLessons: 'chips' }))).toEqual({});
+    // PC 표는 그대로
+    expect(readSettings(devicePrefsFor('pc'), {})).toMatchObject({ memoNavAt: 'side', weekLessons: 'rows' });
   });
 
   it('옛 문서의 글자 크기 다섯 단계(fontScale)는 모든 화면에 같은 %로 옮겨 읽는다 (메모 요청 #145)', () => {

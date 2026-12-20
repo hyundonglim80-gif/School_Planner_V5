@@ -9,12 +9,12 @@ import type { SettingsSpec } from '../domain/settings';
 import { watchInitialSettings, watchMyReset } from '../data/settingsReset';
 import { LITE } from '../data/lite';
 import { isSuperAdmin } from '../domain/superAdmin';
-import { COMMON_SETTINGS, DEVICE_PREFS, detectDeviceKind } from './prefs';
+import { COMMON_SETTINGS, detectDeviceKind, devicePrefsFor } from './prefs';
 import { useResetTargets } from './resetTargets';
 
-/** 묶음이 쓰는 칸 표 (기기·계정 칸은 계정 설정 표 그대로) */
+/** 묶음이 쓰는 칸 표 (기기·계정 칸은 계정 설정 표 그대로 - 기기 칸은 종류마다 그 종류 기본으로, P99 12-20) */
 export const RESET_SPECS: SnapshotSpecs = {
-  device: DEVICE_PREFS as unknown as SettingsSpec<Fields>,
+  device: { pc: devicePrefsFor('pc') as unknown as SettingsSpec<Fields>, mobile: devicePrefsFor('mobile') as unknown as SettingsSpec<Fields> },
   common: COMMON_SETTINGS as unknown as SettingsSpec<Fields>,
 };
 
