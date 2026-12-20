@@ -2,14 +2,25 @@
 //   학생이 봐도 되는 것만(PLAN 5장 'P93 정한 것' ⓔ): 시계 · 지금 교시와 남은 시간 · 오늘 시간표(교시·과목) · ⏱️ 수업 타이머 ·
 //   📢 오늘 알림장(담임 - 내일 준비물을 함께 본다) · 🎯 발표자 뽑기로 가기. 메모·일정·학생 특이사항·출결 이름은 없다.
 //   ESC·✕ = 닫기(사진·뽑기 크게 보기처럼 이 판만), 전체 화면 = 브라우저 전체 화면(교실 TV). 타이머는 이 판이 열린 동안만 돈다.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+//   타이머 시간 직접 고치기(12-20 사용자): 멈춘 동안 분·초 숫자를 눌러 적거나, 위아래 ▲▼·마우스 휠·↑↓ 키로 조절한다.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLayer } from '../../app/history';
 import { useCommonSettings } from '../../app/prefs';
 import { playAlarmChime } from '../../app/sound';
 import { useDocs } from '../../data/select';
 import { useCurrentSpaceId } from '../../data/session';
-import { clampTimerMinutes, classroomNowLine, timerText, TIMER_PRESETS } from '../../domain/classroom';
+import {
+  clampTimerSeconds,
+  classroomNowLine,
+  shownSeconds,
+  stepTimer,
+  timerFromInput,
+  timerPartText,
+  timerText,
+  TIMER_PRESETS,
+  type TimerPart,
+} from '../../domain/classroom';
 import { DAY_NAMES, monthDayLabel, weekdayOf } from '../../domain/dateUtils';
 import { OFF_REASON_LABEL } from '../../domain/lessons';
 import { readNoticeLines } from '../../domain/notices';
@@ -50,9 +61,11 @@ export default function ClassroomScreen() {
   const zIndex = useModalLayer(true, closeClassroom);
 
   // ESC는 이 판만 닫는다 - 앱 키 처리(window 거품 단계)보다 먼저 받아 멈춘다 (발표자 뽑기 크게 보기와 같다)
+  // 타이머 분·초 칸에 적는 중이면 그 칸이 받는다(적던 것 버리기 - TimePart)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (e.target instanceof HTMLElement && e.target.closest('[data-timer-part]')) return;
       e.stopPropagation();
       e.preventDefault();
       closeClassroom();
@@ -174,13 +187,18 @@ function NowCard({ clock, now }: { clock: string; now: number }) {
 }
 
 function TimerCard({ now }: { now: number }) {
-  const [minutes, setMinutes] = useState(5);
+  // 고른 시간(초) - 처음으로·다시 시작이 이것으로
+  const [setSec, setSetSec] = useState(5 * 60);
   // 도는 중이면 끝나는 때, 멈춘 동안은 남은 ms
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [left, setLeft] = useState(5 * 60_000);
   const remaining = endsAt !== null ? endsAt - now : left;
   const done = endsAt !== null && remaining <= 0;
   const running = endsAt !== null && !done;
+  // 분·초 칸은 멈춘 동안만 고친다 (끝! 동안은 처음으로·고르기·다시 시작)
+  const editable = endsAt === null;
+  const shown = shownSeconds(remaining);
+  const secRef = useRef<HTMLInputElement>(null);
 
   // 끝나면 울린다 (판이 열린 동안 - 닫으면 타이머도 멈춘다)
   const rang = useRef(false);
@@ -196,25 +214,31 @@ function TimerCard({ now }: { now: number }) {
     return () => timers.forEach(clearTimeout);
   }, [done]);
 
-  const pick = (m: number) => {
-    const v = clampTimerMinutes(m);
-    setMinutes(v);
+  /** 시간 정하기 (초) - 고르기·적기·▲▼ 모두 */
+  const pick = (sec: number) => {
+    const v = clampTimerSeconds(sec);
+    setSetSec(v);
     setEndsAt(null);
-    setLeft(v * 60_000);
+    setLeft(v * 1000);
   };
-  const start = () => setEndsAt(Date.now() + (done ? minutes * 60_000 : left));
+  const startMs = done ? setSec * 1000 : left;
+  const start = () => {
+    if (startMs <= 0) return;
+    setEndsAt(Date.now() + startMs);
+  };
   const pause = () => {
     if (endsAt === null) return;
     setLeft(Math.max(0, endsAt - Date.now()));
     setEndsAt(null);
   };
-  const reset = () => pick(minutes);
-  // 도는 중에 ± = 남은 시간에 1분 더하기·빼기
-  const nudge = (delta: number) => {
+  const reset = () => pick(setSec);
+  // 도는 중에 ± = 남은 시간에 1분 더하기·빼기, 멈춘 동안은 보이는 시간에서 (끝! 이면 고른 시간에서)
+  const nudge = (delta: 1 | -1) => {
     if (running && endsAt !== null) setEndsAt(Math.max(Date.now() + 1000, endsAt + delta * 60_000));
-    else pick(minutes + delta);
+    else pick(stepTimer(done ? setSec : shown, 'm', delta));
   };
 
+  const partProps = { sec: shown, editable, onSet: pick };
   return (
     <div data-classroom-timer className={`${CARD} flex flex-col items-center gap-3`}>
       <div className="self-start text-base sm:text-lg font-black text-white/80">
@@ -223,11 +247,25 @@ function TimerCard({ now }: { now: number }) {
       <div
         data-timer-left={timerText(remaining)}
         data-timer-done={done ? '1' : undefined}
-        className={`font-black leading-none tabular-nums ${done ? 'text-rose-300 animate-pulse' : running ? 'text-white' : 'text-white/80'}`}
+        className={`grid grid-cols-[auto_auto_auto] items-center justify-items-center font-black leading-none tabular-nums ${done ? 'text-rose-300' : running ? 'text-white' : 'text-white/80'}`}
         style={{ fontSize: 'clamp(56px, 10vw, 160px)' }}
         aria-live="polite"
       >
-        {done ? '끝!' : timerText(remaining)}
+        <StepButton part="m" dir={1} sec={shown} shown={editable} onSet={pick} />
+        <span />
+        <StepButton part="s" dir={1} sec={shown} shown={editable} onSet={pick} />
+        {done ? (
+          <span className="col-span-3 animate-pulse">끝!</span>
+        ) : (
+          <>
+            <TimePart part="m" {...partProps} onFull={() => secRef.current?.focus()} />
+            <span className="px-[0.05em]">:</span>
+            <TimePart part="s" {...partProps} inputRef={secRef} />
+          </>
+        )}
+        <StepButton part="m" dir={-1} sec={shown} shown={editable} onSet={pick} />
+        <span />
+        <StepButton part="s" dir={-1} sec={shown} shown={editable} onSet={pick} />
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {TIMER_PRESETS.map((m) => (
@@ -235,8 +273,8 @@ function TimerCard({ now }: { now: number }) {
             key={m}
             type="button"
             data-timer-preset={m}
-            onClick={() => pick(m)}
-            className={`${BTN} text-sm ${!running && minutes === m ? 'ring-2 ring-amber-300' : ''}`}
+            onClick={() => pick(m * 60)}
+            className={`${BTN} text-sm ${!running && setSec === m * 60 ? 'ring-2 ring-amber-300' : ''}`}
           >
             {m}분
           </button>
@@ -254,7 +292,13 @@ function TimerCard({ now }: { now: number }) {
             멈춤
           </button>
         ) : (
-          <button type="button" data-timer-start onClick={start} className="tap-area px-6 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-base cursor-pointer">
+          <button
+            type="button"
+            data-timer-start
+            onClick={start}
+            disabled={startMs <= 0}
+            className="tap-area px-6 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-base cursor-pointer disabled:opacity-40 disabled:cursor-default"
+          >
             {done ? '다시 시작' : '시작'}
           </button>
         )}
@@ -263,6 +307,160 @@ function TimerCard({ now }: { now: number }) {
         </button>
       </div>
     </div>
+  );
+}
+
+const PART_NAME: Record<TimerPart, string> = { m: '분', s: '초' };
+const STEP_NAME: Record<TimerPart, string> = { m: '1분', s: '5초' };
+/** 분·초 칸 안 ↑↓ = 한 칸 (단축키가 아니라 칸 안 키 - 칸 손잡이 GridSplitHandle과 같은 꼴) */
+const ARROW_STEP: Record<string, 1 | -1 | undefined> = { ArrowUp: 1, ArrowDown: -1 };
+
+/** 분·초 위아래 ▲▼ - 도는 동안은 자리만 두고 숨긴다(숫자가 위아래로 움직이지 않게) */
+function StepButton({ part, dir, sec, shown, onSet }: { part: TimerPart; dir: 1 | -1; sec: number; shown: boolean; onSet: (sec: number) => void }) {
+  const label = `${STEP_NAME[part]} ${dir > 0 ? '더하기' : '빼기'}`;
+  return (
+    <button
+      type="button"
+      data-timer-step={`${part}${dir > 0 ? '+' : '-'}`}
+      onClick={() => onSet(stepTimer(sec, part, dir))}
+      tabIndex={shown ? undefined : -1}
+      aria-hidden={shown ? undefined : true}
+      className={`tap-area w-full min-w-[1.2em] px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 text-2xl sm:text-3xl leading-none cursor-pointer ${dir > 0 ? 'mb-2' : 'mt-2'} ${shown ? '' : 'invisible'}`}
+      aria-label={label}
+      title={label}
+    >
+      <Glyph e={dir > 0 ? '▲' : '▼'} />
+    </button>
+  );
+}
+
+/**
+ * 분 칸·초 칸 - 멈춘 동안 눌러서 적는다(누르면 숫자를 모두 골라 바로 덮어 쓴다, 휴대폰·전자칠판은 숫자 자판).
+ * Enter·다른 곳 누르기 = 정하기, ESC = 적던 것 버리기, ↑↓·마우스 휠 = 한 칸씩(분 1분·초 5초). 분을 두 자리 적으면 초 칸으로.
+ */
+function TimePart({
+  part,
+  sec,
+  editable,
+  onSet,
+  onFull,
+  inputRef,
+}: {
+  part: TimerPart;
+  sec: number;
+  editable: boolean;
+  onSet: (sec: number) => void;
+  onFull?: () => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
+}) {
+  const ownRef = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? ownRef;
+  // 적는 중인 글 (초점이 든 동안만 - 없으면 시간 그대로). ref에도 둔다 - 분 두 자리에서 초 칸으로 옮길 때
+  // blur가 같은 순간(다시 그리기 전)에 와서, 상태만 보면 마지막 글자 앞 글로 정해졌다.
+  const [draft, setDraftState] = useState<string | null>(null);
+  const draftRef = useRef<string | null>(null);
+  const setDraft = (v: string | null) => {
+    draftRef.current = v;
+    setDraftState(v);
+  };
+  const value = timerPartText(sec, part);
+  const text = draft ?? value;
+
+  const commit = () => {
+    const d = draftRef.current;
+    if (d === null) return;
+    setDraft(null);
+    onSet(timerFromInput(part, d, sec));
+  };
+  const step = (dir: 1 | -1) => {
+    const d = draftRef.current;
+    const base = d === null ? sec : timerFromInput(part, d, sec);
+    setDraft(null);
+    onSet(stepTimer(base, part, dir));
+  };
+
+  // ↑↓·휠로 바뀐 숫자도 모두 골라 둔다 - 이어 적으면 덮어 쓴다 (커서는 그린 뒤 곧바로 - 미루면 그새 친 글자와 어긋난다)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && editable && document.activeElement === el && draft === null) el.select();
+  }, [value, editable, draft, ref]);
+
+  // 마우스 휠 = 한 칸씩 - 판 스크롤·날짜 넘기기로 새지 않게 막는다 (React onWheel은 막을 수 없어 직접 듣는다)
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !editable) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // 마우스 한 칸(100px 안팎) = 한 번, 터치패드의 잔 움직임은 모아서
+      acc += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      if (Math.abs(acc) < 40) return;
+      stepRef.current(acc < 0 ? 1 : -1);
+      acc = 0;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [editable, ref]);
+
+  const name = PART_NAME[part];
+  return (
+    <input
+      ref={ref}
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      enterKeyHint="done"
+      autoComplete="off"
+      spellCheck={false}
+      data-timer-part={part}
+      aria-label={`타이머 ${name}`}
+      title={editable ? `눌러서 ${name}를 적거나 ▲▼·마우스 휠·↑↓ 키로 조절` : '멈춘 뒤 고칠 수 있습니다'}
+      readOnly={!editable}
+      tabIndex={editable ? undefined : -1}
+      value={text}
+      style={{ width: `${Math.max(part === 's' ? 2 : 1, text.length) + 0.25}ch` }}
+      className={`bg-transparent text-center tabular-nums font-black leading-none rounded-xl outline-none p-0 ${editable ? 'cursor-text hover:bg-white/10 focus:bg-white/15 focus:ring-4 focus:ring-amber-300' : 'cursor-default'}`}
+      // 처음 누르면 숫자를 모두 고른다 (그냥 두면 마우스를 뗄 때 고른 것이 풀리고 커서만 남는다)
+      onMouseDown={(e) => {
+        if (!editable || document.activeElement === e.currentTarget) return;
+        e.preventDefault();
+        e.currentTarget.focus();
+      }}
+      onFocus={(e) => {
+        if (editable) e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        if (!editable) return;
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+        setDraft(digits);
+        if (part === 'm' && digits.length === 2) onFull?.();
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (!editable) return;
+        const arrow = ARROW_STEP[e.key];
+        if (arrow) {
+          e.preventDefault();
+          e.stopPropagation();
+          step(arrow);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          // 버린 뒤 나간다 - blur의 정하기는 적던 글이 없어 아무것도 하지 않는다
+          setDraft(null);
+          e.currentTarget.blur();
+        }
+      }}
+    />
   );
 }
 

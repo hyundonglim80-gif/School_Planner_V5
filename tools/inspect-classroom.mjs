@@ -1,5 +1,6 @@
 // tools/inspect-classroom.mjs - P93-2 📺 교실 화면을 실제 크롬에서 본다.
 //   하루 수업 머리줄 📺 → 화면 가득한 판: 시계·지금 교시 한 줄·오늘 시간표(지금 교시 짚기)·📢 오늘 알림장(담임)·⏱ 타이머(고르기·시작·멈춤·끝나면 소리 세 번)·ESC 닫기·단축키 없이 단추로
+//   12-20 타이머 시간 직접 고치기: 분·초 칸 누르고 적기(분 두 자리 → 초 칸)·Enter·ESC(적던 것 버리기 - 판은 그대로)·▲▼·↑↓·마우스 휠·0:00이면 시작 꺼짐·도는 동안 못 고침
 //   학생이 봐도 되는 것만 - 판 안에 메모·일정 글이 없다.
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → npm run seed → node tools/inspect-classroom.mjs
@@ -94,6 +95,60 @@ try {
   r.check(await waitFor(async () => (await page.evaluate(() => window.__spAlarmSoundCount || 0)) - before === 3), '알림 소리 세 번');
   await page.locator(sel('timer-reset')).click();
   r.check((await left()) === '1:00' && !(await page.locator('[data-timer-done]').count()), '처음으로 = 고른 분');
+
+  r.section('⏱ 타이머 시간 직접 고치기');
+  const mIn = page.locator(sel('timer-part', 'm'));
+  const sIn = page.locator(sel('timer-part', 's'));
+  await mIn.click();
+  r.check(await mIn.evaluate((el) => el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length), '분 칸을 누르면 숫자를 모두 고른다');
+  await page.keyboard.type('12');
+  r.check(await sIn.evaluate((el) => el === document.activeElement), '분 두 자리 → 초 칸으로');
+  r.check((await left()) === '12:00', `분 12 (${await left()})`);
+  await page.keyboard.type('30');
+  await page.keyboard.press('Enter');
+  r.check((await left()) === '12:30', `초 30 + Enter (${await left()})`);
+  r.check(!(await sIn.evaluate((el) => el === document.activeElement)), 'Enter = 칸에서 나감');
+  await sIn.click();
+  await page.keyboard.type('75');
+  await page.locator(sel('classroom-timer')).click({ position: { x: 5, y: 5 } });
+  r.check((await left()) === '12:59', `초는 59까지, 바깥 누르기 = 정하기 (${await left()})`);
+  await mIn.click();
+  await page.keyboard.type('7');
+  await page.keyboard.press('Escape');
+  r.check((await left()) === '12:59' && (await board.count()) === 1, 'ESC = 적던 것 버리기 (판은 그대로)');
+  await mIn.click();
+  await page.keyboard.press('ArrowDown');
+  r.check((await left()) === '11:59', `분 칸 ↓ = 1분 (${await left()})`);
+  await sIn.click();
+  await page.keyboard.press('ArrowUp');
+  r.check((await left()) === '12:00', `초 칸 ↑ = 5초 눈금 (${await left()})`);
+  await page.locator(sel('timer-step', 's-')).click();
+  r.check((await left()) === '11:55', `초 ▼ = 5초 빼기 (${await left()})`);
+  await page.locator(sel('timer-step', 'm+')).click();
+  r.check((await left()) === '12:55', `분 ▲ = 1분 더하기 (${await left()})`);
+  await mIn.hover();
+  await page.mouse.wheel(0, -100);
+  r.check(await waitFor(async () => (await left()) === '13:55'), `분 칸 위 휠 올리기 = 1분 (${await left()})`);
+  await page.mouse.wheel(0, 100);
+  r.check(await waitFor(async () => (await left()) === '12:55'), `휠 내리기 = 1분 빼기 (${await left()})`);
+  await mIn.click();
+  await page.keyboard.type('0');
+  await sIn.click();
+  await page.keyboard.type('0');
+  await page.keyboard.press('Enter');
+  r.check((await left()) === '0:00' && (await page.locator(sel('timer-start')).isDisabled()), `0:00이면 시작 꺼짐 (${await left()})`);
+  await sIn.click();
+  await page.keyboard.type('20');
+  await page.keyboard.press('Enter');
+  await page.locator(sel('timer-start')).click();
+  await page.clock.runFor(5_000);
+  r.check(await waitFor(async () => (await left()) === '0:15'), `적은 0:20으로 시작 (${await left()})`);
+  r.check((await mIn.getAttribute('readonly')) !== null && !(await page.locator(sel('timer-step', 'm+')).isVisible()), '도는 동안은 못 고침 (▲▼ 숨김)');
+  await page.locator(sel('timer-pause')).click();
+  await page.locator(sel('timer-step', 'm+')).click();
+  r.check((await left()) === '1:15', `멈춘 자리에서 ▲ (${await left()})`);
+  await page.locator(sel('timer-reset')).click();
+  r.check((await left()) === '1:15', `처음으로 = 고친 시간 (${await left()})`);
 
   r.section('닫기');
   await page.keyboard.press('Escape');
