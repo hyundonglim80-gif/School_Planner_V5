@@ -9,6 +9,7 @@ import { isSuperAdmin } from '../../domain/admins';
 import { groupSp5Access, sp5Key, SP5_VIA_TEXT, sp5When, type Sp5Access } from '../../domain/sp5Access';
 import { BTN_DANGER, BTN_MAIN, BTN_SUB } from '../../ui/buttons';
 import { Glyph } from '../../ui/Icon';
+import { SP5_APPROVAL } from '../../domain/appSwitches';
 import { Section } from './parts';
 
 const errText = (e: unknown) => String((e as { code?: string })?.code || (e as Error)?.message || e);
@@ -16,7 +17,20 @@ const ROW = 'flex items-center gap-2 bg-slate-50 rounded-lg px-3 py-2 border bor
 const SMALL = 'px-2.5 py-1 shrink-0 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 const HEAD = 'text-xs font-bold text-slate-600 mt-3 mb-1.5';
 
+/** 승인 받기를 끈 동안(P102 domain/appSwitches SP5_APPROVAL)은 한 줄만 - 목록을 듣지 않는다(빼기를 눌러도 막히지 않고 그 사람 기기에 '거절' 알림만 가서) */
 export default function Sp5AccessSection() {
+  if (!SP5_APPROVAL)
+    return (
+      <Section id="sp5-access" title="🙋 SP5 사용 권한">
+        <p data-sp5-open className="text-xs text-slate-600">
+          지금은 승인 받기를 꺼 두어 <b>구글 계정이면 누구나</b> 곧바로 SP5를 씁니다(다시 켜면 전 목록이 그대로 돌아옵니다).
+        </p>
+      </Section>
+    );
+  return <Sp5AccessLists />;
+}
+
+function Sp5AccessLists() {
   const me = useSession((s) => s.user?.email) ?? '';
   const [list, setList] = useState<Sp5Access[] | null>(null);
   const [failed, setFailed] = useState('');

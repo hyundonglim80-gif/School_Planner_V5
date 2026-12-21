@@ -8,6 +8,7 @@ import { showErrorToast } from '../../app/toast';
 import { requestSp5 } from '../../data/sp5Access';
 import { useSession } from '../../data/session';
 import { openLite } from '../../app/appRoute';
+import { SPL5_ON } from '../../domain/appSwitches';
 import { SP5_LIMITS, sp5When } from '../../domain/sp5Access';
 import { BTN_MAIN, BTN_SUB } from '../../ui/buttons';
 import { logout } from './login';
@@ -103,12 +104,15 @@ export default function Sp5AccessScreen() {
             </button>
           </form>
         )}
-        <div data-sp5-gate-lite className="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          <p>승인을 기다리는 동안 SPL5를 쓸 수 있습니다 - 같은 화면이고, 자료는 이 기기에만 둡니다.</p>
-          <button type="button" data-open-lite onClick={openLite} className={`${BTN_SUB} mt-2 w-full cursor-pointer rounded-lg px-4 py-2 text-sm font-bold`}>
-            SPL5로 쓰기
-          </button>
-        </div>
+        {/* SPL5를 쉬는 동안(P102 domain/appSwitches SPL5_ON)은 없다 */}
+        {SPL5_ON && (
+          <div data-sp5-gate-lite className="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+            <p>승인을 기다리는 동안 SPL5를 쓸 수 있습니다 - 같은 화면이고, 자료는 이 기기에만 둡니다.</p>
+            <button type="button" data-open-lite onClick={openLite} className={`${BTN_SUB} mt-2 w-full cursor-pointer rounded-lg px-4 py-2 text-sm font-bold`}>
+              SPL5로 쓰기
+            </button>
+          </div>
+        )}
         <button
           type="button"
           data-sp5-logout

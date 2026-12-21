@@ -13,6 +13,7 @@ import { autoSignIn } from './data/emulator'
 import { useSession, watchSession } from './data/session'
 import { LITE } from './data/lite'
 import { hasLiteHandoff } from './app/liteHandoff'
+import { leaveClosedLite, LITE_CLOSED_HERE } from './app/appRoute'
 import { setMyHolidays, startHolidays } from './data/holidays'
 import { undoLast, watchUndoOwner } from './data/undo'
 import { setShortcutAction } from './app/keys'
@@ -66,8 +67,10 @@ listenWiped()
 // 앱으로 설치 - 서비스 워커 등록, 크롬의 설치 이벤트는 화면보다 먼저 올 수 있어 여기서 듣는다
 startInstall()
 
+// SPL5를 쉬는 동안(P102) SP5 사이트의 '/lite/'를 열면 그리지 않고 SP5로 넘긴다 (app/appRoute - 이 기기의 SPL5 자료는 그대로)
+if (LITE_CLOSED_HERE) void leaveClosedLite()
 // 그리기 오류: 바깥 경계(ErrorBoundary)가 흰 화면 대신 안내를 보이고, 잡은 오류는 onCaughtError로 알린다
-createRoot(document.getElementById('root')!, {
+else createRoot(document.getElementById('root')!, {
   onCaughtError: (error, info) => {
     console.error(error)
     reportReactError(error, info)

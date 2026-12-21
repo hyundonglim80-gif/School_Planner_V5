@@ -17,6 +17,10 @@ vi.mock('../../data/sp5Admin', () => ({
   grantSp5: api.grantSp5,
 }));
 
+// 판 스위치(P102) - 목록은 승인 받기를 켠 때, 끝 시험은 끈 때(지금 값)
+const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: false }));
+vi.mock('../../domain/appSwitches', () => sw);
+
 import { useSession } from '../../data/session';
 import Sp5AccessSection from './Sp5AccessSection';
 
@@ -28,6 +32,8 @@ const list: Sp5Access[] = [
 ];
 
 beforeEach(() => {
+  sw.SP5_APPROVAL = true;
+  api.push = null;
   api.decideSp5.mockReset().mockResolvedValue(undefined);
   api.grantSp5.mockReset().mockResolvedValue('made');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -88,5 +94,16 @@ describe("관리자 탭 'SP5 사용 권한' (P65)", () => {
     expect(api.grantSp5).not.toHaveBeenCalled();
     await give(' New@Example.com ');
     expect(api.grantSp5).toHaveBeenCalledWith('new@example.com', ME);
+  });
+});
+
+describe('승인 받기를 끈 동안 (P102 - 지금)', () => {
+  it('누구나 쓴다는 한 줄만 - 목록을 듣지 않고 승인·빼기 단추가 없다', () => {
+    sw.SP5_APPROVAL = false;
+    const { container } = render(<Sp5AccessSection />);
+    expect(container.querySelector('[data-sp5-open]')).toHaveTextContent('구글 계정이면 누구나');
+    expect(api.push).toBeNull();
+    expect(container.querySelector('[data-sp5-access-section]')).toBeNull();
+    expect(container.querySelector('[data-sp5-revoke], [data-sp5-approve], [data-sp5-grant]')).toBeNull();
   });
 });

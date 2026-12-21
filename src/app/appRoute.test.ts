@@ -2,9 +2,10 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { APP_ROUTE_KEY, LITE_PATH, openLite, SP5_LOGIN_PATH } from './appRoute';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_ROUTE_KEY, leaveLiteRoute, LITE_CLOSED_HERE, LITE_PATH, openLite, SP5_LOGIN_PATH, syncAppRoute } from './appRoute';
 import { LITE_WELCOME_KEY } from './liteWelcome';
+import { SPL5_ON } from '../domain/appSwitches';
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
@@ -111,5 +112,62 @@ describe("SP5 화면의 'SPL5로 쓰기' (openLite)", () => {
     expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('lite');
     expect(localStorage.getItem(LITE_WELCOME_KEY)).toBe('1');
     localStorage.clear();
+  });
+});
+
+// 스위치를 다시 켜면(domain/appSwitches SPL5_ON) 이 묶음은 건너뛴다
+describe.runIf(!SPL5_ON)('SPL5를 쉬는 동안 (P102 - 맨 위 주소가 늘 SP5)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  /** 서비스 워커 기억 캐시 흉내 - 있으면 그 값 */
+  const fakeCaches = (value: string | null) => {
+    const put = vi.fn(async () => {});
+    const open = vi.fn(async () => ({ match: async () => (value === null ? undefined : new Response(value)), put }));
+    vi.stubGlobal('caches', { has: async () => value !== null, open });
+    return { put, open };
+  };
+
+  it("이 기기 기억 'lite'를 'sp5'로 - 'sp5'·없음은 그대로", async () => {
+    localStorage.setItem(APP_ROUTE_KEY, 'lite');
+    await leaveLiteRoute();
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('sp5');
+    localStorage.removeItem(APP_ROUTE_KEY);
+    await leaveLiteRoute();
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBeNull();
+  });
+
+  it("서비스 워커 기억도 'lite'면 'sp5'로 (끊긴 채 열어도 '/lite/'로 넘기지 않게)", async () => {
+    const { put } = fakeCaches('lite');
+    await leaveLiteRoute();
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(await (put.mock.calls[0] as unknown as [string, Response])[1].text()).toBe('sp5');
+  });
+
+  it("서비스 워커 기억이 'sp5'면 쓰지 않고, 그 캐시가 없는 기기에는 만들지 않는다", async () => {
+    const a = fakeCaches('sp5');
+    await leaveLiteRoute();
+    expect(a.put).not.toHaveBeenCalled();
+    const b = fakeCaches(null);
+    await leaveLiteRoute();
+    expect(b.open).not.toHaveBeenCalled();
+  });
+
+  it('SP5를 열 때(syncAppRoute) 걷는다', async () => {
+    localStorage.setItem(APP_ROUTE_KEY, 'lite');
+    syncAppRoute();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('sp5');
+  });
+
+  it('SP5 앱 파일·부품 시험에서는 라이트 넘기기가 꺼져 있다 (라이트 운영 앱 파일만)', () => {
+    expect(LITE_CLOSED_HERE).toBe(false);
+  });
+
+  it("vite.config가 운영 SP5 앱 파일에 고르기 표시를 넣지 않는다 - 머리 스크립트는 표시가 없으면 아무것도 하지 않는다", () => {
+    expect(run({ meta: false, store: { [APP_ROUTE_KEY]: 'lite' } })).toEqual({ replaced: null, app: 'lite' });
+    expect(run({ meta: false })).toEqual({ replaced: null, app: null });
   });
 });

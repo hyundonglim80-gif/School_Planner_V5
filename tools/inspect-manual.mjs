@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, waitFor } from './lib/probe.mjs';
+import { SPL5_ON } from './lib/switches.mjs';
 
 const r = report();
 const undo = restorer();
@@ -963,7 +964,9 @@ try {
     r.check(await has(sel('help-category-view', 'tour')), '누르면 따라 하기 날들');
     r.check((await count(sel('help-topic'))) === 8, '준비 + 일곱 날 = 여덟 항목');
     await win('help', { topic: 'tour-start' });
-    r.check((await has(sel('help-link', 'lite'))) && (await has(sel('help-link', 'tour-day7'))), '연습장(SPL5)·연습 자료 지우기 연결');
+    // SPL5를 쉬는 동안(P102)은 연습장이 연습용 계정(크롬 프로필) - SPL5 연결 대신 그 글
+    const practice = SPL5_ON ? await has(sel('help-link', 'lite')) : ((await q(sel('help-window')).textContent()) ?? '').includes('연습용 프로필');
+    r.check(practice && (await has(sel('help-link', 'tour-day7'))), `연습장(${SPL5_ON ? 'SPL5' : '연습용 계정'})·연습 자료 지우기 연결`);
   });
 
   await topic('tour-day1', async () => {
