@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { SPL5_ON } from './src/domain/appSwitches.ts'
 
 // 개발 서버·미리 보기도 Hosting과 같은 보안 헤더를 낸다 - 크롬 점검이 그 헤더 아래에서 돈다(P22-6). 값은 firebase.json 한 곳.
 // `firebase serve`로는 볼 수 없다 - firebase.json 헤더를 내지 않았다(Cache-Control도, firebase-tools 15.34 - 11-06).
@@ -154,7 +155,8 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     ...(mode === 'lite' ? [liteHtml, liteCspMeta, ...(LITE_PAGES ? [] : [liteSiteHtml])] : []),
-    ...(mode === 'production' || (mode === 'emu' && process.env.SP5_ROUTE === '1') ? [routeMeta] : []),
+    // SPL5를 쉬는 동안(P101 src/domain/appSwitches SPL5_ON)은 넣지 않는다 - 맨 위 주소가 늘 SP5
+    ...(SPL5_ON && (mode === 'production' || (mode === 'emu' && process.env.SP5_ROUTE === '1')) ? [routeMeta] : []),
   ],
   // 서비스 워커가 이 판의 앱 파일을 미리 담을 목록 (public/sw.js precache - P8-3 오프라인 앱).
   // 점(.)으로 시작하는 기본 자리(.vite/)는 Firebase Hosting이 올리지 않아 맨 위에 둔다.

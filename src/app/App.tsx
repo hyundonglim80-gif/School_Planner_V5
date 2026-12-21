@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { useSession } from '../data/session';
 import { useIsAdmin } from '../data/admins';
 import { useSp5PendingWatch } from '../data/sp5Access';
+import { SP5_APPROVAL } from '../domain/appSwitches';
 import { useMirrorSync } from '../data/mirror/sync';
 import { useMySpacesWatch } from '../data/spaces';
 import LoginScreen from '../features/auth/LoginScreen';
@@ -33,7 +34,8 @@ export default function App() {
   const pending = useSession((s) => s.pending);
   // 관리자: 기다리는 SP5 사용 신청 - 늘면 안내 한 번, 수는 환경설정 관리자 탭 점 (P65)
   const admin = useIsAdmin();
-  useSp5PendingWatch(!!user && admin && !POPOUT, (n) => showToast(`🙋 SP5 사용 신청 ${n}건이 기다립니다 - 환경설정 › 관리자`, 6000));
+  //   승인 받기를 끈 동안(P101 SP5_APPROVAL)은 듣지 않는다 - 새 신청이 오지 않고, 남은 옛 신청으로 열 때마다 안내가 뜨지 않게
+  useSp5PendingWatch(SP5_APPROVAL && !!user && admin && !POPOUT, (n) => showToast(`🙋 SP5 사용 신청 ${n}건이 기다립니다 - 환경설정 › 관리자`, 6000));
   // 로그인한 동안 설정(글자 크기·단축키 …)을 계정과 맞춘다
   usePrefsSync(user?.uid);
   // 내 '초기화 설정'(P33-2) - '초기화'가 가는 값

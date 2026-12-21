@@ -5,7 +5,10 @@
 //   - SP5에 들어오면(승인된 계정 - data/session admit) 'sp5' · SP5 로그인·권한 화면의 'SPL5로 쓰기'는 'lite'.
 //   - '?sp5'로 열면 기억과 상관없이 SP5(로그인·권한 화면) - SPL5의 'SP5 로그인'. 권한이 있어 들어오면 그때부터 그 기기는 SP5.
 // index.html 머리 스크립트와 키 이름·경로가 같아야 한다(appRoute.test가 본다). 운영 SP5 앱 파일에서만 고른다(vite.config routeMeta).
+// SPL5를 쉬는 동안(P101 domain/appSwitches SPL5_ON - vite.config가 고르기 표시를 넣지 않는다)은 맨 위 주소가 늘 SP5:
+//   SP5는 열 때 'lite' 기억을 'sp5'로 바꾸고(서비스 워커 기억도 - 끊긴 채 열어도 '/lite/'로 넘기지 않게), '/lite/'를 연 라이트 앱 파일은 같은 일을 한 뒤 SP5로 넘긴다(LITE_CLOSED_HERE).
 import { LITE, LITE_PAGES } from '../data/lite';
+import { SPL5_ON } from '../domain/appSwitches';
 import { markLiteWelcomeDone } from './liteWelcome';
 
 /** 이 기기가 맨 위 주소에서 여는 앱 - 'sp5' | 'lite' */
@@ -62,8 +65,39 @@ function writeRouteCache(app: AppRoute) {
     });
 }
 
-/** 앱을 열 때 한 번 (install startInstall): 이 기기 기억을 서비스 워커 쪽에도 (머리 스크립트가 정한 것 - 그 스크립트는 넘기기 바빠 적지 않는다) */
+/** SP5 사이트 안 라이트 운영 앱 파일인데 SPL5를 쉰다 (P101) - 그리지 않고 SP5로 넘긴다(main). 개발 서버·점검(5176)·옛 깃허브 페이지 판은 그대로 SPL5 */
+export const LITE_CLOSED_HERE: boolean = LITE && !SPL5_ON && !LITE_PAGES && import.meta.env.PROD;
+
+/** SPL5를 쉬는 동안: 이 기기 기억·서비스 워커 기억이 'lite'면 'sp5'로 (다 적은 뒤 끝난다 - 그다음에 맨 위로 넘겨야 서비스 워커가 '/lite/'로 되돌리지 않는다) */
+export async function leaveLiteRoute(): Promise<void> {
+  try {
+    if (localStorage.getItem(APP_ROUTE_KEY) === 'lite') localStorage.setItem(APP_ROUTE_KEY, 'sp5');
+  } catch {
+    /* 사생활 보호 창 - 고르기 표시가 없어 맨 위는 어차피 SP5 */
+  }
+  try {
+    // 그 캐시가 없는 기기(SPL5를 쓴 적 없음)에는 만들지 않는다
+    if (typeof caches === 'undefined' || !(await caches.has(ROUTE_CACHE))) return;
+    const c = await caches.open(ROUTE_CACHE);
+    const hit = await c.match(ROUTE_KEY);
+    if (hit && (await hit.text()) === 'lite') await c.put(ROUTE_KEY, new Response('sp5'));
+  } catch {
+    /* 다음에 열 때 다시 */
+  }
+}
+
+/** '/lite/'를 연 라이트 앱 파일(LITE_CLOSED_HERE) - 기억을 바꾸고 맨 위 SP5로 (주소 뒤 ?·# 그대로). 이 기기의 SPL5 자료는 그대로 - SP5가 옮길지 묻는다(P89-2) */
+export async function leaveClosedLite(): Promise<void> {
+  await leaveLiteRoute();
+  window.location.replace('/' + window.location.search + window.location.hash);
+}
+
+/** 앱을 열 때 한 번 (install startInstall): 이 기기 기억을 서비스 워커 쪽에도 (머리 스크립트가 정한 것 - 그 스크립트는 넘기기 바빠 적지 않는다) · SPL5를 쉬면 'lite' 기억을 걷는다 */
 export function syncAppRoute() {
+  if (!SPL5_ON) {
+    void leaveLiteRoute();
+    return;
+  }
   let app: string | null = null;
   try {
     app = localStorage.getItem(APP_ROUTE_KEY);

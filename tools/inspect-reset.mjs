@@ -7,7 +7,7 @@
 //   2) SP5 🚪 탈퇴(P88-2) - 새 계정 + 친구 계정 · 내가 만든 그룹(친구가 구성원)·친구 그룹(내가 구성원, 내 글·친구 글)을 심고
 //      창에 내 그룹·사람 수 · '탈퇴'를 적어야 켜짐 · 함수가 '로그인 5분 지남'으로 거절하면 '구글 로그인 다시 하고 탈퇴' → 다시 로그인 → 탈퇴
 //      → 로그인 화면 + '탈퇴했습니다' · 서버에 내 것 0(개인 공간·내 그룹·친구 그룹의 내 칸·내 글·승인 기록·로그인 계정), 친구 것 그대로
-//      · 친구 화면에서 내 그룹이 사라진다 · 같은 메일로 다시 오면 SP5 승인 화면
+//      · 친구 화면에서 내 그룹이 사라진다 · 같은 메일로 다시 오면 SP5 승인 화면(승인 받기를 끈 동안은 새 사용자처럼 곧바로 - P101)
 //      함수는 함수 에뮬레이터 없이 - 앱이 부르는 함수 주소를 가로채 이 점검이 functions/index.js v5DeleteAccount.run을 돌린다(로그인 표는 Auth 에뮬레이터로 확인).
 //      functions/node_modules가 있어야 한다(npm ci --prefix functions) · SKIP_LEAVE=1이면 건너뛴다
 //   3) SPL5 - 이 기기 자료(본 저장소)를 지우고 다시 연다 · 구글 연결 기억은 남는다 · 같은 기기 다른 탭도 · '탈퇴할 것이 없다' 한 줄
@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulator, launch, newPage, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
 import { approveNewAccount } from './lib/sp5Emu.mjs';
+import { SP5_APPROVAL } from './lib/switches.mjs';
 
 const r = report();
 const undo = restorer();
@@ -325,9 +326,12 @@ async function leaveSection() {
   });
   // 탈퇴 뒤 다시 열린 화면은 지워진 계정으로 자동 로그인하다 실패한 로그인 화면이다 - 주소가 같아 goto는 다시 열지 않으므로 reload
   await m.page.reload();
-  const blocked = await waitFor(m.page.locator('[data-session="blocked"]'), 20000);
-  const sessionNow = blocked ? 'blocked' : await m.page.evaluate(() => [...document.querySelectorAll('[data-session]')].map((e) => e.getAttribute('data-session')).join(',') || '없음');
-  r.check(blocked, `같은 메일로 다시 오면 SP5 승인 화면 (새 사용자처럼 - ${sessionNow})`);
+  // 승인 받기를 끈 동안(P101 SP5_APPROVAL = false)은 새 사용자도 곧바로 껍데기 - 승인 기록을 지운 것은 위 서버 확인이 본다
+  const want = SP5_APPROVAL ? 'blocked' : 'signed-in';
+  const seen = await waitFor(m.page.locator(`[data-session="${want}"]`), 20000);
+  const sessionNow = seen ? want : await m.page.evaluate(() => [...document.querySelectorAll('[data-session]')].map((e) => e.getAttribute('data-session')).join(',') || '없음');
+  r.check(seen, `같은 메일로 다시 오면 새 사용자처럼 ${SP5_APPROVAL ? 'SP5 승인 화면' : '곧바로 (승인 받기를 끈 동안)'} - ${sessionNow}`);
+  if (!SP5_APPROVAL) await adminDb.doc(`spaces/u_${newUid}`).delete().catch(() => {});
   await adminAuth.deleteUser(newUid).catch(() => {});
   await Promise.all([m.ctx.close(), fr.ctx.close()]);
 }

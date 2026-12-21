@@ -18,7 +18,11 @@ import {
 import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, createUserWithEmailAndPassword,
 } from 'firebase/auth';
+import { readFileSync } from 'node:fs';
 import { approveNewAccount, ownerWrite } from './lib/sp5Emu.mjs';
+
+// 승인 받기 스위치 (P101 - firestore.rules sp5Open, src/domain/appSwitches SP5_APPROVAL): 켠 동안은 아래 SP5 묶음이 승인 흐름을, 끈 동안은 '누구나'를 본다
+const SP5_OPEN = /function sp5Open\(\) \{\s*return true;/.test(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'));
 
 let pass = 0;
 let fail = 0;
@@ -147,6 +151,7 @@ async function run() {
 // 새 계정은 승인 전에는 서버 자료를 쓰지 못하고, 신청·관리자 결정·메일로 주기·빼기가 모양대로만 된다.
 // P65 전에 들어온 기존 사용자(개인 공간만 있다)는 그대로 쓰고, 빠지면 막힌다. 계정 메일은 돌릴 때마다 새로(권한 문서가 남는다).
 async function runSp5({ D, X }) {
+  if (SP5_OPEN) return runSp5Open({ D });
   const DEV = D.auth.currentUser.email.toLowerCase();
   const tag = Date.now().toString(36);
   const access = (c, email) => doc(c.db, 'sp5Access', email);
@@ -260,6 +265,50 @@ async function runSp5({ D, X }) {
   await mustNot('메일 확인이 안 된 계정은 승인 문서가 있어도 개인 공간을 만들지 못한다', () => setDoc(doc(H.db, 'spaces', `u_${hUid}`), personalOf(hUid)));
 
   for (const c of [Y, Z, G, H]) await deleteApp(c.app).catch(() => {});
+}
+
+// 승인 받기를 끈 동안 (P101 - sp5Open() = true): 메일 확인된 계정이면 누구나 서버를 쓴다 · 뺀 사람도 · 메일 확인이 안 된 계정은 그대로 막힘 ·
+// 권한 문서·목록 자리는 그대로(남의 문서는 못 읽고 목록은 관리자만 - 다시 켜면 그대로 쓴다)
+async function runSp5Open({ D }) {
+  const DEV = D.auth.currentUser.email.toLowerCase();
+  const tag = Date.now().toString(36);
+  const access = (c, email) => doc(c.db, 'sp5Access', email);
+  const personalOf = (uid) => ({ kind: 'personal', name: '', ownerId: uid, members: { [uid]: 'owner' }, createdAt: Date.now(), updatedAt: Date.now(), v: 1 });
+  const memo = (text) => ({ kind: 'note', date: null, text, labelIds: [], order: 'a0', createdAt: Date.now(), authorId: 'rc', deletedAt: null, updatedAt: serverTimestamp(), v: 1 });
+
+  console.log('\n[SP5 사용 권한 - 승인 받기를 끈 동안] — 메일 확인된 계정이면 누구나 (P101)');
+  const Y = client('sp5OpenNew');
+  const yEmail = `rc-sp5o-${tag}@example.com`;
+  const yUid = await login(Y, yEmail, { approve: false });
+  await verifyEmail(Y, yUid);
+  const ys = `u_${yUid}`;
+  const yItem = doc(Y.db, 'spaces', ys, 'items', 'rc_yo');
+  await must('새 계정: 승인 없이 개인 공간을 만들고 항목을 쓰고 읽는다', async () => {
+    await setDoc(doc(Y.db, 'spaces', ys), personalOf(yUid));
+    await setDoc(yItem, memo('승인 없이 메모'));
+    if (!(await getDoc(yItem)).exists()) throw new Error('못 읽었다');
+  });
+  await must('새 계정: 승인 없이 공휴일을 읽는다', () => getDoc(doc(Y.db, 'holidays', '2026')));
+  await must('새 계정: 승인 없이 내 공간 설정을 읽는다', () => getDoc(doc(Y.db, 'spaces', ys, 'settings', 'common')));
+  await mustNot('새 계정: 권한 목록을 읽는다 (목록은 그대로 관리자만)', () => getDocs(collection(Y.db, 'sp5Access')));
+  await mustNot('새 계정: 남의 권한 문서를 읽는다', () => getDoc(access(Y, DEV)));
+  await mustNot('새 계정: 스스로 승인 문서를 만든다', () => setDoc(access(Y, yEmail), { email: yEmail, status: 'approved', via: 'admin', decidedBy: yEmail, decidedAt: serverTimestamp() }));
+  await mustNot('새 계정: 남의 개인 공간을 읽는다', () => getDoc(doc(Y.db, 'spaces', `u_${D.auth.currentUser.uid}`)));
+  await must('관리자는 권한 목록을 그대로 읽는다', () => getDocs(collection(D.db, 'sp5Access')));
+  await must('관리자가 메일로 권한을 주고 뺀다 (다시 켤 때를 위해 자리는 그대로)', async () => {
+    await setDoc(access(D, yEmail), { email: yEmail, status: 'approved', via: 'admin', decidedBy: DEV, decidedAt: serverTimestamp() });
+    await updateDoc(access(D, yEmail), { status: 'revoked', decidedBy: DEV, decidedAt: serverTimestamp() });
+  });
+  await must('끈 동안은 뺀 사람도 제 공간을 쓴다', () => getDoc(yItem));
+
+  console.log('\n[SP5 메일 확인 안 된 계정 - 승인 받기를 끈 동안] — 그대로 막힌다');
+  const H = client('sp5OpenUnverified');
+  const hEmail = `rc-sp5oh-${tag}@example.com`;
+  const hUid = await login(H, hEmail, { approve: false });
+  await mustNot('메일 확인이 안 된 계정은 개인 공간을 만들지 못한다', () => setDoc(doc(H.db, 'spaces', `u_${hUid}`), personalOf(hUid)));
+  await mustNot('메일 확인이 안 된 계정은 공휴일을 읽지 못한다', () => getDoc(doc(H.db, 'holidays', '2026')));
+
+  for (const c of [Y, H]) await deleteApp(c.app).catch(() => {});
 }
 
 // ─── V5: spaces · spaceInvites · v5alarms · v5Errors · v5Mail · 대화(P96에 걷음) ─

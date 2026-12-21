@@ -6,6 +6,9 @@ const api = vi.hoisted(() => ({ requestSp5: vi.fn(), logout: vi.fn(), openLite: 
 vi.mock('../../data/sp5Access', () => ({ requestSp5: api.requestSp5 }));
 vi.mock('./login', () => ({ logout: api.logout }));
 vi.mock('../../app/appRoute', () => ({ openLite: api.openLite, rememberApp: vi.fn() }));
+// 판 스위치(P101) - 이 화면은 승인 받기를 켠 때만 뜬다. 'SPL5로 쓰기'는 SPL5를 켠 때만
+const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: true }));
+vi.mock('../../domain/appSwitches', () => sw);
 
 import { useSession } from '../../data/session';
 import Sp5AccessScreen from './Sp5AccessScreen';
@@ -13,6 +16,7 @@ import Sp5AccessScreen from './Sp5AccessScreen';
 const who = { uid: 'u1', email: 'new@example.com', displayName: '새', photoURL: '' };
 
 beforeEach(() => {
+  sw.SPL5_ON = true;
   api.requestSp5.mockReset().mockResolvedValue(undefined);
   api.logout.mockReset();
   api.openLite.mockReset();
@@ -38,6 +42,16 @@ describe('SP5 사용 권한 화면 (P65)', () => {
     // 승인을 기다리는 동안 같은 사이트의 SPL5로 (P84 - 이 기기는 이제 맨 위 주소에서 SPL5)
     fireEvent.click(container.querySelector('[data-sp5-gate-lite] [data-open-lite]')!);
     expect(api.openLite).toHaveBeenCalledTimes(1);
+  });
+
+  it("SPL5를 쉬는 동안(P101)은 'SPL5로 쓰기'가 없다 - 신청·다른 계정은 그대로", () => {
+    sw.SPL5_ON = false;
+    useSession.setState({ loading: false, user: null, pending: who, gate: 'blocked', access: null });
+    const { container } = render(<Sp5AccessScreen />);
+    expect(container.querySelector('[data-sp5-gate-lite]')).toBeNull();
+    expect(container.querySelector('[data-open-lite]')).toBeNull();
+    expect(container.querySelector('[data-sp5-request]')).toBeInTheDocument();
+    expect(container.querySelector('[data-sp5-logout]')).toBeInTheDocument();
   });
 
   it('기다리는 동안은 상태만(다시 신청하지 않는다) · 거절·빠짐은 다시 신청할 수 있다', () => {

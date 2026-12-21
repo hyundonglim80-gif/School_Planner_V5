@@ -1,9 +1,22 @@
+import { useEffect, useState } from 'react';
 import { useGoogleLogin } from './login';
 import InstallBanner from '../../app/InstallBanner';
 import { openLite } from '../../app/appRoute';
+import { hasLiteMirror } from '../../data/liteMirror';
+import { SP5_APPROVAL, SPL5_ON } from '../../domain/appSwitches';
 
 export default function LoginScreen() {
   const { loginWithGoogle, signingIn } = useGoogleLogin();
+  // SPL5를 쉬는 동안(P101) - 이 기기에 SPL5로 쓰던 자료가 있으면 그대로 있다고 알린다(들어오면 '이 기기의 SPL5 자료' 창이 옮길지 묻는다 - P89-2)
+  const [liteData, setLiteData] = useState(false);
+  useEffect(() => {
+    if (SPL5_ON) return;
+    let live = true;
+    void hasLiteMirror().then((has) => live && setLiteData(has));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-bg-body p-4">
@@ -27,13 +40,24 @@ export default function LoginScreen() {
         {signingIn && (
           <p className="mt-4 text-sm text-slate-500">구글 로그인 창이 열립니다. 창이 안 보이면 팝업 차단을 확인해 주세요.</p>
         )}
-        {/* 같은 주소에서 고르기(P84) - SP5는 관리자가 승인한 계정만. 로그인 없이 쓰려면 같은 사이트의 SPL5('/lite/') */}
-        <p data-login-lite className="mt-8 text-sm text-slate-500">
-          SP5는 관리자가 승인한 계정으로 씁니다.{' '}
-          <button type="button" data-open-lite onClick={openLite} className="cursor-pointer font-bold text-primary underline">
-            로그인 없이 SPL5로 쓰기
-          </button>
-        </p>
+        {/* 같은 주소에서 고르기(P84) - SP5는 관리자가 승인한 계정만. 로그인 없이 쓰려면 같은 사이트의 SPL5('/lite/') · 스위치(P101 domain/appSwitches)를 따른다 */}
+        {(SP5_APPROVAL || SPL5_ON) && (
+          <p data-login-lite className="mt-8 text-sm text-slate-500">
+            {SP5_APPROVAL && 'SP5는 관리자가 승인한 계정으로 씁니다. '}
+            {SPL5_ON && (
+              <button type="button" data-open-lite onClick={openLite} className="cursor-pointer font-bold text-primary underline">
+                로그인 없이 SPL5로 쓰기
+              </button>
+            )}
+          </p>
+        )}
+        {liteData && (
+          <p data-login-lite-data className="mt-8 text-sm text-slate-500">
+            이 기기에 SPL5(라이트)로 쓰던 자료가 그대로 있습니다.
+            <br />
+            로그인하면 SP5로 옮길지 묻습니다.
+          </p>
+        )}
       </div>
       {/* 📱 앱으로 설치 · 카카오톡 같은 앱 안 브라우저면 크롬으로 열기 (P64 - 앱 안 브라우저는 구글 로그인을 막는다) */}
       <InstallBanner place="login" />

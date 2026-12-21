@@ -15,10 +15,14 @@
 //      맨 위 주소: 처음 오는 기기 = SPL5('/lite/' · 주소 뒤 # 그대로) · 기억 'sp5' = SP5 로그인 화면 → 'SPL5로 쓰기' · '?sp5' · 예전 SP5 기기(권한 기억 ok) = SP5 ·
 //      보안 규칙 위반 0·구글 로그인 도구 허락 · 설치 정보 = SP5 것 하나 · 서비스 워커 = 맨 위 하나(SPL5 파일·맨 위 문서 담기) · 다시 열면 서비스 워커가 곧바로 SPL5로(SP5 앱 파일 받지 않음) · 끊긴 채 맨 위·/lite/
 //      LITE_BUILT_SITE=주소면 그 주소를(만들지도 띄우지도 않는다 - 실제 사이트도 된다) · SKIP_BUILT=1이면 건너뛴다
+//      SPL5를 쉬는 동안(P101 src/domain/appSwitches SPL5_ON = false)은 6) 대신: 처음 오는 기기·옛 SPL5 기기(기억 'lite') = 맨 위 SP5 ·
+//      '/lite/'를 열면 SP5로 넘어간다(# 그대로 · 기억 'sp5') · 서비스 워커 기억이 'lite'여도 SP5로 돌아온다 · SPL5 자료가 있는 기기 = 로그인 화면 한 줄.
+//      1)~5)(라이트 개발 서버)는 그대로 돈다 - 다시 켤 때 라이트 앱이 그대로 되게.
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
+import { SPL5_ON } from './lib/switches.mjs';
 /** 수업 칸이 섰다 = 교시 카드 또는 시간표가 없는 날 한 줄 안내 (P93-7) */
 const LESSONS_SHOWN = '[data-lesson-card], [data-lessons-no-timetable]';
 
@@ -403,6 +407,7 @@ async function checkBuilt() {
     if (!(await up(BUILT_SITE, 30000))) return r.bad('SP5 미리 보기(4178)가 30초 안에 뜨지 않았다');
   }
   const origin = new URL(BUILT_SITE).origin;
+  if (!SPL5_ON) return checkBuiltClosed(origin);
   const C = await litePage(browser);
   const { page, ctx } = C;
   // 보안 규칙 위반을 모은다(그리기 전부터) · 구글 로그인 도구는 밖에 나가지 않게 빈 글로 대신 준다
@@ -555,4 +560,76 @@ async function checkBuilt() {
   r.check(await waitFor(E.page.locator(sel('login-google')), 30000), '예전 SP5 기기(승인된 계정 기억) = SP5');
   r.check((await E.page.evaluate(() => localStorage.getItem('sp5-app'))) === 'sp5', "이 기기 기억 'sp5'로 적는다");
   await E.ctx.close();
+}
+
+/** 6') SPL5를 쉬는 동안 (P101) - 맨 위 주소가 늘 SP5, '/lite/'·서비스 워커 기억 'lite'도 SP5로 */
+async function checkBuiltClosed(origin) {
+  r.section('SPL5를 쉬는 동안 - 맨 위 주소가 늘 SP5 · /lite/를 열어도 SP5로 (P101)');
+  const route = (page) => page.evaluate(async () => ((await caches.has('sp5-route')) ? ((await (await caches.open('sp5-route')).match('/__sp5-app'))?.text() ?? null) : null));
+  const memory = (page) => page.evaluate(() => localStorage.getItem('sp5-app'));
+  const csp = async (ctx) =>
+    ctx.addInitScript(() => {
+      window.__csp = [];
+      document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+
+  // 처음 오는 기기 = SP5 (예전에는 SPL5로 넘겼다)
+  const F = await newPage(browser);
+  await noAutoLogin(F.ctx);
+  await csp(F.ctx);
+  await F.page.goto(BUILT_SITE + `#/day/${DAY}`);
+  r.check(await waitFor(F.page.locator(sel('login-google')), 30000), '처음 오는 기기 = 맨 위에 SP5 로그인 화면');
+  r.check(new URL(F.page.url()).pathname === '/', `SPL5로 넘어가지 않는다 (${new URL(F.page.url()).pathname})`);
+  r.check((await F.page.locator(sel('open-lite')).count()) === 0, "'로그인 없이 SPL5로 쓰기'가 없다");
+  r.check((await F.page.evaluate(() => document.querySelector('meta[name="sp5-route"]'))) === null, '고르기 표시가 없다 (vite.config - 머리 스크립트가 아무것도 하지 않는다)');
+  r.check((await memory(F.page)) === null, `이 기기 기억을 적지 않는다 (${await memory(F.page)})`);
+  r.check((await F.page.evaluate(() => window.__csp)).length === 0, `보안 규칙 위반 0 (${(await F.page.evaluate(() => window.__csp)).join(' / ') || '없음'})`);
+  r.check(F.errors.length === 0, `처리하지 않은 오류 0 (${F.errors.join(' / ').slice(0, 300) || '없음'})`);
+  await F.ctx.close();
+
+  // 옛 SPL5 기기 - 기억 'lite' · 그 기기의 SPL5 자료(라이트 사본)
+  const G = await newPage(browser);
+  await noAutoLogin(G.ctx);
+  await G.ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('sp5-app', 'lite');
+    }
+  });
+  await G.page.goto(BUILT_SITE);
+  r.check(await waitFor(G.page.locator(sel('login-google')), 30000), "옛 SPL5 기기(기억 'lite') = 맨 위에 SP5 로그인 화면");
+  r.check(new URL(G.page.url()).pathname === '/', `넘어가지 않는다 (${new URL(G.page.url()).pathname})`);
+  r.check(await waitFor(async () => (await memory(G.page)) === 'sp5', 5000), `SP5가 기억을 'sp5'로 바꾼다 (${await memory(G.page)})`);
+  // '/lite/'를 곧바로 연다 (설치 앱·즐겨찾기) - 라이트 사본이 있는 기기로
+  await G.page.evaluate(() => new Promise((done) => { const q = indexedDB.open('sp5-mirror-lite'); q.onsuccess = () => { q.result.close(); done(); }; q.onerror = () => done(); }));
+  await G.page.evaluate(() => localStorage.setItem('sp5-app', 'lite'));
+  await G.page.goto(`${origin}/lite/#/month/2027-10`);
+  r.check(await waitFor(G.page.locator(sel('login-google')), 30000), "'/lite/'를 열면 SP5로 넘어간다");
+  const moved = new URL(G.page.url());
+  r.check(moved.pathname === '/' && moved.hash === '#/month/2027-10', `맨 위로 · 주소 뒤 # 그대로 (${moved.pathname}${moved.hash})`);
+  r.check((await memory(G.page)) === 'sp5', `기억 'sp5' (${await memory(G.page)})`);
+  r.check((await G.page.locator(sel('session', 'signed-in')).count()) === 0, 'SPL5 화면을 그리지 않는다');
+  r.check(await waitFor(G.page.locator(sel('login-lite-data')), 10000), "SPL5 자료가 있는 기기 = '그대로 있습니다 · 로그인하면 옮길지 묻습니다'");
+
+  // 서비스 워커 기억이 'lite'인 기기 (예전 SPL5 기기 - 맨 위 문서를 서비스 워커가 '/lite/'로 넘기던 것)
+  r.check(await waitFor(() => G.page.evaluate(() => !!navigator.serviceWorker?.controller), 20000), '서비스 워커가 맨 위를 맡는다');
+  await G.page.evaluate(async () => (await caches.open('sp5-route')).put('/__sp5-app', new Response('lite')));
+  const hops = [];
+  const hop = (f) => f === G.page.mainFrame() && hops.push(new URL(f.url()).pathname);
+  G.page.on('framenavigated', hop);
+  // 주소 뒤 #만 바꾸면 다시 열지 않는다 - 물음을 붙여 새로 연다
+  await G.page.goto(BUILT_SITE + '?sw=1#/week/2027-10-04');
+  r.check(await waitFor(G.page.locator(sel('login-google')), 30000), "서비스 워커 기억이 'lite'여도 SP5 로그인 화면으로 돌아온다");
+  const back = new URL(G.page.url());
+  r.check(back.pathname === '/' && back.search === '?sw=1' && back.hash === '#/week/2027-10-04', `끝은 맨 위 · 주소 뒤 ?·# 그대로 (${hops.join(' → ')} · ${back.search}${back.hash})`);
+  r.check(await waitFor(async () => (await route(G.page)) === 'sp5', 5000), `서비스 워커 기억도 'sp5'로 (${await route(G.page)})`);
+  G.page.off('framenavigated', hop);
+  // 한 번 더 - 이제 곧바로 맨 위
+  const again = [];
+  const hop2 = (f) => f === G.page.mainFrame() && again.push(new URL(f.url()).pathname);
+  G.page.on('framenavigated', hop2);
+  await G.page.goto(BUILT_SITE);
+  r.check(await waitFor(G.page.locator(sel('login-google')), 30000) && !again.includes('/lite/'), `다시 열면 '/lite/'를 거치지 않는다 (${again.join(' → ')})`);
+  r.check(G.errors.length === 0, `처리하지 않은 오류 0 (${G.errors.join(' / ').slice(0, 300) || '없음'})`);
+  await G.ctx.close();
 }

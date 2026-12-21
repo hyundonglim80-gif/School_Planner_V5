@@ -22,6 +22,9 @@ vi.mock('./sp5Access', () => ({
     return () => {};
   },
 }));
+// 판 스위치(P101) - 아래 시험은 승인 받기를 켠 때, 끝 묶음은 끈 때(지금 값)
+const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: false }));
+vi.mock('../domain/appSwitches', () => sw);
 const space = vi.hoisted(() => ({ ensurePersonalSpace: vi.fn() }));
 vi.mock('./space', () => ({ ensurePersonalSpace: space.ensurePersonalSpace, personalSpaceId: (uid: string) => `u_${uid}` }));
 
@@ -31,6 +34,7 @@ const fbUser = { uid: 'u1', email: 'new@example.com', displayName: '새', photoU
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
+  sw.SP5_APPROVAL = true;
   localStorage.clear();
   gate.checkSp5.mockReset();
   gate.watchMyAccess.mockReset();
@@ -163,5 +167,27 @@ describe('로그인 상태 문지기 - SP5 사용 권한 (P65)', () => {
     await flush();
     authCb.fn!(null);
     expect(useSession.getState()).toMatchObject({ loading: false, user: null, pending: null, gate: null, access: null });
+  });
+});
+
+describe('승인 받기를 끈 동안 (P101 - 지금)', () => {
+  it('구글로 들어오면 곧바로 들인다 - 권한 문서를 읽지도 듣지도 않고 개인 공간을 챙긴다', async () => {
+    sw.SP5_APPROVAL = false;
+    authCb.fn!(fbUser);
+    expect(useSession.getState()).toMatchObject({ loading: false, user: { uid: 'u1' }, pending: null, gate: null });
+    await flush();
+    expect(gate.checkSp5).not.toHaveBeenCalled();
+    expect(gate.watchMyAccess).not.toHaveBeenCalled();
+    expect(space.ensurePersonalSpace).toHaveBeenCalledWith('u1');
+    expect(localStorage.getItem('sp5-access:u1')).toBe('ok');
+  });
+
+  it('전에 막혔던 기기 기억이 있어도 들인다', async () => {
+    sw.SP5_APPROVAL = false;
+    localStorage.setItem('sp5-access:u1', 'blocked');
+    authCb.fn!(fbUser);
+    expect(useSession.getState()).toMatchObject({ user: { uid: 'u1' }, gate: null });
+    await flush();
+    expect(gate.checkSp5).not.toHaveBeenCalled();
   });
 });

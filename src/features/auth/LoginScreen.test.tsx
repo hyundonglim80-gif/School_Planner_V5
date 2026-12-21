@@ -16,8 +16,15 @@ vi.mock('firebase/auth', () => ({
   signOut: vi.fn(async () => {}),
 }));
 
+// 이 기기에 SPL5 자료가 있나 (P101 - 로그인 화면 한 줄)
+const lite = vi.hoisted(() => ({ has: false }));
+vi.mock('../../data/liteMirror', () => ({ hasLiteMirror: async () => lite.has }));
+
 // 두 번 누르면 앞의 요청이 취소되며 auth/cancelled-popup-request가 나고 둘 다 실패한다(V4).
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  lite.has = false;
+});
 
 const never = () => new Promise<never>(() => {});
 
@@ -57,5 +64,23 @@ describe('로그인 - 두 번 눌러도 한 번만 시작한다', () => {
     expect(document.querySelector('[data-toast]')).toBeNull();
     // 다시 누를 수 있어야 한다
     expect(screen.getByRole('button', { name: /Google|로그인 창/ })).not.toBeDisabled();
+  });
+});
+
+describe('SPL5를 쉬고 승인 받기를 끈 동안 (P101 - 지금)', () => {
+  it("'승인한 계정'·'로그인 없이 SPL5로 쓰기'가 없다", async () => {
+    render(<LoginScreen />);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('[data-login-lite]')).toBeNull();
+    expect(document.querySelector('[data-open-lite]')).toBeNull();
+    expect(document.querySelector('[data-login-lite-data]')).toBeNull();
+    expect(screen.queryByText(/승인한 계정/)).toBeNull();
+  });
+
+  it('이 기기에 SPL5 자료가 있으면 그대로 있고 들어오면 옮길지 묻는다고 알린다', async () => {
+    lite.has = true;
+    render(<LoginScreen />);
+    expect(await screen.findByText(/SPL5\(라이트\)로 쓰던 자료가 그대로 있습니다/)).toBeInTheDocument();
+    expect(document.querySelector('[data-login-lite-data]')?.textContent).toContain('로그인하면 SP5로 옮길지 묻습니다');
   });
 });
