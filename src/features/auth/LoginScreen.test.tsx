@@ -16,7 +16,7 @@ vi.mock('firebase/auth', () => ({
   signOut: vi.fn(async () => {}),
 }));
 
-// 이 기기에 SPL5 자료가 있나 (P101 - 로그인 화면 한 줄)
+// 이 기기에 SPL5 자료가 있나 (P102 - 로그인 화면 한 줄)
 const lite = vi.hoisted(() => ({ has: false }));
 vi.mock('../../data/liteMirror', () => ({ hasLiteMirror: async () => lite.has }));
 
@@ -67,7 +67,7 @@ describe('로그인 - 두 번 눌러도 한 번만 시작한다', () => {
   });
 });
 
-describe('SPL5를 쉬고 승인 받기를 끈 동안 (P101 - 지금)', () => {
+describe('SPL5를 쉬고 승인 받기를 끈 동안 (P102 - 지금)', () => {
   it("'승인한 계정'·'로그인 없이 SPL5로 쓰기'가 없다", async () => {
     render(<LoginScreen />);
     await new Promise((r) => setTimeout(r, 0));

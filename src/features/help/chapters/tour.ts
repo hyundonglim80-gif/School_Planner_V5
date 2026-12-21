@@ -4,7 +4,7 @@
 //   자세한 것은 기능 주제로 [[주제|이름]] 연결 - 여기서는 '무엇부터, 어떤 차례로'만. 단추·자리를 바꾸면 그 기능 주제와 이 장을 함께 고친다.
 //   연습용 가상 명렬표 = domain/practiceRoster (둘째 날 '받기' 단추 `download`).
 import type { HelpCategory } from '../types';
-// 판 스위치(P101) - SPL5를 쉬는 동안은 SPL5 대신 연습용 계정(크롬 프로필)으로 연습한다. 다시 켜면 옛 글이 그대로 돌아온다
+// 판 스위치(P102) - SPL5를 쉬는 동안은 SPL5 대신 연습용 계정(크롬 프로필)으로 연습한다. 다시 켜면 옛 글이 그대로 돌아온다
 import { SP5_APPROVAL, SPL5_ON } from '../../../domain/appSwitches';
 
 const tour: HelpCategory = {

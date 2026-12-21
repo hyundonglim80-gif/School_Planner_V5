@@ -15,7 +15,7 @@
 //      맨 위 주소: 처음 오는 기기 = SPL5('/lite/' · 주소 뒤 # 그대로) · 기억 'sp5' = SP5 로그인 화면 → 'SPL5로 쓰기' · '?sp5' · 예전 SP5 기기(권한 기억 ok) = SP5 ·
 //      보안 규칙 위반 0·구글 로그인 도구 허락 · 설치 정보 = SP5 것 하나 · 서비스 워커 = 맨 위 하나(SPL5 파일·맨 위 문서 담기) · 다시 열면 서비스 워커가 곧바로 SPL5로(SP5 앱 파일 받지 않음) · 끊긴 채 맨 위·/lite/
 //      LITE_BUILT_SITE=주소면 그 주소를(만들지도 띄우지도 않는다 - 실제 사이트도 된다) · SKIP_BUILT=1이면 건너뛴다
-//      SPL5를 쉬는 동안(P101 src/domain/appSwitches SPL5_ON = false)은 6) 대신: 처음 오는 기기·옛 SPL5 기기(기억 'lite') = 맨 위 SP5 ·
+//      SPL5를 쉬는 동안(P102 src/domain/appSwitches SPL5_ON = false)은 6) 대신: 처음 오는 기기·옛 SPL5 기기(기억 'lite') = 맨 위 SP5 ·
 //      '/lite/'를 열면 SP5로 넘어간다(# 그대로 · 기억 'sp5') · 서비스 워커 기억이 'lite'여도 SP5로 돌아온다 · SPL5 자료가 있는 기기 = 로그인 화면 한 줄.
 //      1)~5)(라이트 개발 서버)는 그대로 돈다 - 다시 켤 때 라이트 앱이 그대로 되게.
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
@@ -562,9 +562,9 @@ async function checkBuilt() {
   await E.ctx.close();
 }
 
-/** 6') SPL5를 쉬는 동안 (P101) - 맨 위 주소가 늘 SP5, '/lite/'·서비스 워커 기억 'lite'도 SP5로 */
+/** 6') SPL5를 쉬는 동안 (P102) - 맨 위 주소가 늘 SP5, '/lite/'·서비스 워커 기억 'lite'도 SP5로 */
 async function checkBuiltClosed(origin) {
-  r.section('SPL5를 쉬는 동안 - 맨 위 주소가 늘 SP5 · /lite/를 열어도 SP5로 (P101)');
+  r.section('SPL5를 쉬는 동안 - 맨 위 주소가 늘 SP5 · /lite/를 열어도 SP5로 (P102)');
   const route = (page) => page.evaluate(async () => ((await caches.has('sp5-route')) ? ((await (await caches.open('sp5-route')).match('/__sp5-app'))?.text() ?? null) : null));
   const memory = (page) => page.evaluate(() => localStorage.getItem('sp5-app'));
   const csp = async (ctx) =>

@@ -155,7 +155,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     ...(mode === 'lite' ? [liteHtml, liteCspMeta, ...(LITE_PAGES ? [] : [liteSiteHtml])] : []),
-    // SPL5를 쉬는 동안(P101 src/domain/appSwitches SPL5_ON)은 넣지 않는다 - 맨 위 주소가 늘 SP5
+    // SPL5를 쉬는 동안(P102 src/domain/appSwitches SPL5_ON)은 넣지 않는다 - 맨 위 주소가 늘 SP5
     ...(SPL5_ON && (mode === 'production' || (mode === 'emu' && process.env.SP5_ROUTE === '1')) ? [routeMeta] : []),
   ],
   // 서비스 워커가 이 판의 앱 파일을 미리 담을 목록 (public/sw.js precache - P8-3 오프라인 앱).

@@ -22,7 +22,7 @@ vi.mock('./sp5Access', () => ({
     return () => {};
   },
 }));
-// 판 스위치(P101) - 아래 시험은 승인 받기를 켠 때, 끝 묶음은 끈 때(지금 값)
+// 판 스위치(P102) - 아래 시험은 승인 받기를 켠 때, 끝 묶음은 끈 때(지금 값)
 const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: false }));
 vi.mock('../domain/appSwitches', () => sw);
 const space = vi.hoisted(() => ({ ensurePersonalSpace: vi.fn() }));
@@ -170,7 +170,7 @@ describe('로그인 상태 문지기 - SP5 사용 권한 (P65)', () => {
   });
 });
 
-describe('승인 받기를 끈 동안 (P101 - 지금)', () => {
+describe('승인 받기를 끈 동안 (P102 - 지금)', () => {
   it('구글로 들어오면 곧바로 들인다 - 권한 문서를 읽지도 듣지도 않고 개인 공간을 챙긴다', async () => {
     sw.SP5_APPROVAL = false;
     authCb.fn!(fbUser);

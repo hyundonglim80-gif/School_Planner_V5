@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ requestSp5: vi.fn(), logout: vi.fn(), openLite: 
 vi.mock('../../data/sp5Access', () => ({ requestSp5: api.requestSp5 }));
 vi.mock('./login', () => ({ logout: api.logout }));
 vi.mock('../../app/appRoute', () => ({ openLite: api.openLite, rememberApp: vi.fn() }));
-// 판 스위치(P101) - 이 화면은 승인 받기를 켠 때만 뜬다. 'SPL5로 쓰기'는 SPL5를 켠 때만
+// 판 스위치(P102) - 이 화면은 승인 받기를 켠 때만 뜬다. 'SPL5로 쓰기'는 SPL5를 켠 때만
 const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: true }));
 vi.mock('../../domain/appSwitches', () => sw);
 
@@ -44,7 +44,7 @@ describe('SP5 사용 권한 화면 (P65)', () => {
     expect(api.openLite).toHaveBeenCalledTimes(1);
   });
 
-  it("SPL5를 쉬는 동안(P101)은 'SPL5로 쓰기'가 없다 - 신청·다른 계정은 그대로", () => {
+  it("SPL5를 쉬는 동안(P102)은 'SPL5로 쓰기'가 없다 - 신청·다른 계정은 그대로", () => {
     sw.SPL5_ON = false;
     useSession.setState({ loading: false, user: null, pending: who, gate: 'blocked', access: null });
     const { container } = render(<Sp5AccessScreen />);

@@ -1,7 +1,7 @@
 // 설명서 1장 - 시작하기 (V4 lib/helpTopics.ts에서 옮겨 V5로 고침 - P9-1). 글의 꾸밈·자리표는 ../topics.ts 머리말.
 // 머리줄·⋮·계정 칸 자리는 docs/MENU.md 3장 - 자리를 바꾸면 이 장도 같은 커밋에서 고친다.
 import type { HelpCategory } from '../types';
-// 판 스위치(P101) - SPL5를 쉬거나 승인 받기를 끈 동안의 글. 다시 켜면 옛 글이 그대로 돌아온다
+// 판 스위치(P102) - SPL5를 쉬거나 승인 받기를 끈 동안의 글. 다시 켜면 옛 글이 그대로 돌아온다
 import { SP5_APPROVAL, SPL5_ON } from '../../../domain/appSwitches';
 
 const start: HelpCategory = {

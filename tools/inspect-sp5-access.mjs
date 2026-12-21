@@ -1,6 +1,6 @@
 // P65 SP5 사용 권한 흐름을 크롬으로: 승인 없는 새 계정 = 권한 화면 → 신청 → 관리자(?as=5) 안내·탭 점·승인 → 새 계정 화면이 저절로 열림 →
 //   빼기 → 쓰던 화면이 곧바로 '⛔ SP5 사용 승인이 거절되었습니다' 권한 화면(P90) · 다시 열어도 '빠짐' · seed 계정은 그대로 · 기다리는 동안 이 기기에 신청 메일(P89-8 'sp5-asked' - SPL5 계정 칸 '승인됐는지 확인'), 들어오면 걷음. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
-//   승인 받기를 끈 동안(P101 src/domain/appSwitches SP5_APPROVAL = false)은 '누구나': 새 계정이 곧바로 껍데기 · 개인 공간 · 권한 문서를 쓰지 않음 ·
+//   승인 받기를 끈 동안(P102 src/domain/appSwitches SP5_APPROVAL = false)은 '누구나': 새 계정이 곧바로 껍데기 · 개인 공간 · 권한 문서를 쓰지 않음 ·
 //   관리자 탭은 한 줄 · 로그인 화면에 '승인한 계정'·'SPL5로 쓰기'가 없다(SPL5_ON = false) · 이 기기에 SPL5 자료가 있으면 그렇다는 한 줄. 다시 켜면 위 승인 흐름을 본다.
 //   npm run emu · npm run seed · npm run dev:emu 뒤에 node tools/inspect-sp5-access.mjs
 import { emulatorAdmin, launch, newPage, open, report, SITE, sel, waitFor } from './lib/probe.mjs';
@@ -34,10 +34,10 @@ try {
 r.done();
 process.exit(r.fail ? 1 : 0);
 
-/** 승인 받기를 끈 동안 (P101) */
+/** 승인 받기를 끈 동안 (P102) */
 async function checkOpen() {
   const admin = emulatorAdmin();
-  r.section('승인 받기를 끈 동안 - 새 계정이 곧바로 (P101)');
+  r.section('승인 받기를 끈 동안 - 새 계정이 곧바로 (P102)');
   const n = await newPage(browser);
   await n.page.goto(`${SITE}?as=${who}#/day/2026-11-30`);
   r.check(await waitFor(n.page.locator(sel('session', 'signed-in')), 20000), '승인 없는 새 계정이 곧바로 껍데기');
@@ -50,7 +50,7 @@ async function checkOpen() {
   await shot(n.page, 'sp5-open-new.png');
   await n.ctx.close();
 
-  r.section('관리자 탭 - 누구나 쓴다는 한 줄 (P101)');
+  r.section('관리자 탭 - 누구나 쓴다는 한 줄 (P102)');
   const d = await newPage(browser);
   await open(d.page, '#/day/2026-11-30', { as: 5 });
   await d.page.waitForTimeout(1500);
@@ -62,7 +62,7 @@ async function checkOpen() {
   r.check(d.errors.length === 0, `관리자 화면 오류 없음 ${d.errors.join(' | ')}`);
   await d.ctx.close();
 
-  r.section('로그인 화면 (P101)');
+  r.section('로그인 화면 (P102)');
   const l = await newPage(browser);
   // 연습용 서버 계정으로 저절로 들어가지 않게 로그인 서버를 막는다 (inspect-lite noAutoLogin과 같게)
   for (const host of ['127.0.0.1', 'localhost']) await l.ctx.route(`http://${host}:9099/**`, (route) => route.abort());

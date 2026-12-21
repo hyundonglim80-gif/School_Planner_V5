@@ -129,7 +129,7 @@ export const lostApproval = (prev: Sp5Status | undefined, now: Sp5Access | null)
  * '승인을 거절했을 때 사용자 화면에 알림') 곧바로 권한 화면 '⛔ SP5 사용 승인이 거절되었습니다'로 바꾼다 - 다음에 열 때까지 기다리지 않는다.
  */
 function startGate(su: SessionUser): () => void {
-  // 승인 받기를 끈 동안(P101 domain/appSwitches SP5_APPROVAL - 규칙 sp5Open)은 곧바로 들인다: 권한 문서를 읽지도 듣지도 쓰지도 않는다.
+  // 승인 받기를 끈 동안(P102 domain/appSwitches SP5_APPROVAL - 규칙 sp5Open)은 곧바로 들인다: 권한 문서를 읽지도 듣지도 쓰지도 않는다.
   //   ('기존 사용자' 문서도 올리지 않는다 - 다시 켜면 개인 공간이 있어 규칙이 기존 사용자로 본다)
   if (!SP5_APPROVAL) {
     admit(su);

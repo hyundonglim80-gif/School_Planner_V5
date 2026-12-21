@@ -3,7 +3,7 @@ import { SP5_APPROVAL, SPL5_ON } from './appSwitches';
 import rules from '../../firestore.rules?raw';
 import viteConfig from '../../vite.config.ts?raw';
 
-describe('판 스위치 (P101)', () => {
+describe('판 스위치 (P102)', () => {
   it('규칙 sp5Open()이 승인 받기 스위치와 맞다 - 화면만 열고 규칙이 막거나, 규칙만 열고 화면이 권한 화면을 띄우지 않게', () => {
     const block = rules.match(/function sp5Open\(\) \{([\s\S]*?)\n {4}\}/);
     expect(block).not.toBeNull();

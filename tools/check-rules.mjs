@@ -21,7 +21,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { approveNewAccount, ownerWrite } from './lib/sp5Emu.mjs';
 
-// 승인 받기 스위치 (P101 - firestore.rules sp5Open, src/domain/appSwitches SP5_APPROVAL): 켠 동안은 아래 SP5 묶음이 승인 흐름을, 끈 동안은 '누구나'를 본다
+// 승인 받기 스위치 (P102 - firestore.rules sp5Open, src/domain/appSwitches SP5_APPROVAL): 켠 동안은 아래 SP5 묶음이 승인 흐름을, 끈 동안은 '누구나'를 본다
 const SP5_OPEN = /function sp5Open\(\) \{\s*return true;/.test(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'));
 
 let pass = 0;
@@ -267,7 +267,7 @@ async function runSp5({ D, X }) {
   for (const c of [Y, Z, G, H]) await deleteApp(c.app).catch(() => {});
 }
 
-// 승인 받기를 끈 동안 (P101 - sp5Open() = true): 메일 확인된 계정이면 누구나 서버를 쓴다 · 뺀 사람도 · 메일 확인이 안 된 계정은 그대로 막힘 ·
+// 승인 받기를 끈 동안 (P102 - sp5Open() = true): 메일 확인된 계정이면 누구나 서버를 쓴다 · 뺀 사람도 · 메일 확인이 안 된 계정은 그대로 막힘 ·
 // 권한 문서·목록 자리는 그대로(남의 문서는 못 읽고 목록은 관리자만 - 다시 켜면 그대로 쓴다)
 async function runSp5Open({ D }) {
   const DEV = D.auth.currentUser.email.toLowerCase();
@@ -276,7 +276,7 @@ async function runSp5Open({ D }) {
   const personalOf = (uid) => ({ kind: 'personal', name: '', ownerId: uid, members: { [uid]: 'owner' }, createdAt: Date.now(), updatedAt: Date.now(), v: 1 });
   const memo = (text) => ({ kind: 'note', date: null, text, labelIds: [], order: 'a0', createdAt: Date.now(), authorId: 'rc', deletedAt: null, updatedAt: serverTimestamp(), v: 1 });
 
-  console.log('\n[SP5 사용 권한 - 승인 받기를 끈 동안] — 메일 확인된 계정이면 누구나 (P101)');
+  console.log('\n[SP5 사용 권한 - 승인 받기를 끈 동안] — 메일 확인된 계정이면 누구나 (P102)');
   const Y = client('sp5OpenNew');
   const yEmail = `rc-sp5o-${tag}@example.com`;
   const yUid = await login(Y, yEmail, { approve: false });

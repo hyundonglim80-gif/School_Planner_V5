@@ -116,7 +116,7 @@ describe("SP5 화면의 'SPL5로 쓰기' (openLite)", () => {
 });
 
 // 스위치를 다시 켜면(domain/appSwitches SPL5_ON) 이 묶음은 건너뛴다
-describe.runIf(!SPL5_ON)('SPL5를 쉬는 동안 (P101 - 맨 위 주소가 늘 SP5)', () => {
+describe.runIf(!SPL5_ON)('SPL5를 쉬는 동안 (P102 - 맨 위 주소가 늘 SP5)', () => {
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllGlobals();

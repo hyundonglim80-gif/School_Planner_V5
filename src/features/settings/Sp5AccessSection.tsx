@@ -17,7 +17,7 @@ const ROW = 'flex items-center gap-2 bg-slate-50 rounded-lg px-3 py-2 border bor
 const SMALL = 'px-2.5 py-1 shrink-0 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40';
 const HEAD = 'text-xs font-bold text-slate-600 mt-3 mb-1.5';
 
-/** 승인 받기를 끈 동안(P101 domain/appSwitches SP5_APPROVAL)은 한 줄만 - 목록을 듣지 않는다(빼기를 눌러도 막히지 않고 그 사람 기기에 '거절' 알림만 가서) */
+/** 승인 받기를 끈 동안(P102 domain/appSwitches SP5_APPROVAL)은 한 줄만 - 목록을 듣지 않는다(빼기를 눌러도 막히지 않고 그 사람 기기에 '거절' 알림만 가서) */
 export default function Sp5AccessSection() {
   if (!SP5_APPROVAL)
     return (

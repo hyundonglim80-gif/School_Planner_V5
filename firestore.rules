@@ -60,7 +60,7 @@ service cloud.firestore {
     function sp5Existing() {
       return signedIn() && exists(/databases/$(database)/documents/spaces/$('u_' + request.auth.uid));
     }
-    // 승인 받기 스위치 (P101 - 12-21 사용자 '현재는 모두 sp5를 관리자의 허가 없이 사용할 수 있게해줘'): true = 메일 확인된 계정이면 누구나 SP5
+    // 승인 받기 스위치 (P102 - 12-21 사용자 '현재는 모두 sp5를 관리자의 허가 없이 사용할 수 있게해줘'): true = 메일 확인된 계정이면 누구나 SP5
     //   (권한 문서를 읽지 않는다 - 승인·거절·빼기를 보지 않는다). 승인 받기를 다시 켜려면 false로 -
     //   src/domain/appSwitches.ts SP5_APPROVAL과 함께(sp5Open = !SP5_APPROVAL, appSwitches.test가 본다). 그동안 들어온 사람은 개인 공간이 있어 기존 사용자로 남는다.
     function sp5Open() {

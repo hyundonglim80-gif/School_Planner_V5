@@ -60,7 +60,7 @@ describe('관리자 계정 (P33-1 · P84-2)', () => {
     // isSuper를 쓰는 곳은 isAdmin 안 한 곳 + hasSp5 맨 앞(P65 - 서버 읽기 없이 곧바로) + 관리자 목록·처음 설정 기록 쓰기·지우기 셋(P84-2·P86)
     //   + 새 사용자 처음 설정 쓰기(P86 - 슈퍼 관리자 설정을 따른다)뿐 (공휴일·그 밖의 관리자 문서·나이스 키·오류 기록은 isAdmin)
     expect(rules.match(/isSuper\(\)/g)).toHaveLength(7);
-    // hasSp5 맨 앞 = 승인 받기 스위치(P101 sp5Open - 서버 읽기 없이) 다음 슈퍼
+    // hasSp5 맨 앞 = 승인 받기 스위치(P102 sp5Open - 서버 읽기 없이) 다음 슈퍼
     expect(rules).toMatch(/function hasSp5\(\) \{\s*return \(sp5Open\(\) && verifiedEmail\(\)\)\s*\|\| isSuper\(\)/);
     expect(rules).toMatch(/allow delete: if \(docId in \['admins', 'initialSettings'\] && isSuper\(\)\)/);
     expect(rules).toMatch(/\(docId == 'admins' && isSuper\(\) && \(/);

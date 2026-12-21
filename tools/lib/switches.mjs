@@ -1,4 +1,4 @@
-// 판 스위치 (P101 - src/domain/appSwitches.ts)를 점검이 읽는다: 켠 때와 끈 때 볼 것이 다르다(inspect-sp5-access·inspect-lite·inspect-reset).
+// 판 스위치 (P102 - src/domain/appSwitches.ts)를 점검이 읽는다: 켠 때와 끈 때 볼 것이 다르다(inspect-sp5-access·inspect-lite·inspect-reset).
 //   스위치를 다시 켜면 점검도 저절로 옛 흐름(승인·SPL5)을 본다 - 그 갈래를 지우지 않는다.
 import { readFileSync } from 'node:fs';
 

@@ -104,7 +104,7 @@ export default function Sp5AccessScreen() {
             </button>
           </form>
         )}
-        {/* SPL5를 쉬는 동안(P101 domain/appSwitches SPL5_ON)은 없다 */}
+        {/* SPL5를 쉬는 동안(P102 domain/appSwitches SPL5_ON)은 없다 */}
         {SPL5_ON && (
           <div data-sp5-gate-lite className="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
             <p>승인을 기다리는 동안 SPL5를 쓸 수 있습니다 - 같은 화면이고, 자료는 이 기기에만 둡니다.</p>
