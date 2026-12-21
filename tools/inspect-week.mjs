@@ -3,6 +3,7 @@
 //   2) 일정 칩: 기간 '(k/n)', 라벨 칩 = 완료(문서 하나·그날만), 글 = 오른쪽 일정 칸, ✕ = 지운 표시 + 되돌리기, + = 그날 새 일정 칸,
 //      🔗 n = 연결된 데이터, 카드 빈 곳 = 그날 하루 화면, Ctrl = 여러 개 고르기. 오늘 카드에는 이월로 따라오는 일정(↪).
 //      P104: 끝낸 일정은 카드 아래로(차례 값은 그대로) · 일정 줄 = 한 줄 목록(긴 글 …), ▶ = 그 줄만 펴기(일정 칸은 열지 않는다, 이 기기에 남는다).
+//      P106: 끝낸 것 앞 '▼ 완료 n' 줄 = 모든 요일 칸의 끝낸 일정 접기·펴기(하루 일정 칸과 같은 값 - 이 기기에, 서버 쓰기 없음).
 //   3) 📝 n = 그날 기록 창(하루 화면으로 가지 않는다) - '+ 추가' = 같은 기록 칸.
 //   4) 🕰️ 작년 이맘때: 작년 학년도 같은 주 이름, 작년 같은 요일 항목, 올해 있는 것은 '올해 있음', 고르기·모두 고르기 →
 //      📥 올해로 가져오기 = 그날 새 항목(글·라벨·표만 - 첨부·링크는 빼고) → 되돌리기, 켜 둔 것은 이 기기에 남는다.
@@ -68,6 +69,7 @@ try {
   await page.evaluate(() => {
     localStorage.removeItem('sp5-last-year');
     localStorage.removeItem('sp5-entry-open');
+    localStorage.removeItem('sp5-event-done-fold');
   });
   await page.reload();
   await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
@@ -158,6 +160,31 @@ try {
   r.check(await waitFor(async () => (await chip('insp_wkd2').getAttribute('data-week-event-open')) === '1', 8000), '편 줄은 이 기기에 남는다 (새로고침 뒤에도)');
   await chip('insp_wkd2').locator(sel('week-event-expand')).click();
   r.check(await waitFor(async () => (await chip('insp_wkd2').getAttribute('data-week-event-open')) === '0'), '▼ = 다시 한 줄로');
+
+  r.section('완료 줄 접기 (P106)');
+  const monFold = mon.locator(sel('week-done-fold', '2026-10-05'));
+  const order = () => mon.locator('[data-week-event], [data-week-done-fold]').evaluateAll((els) => els.map((e) => e.dataset.weekEvent ?? 'fold').filter((id) => id === 'fold' || id.startsWith('insp_wkd')).join(','));
+  r.check((await monFold.getAttribute('data-week-done-folded')) === '0' && (await order()) === 'insp_wkd2,fold,insp_wkd1', `끝낸 것 앞에 완료 줄 (${await order()})`);
+  const tue = day('2026-10-06');
+  r.check((await tue.locator(sel('week-event', 'insp_wk1')).count()) === 1 && (await tue.locator(sel('week-done-fold')).count()) === 1, '다른 요일(끝낸 상담)도 완료 줄');
+  const writesBefore = (await read('insp_wkd1'))?.updatedAt?.toMillis?.();
+  await monFold.click();
+  r.check(await waitFor(async () => (await chip('insp_wkd1').count()) === 0), '완료 줄 누르기 = 끝낸 일정 접기');
+  r.check((await chip('insp_wkd2').count()) === 1 && (await tue.locator(sel('week-event', 'insp_wk1')).count()) === 0, '끝내지 않은 것은 그대로 · 다른 요일 끝낸 것도 함께 접힘');
+  r.check(!hashOf(page).startsWith('#/day'), '줄 누르기는 그날 하루 화면으로 가지 않는다');
+  r.check((await mon.locator(sel('week-done-fold')).getAttribute('data-week-done-folded')) === '1' && (await mon.locator(sel('week-done-fold')).getAttribute('data-week-done-count')) === '1', '접힌 줄 = 완료 1');
+  await page.reload();
+  await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
+  r.check(await waitFor(async () => (await chip('insp_wkd2').count()) === 1, 8000), '새로고침');
+  r.check((await chip('insp_wkd1').count()) === 0, '접은 것은 이 기기에 남는다');
+  await page.goto(page.url().replace(/#.*$/, '#/day/2026-10-05'));
+  r.check(await waitFor(page.locator(sel('event-done-fold', 'closed')), 8000), '하루 화면 일정 칸도 접혀 있다 (같은 값)');
+  await page.goBack();
+  await waitFor(day('2026-10-05'), 8000);
+  await waitFor(mon.locator(sel('week-done-fold')), 8000);
+  await mon.locator(sel('week-done-fold')).click();
+  r.check(await waitFor(async () => (await chip('insp_wkd1').count()) === 1), '다시 누르면 편다');
+  r.check((await read('insp_wkd1'))?.updatedAt?.toMillis?.() === writesBefore, '접기·펴기는 서버에 쓰지 않는다');
 
   r.section('📝 그날 기록');
   await day('2026-10-07').locator(sel('week-notes')).click();

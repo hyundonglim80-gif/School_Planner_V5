@@ -31,6 +31,7 @@ import { openLinkViewer } from '../links/open';
 import { openDayNotes } from '../notes/open';
 import { useProgressMarks } from '../progress/useProgress';
 import WeekDayCard from './WeekDayCard';
+import { useEventDoneFold } from '../day/dayView';
 import { gcalListOn } from '../../domain/gcalShow';
 import { useGcalShown } from '../gcal/gcalView';
 
@@ -159,8 +160,10 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
   const sidOf = (ev: ItemDoc) => spaceOf(ev)?.sid ?? sid;
 
   // ─── 일정 ───
-  // Shift 범위는 보이는 차례로 - 요일 칸은 끝낸 일정을 아래로 그린다 (P104 WeekDayCard)
-  const visiblePicks = (shown: readonly string[]): EventPick[] => shown.flatMap((d) => doneLast(eventsOf(d), d).map((ev) => ({ id: ev.id, day: d })));
+  // Shift 범위는 보이는 차례로 - 요일 칸은 끝낸 일정을 아래로 그리고(P104), 완료 줄을 접으면 숨긴다(P106 WeekDayCard)
+  const doneFolded = useEventDoneFold((s) => s.folded);
+  const visiblePicks = (shown: readonly string[]): EventPick[] =>
+    shown.flatMap((d) => (doneFolded ? eventsOf(d).filter((ev) => !doneOnDay(ev, d)) : doneLast(eventsOf(d), d)).map((ev) => ({ id: ev.id, day: d })));
   const eventClick = (ev: ItemDoc, day: string, shown: readonly string[], e: ReactMouseEvent) => {
     const p = { id: ev.id, day };
     const space = spaceOf(ev);
