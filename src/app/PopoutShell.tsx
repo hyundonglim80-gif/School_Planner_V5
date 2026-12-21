@@ -8,7 +8,9 @@
 //   - 브라우저 ✕로 닫을 때 저장 안 한 글·서버가 아직 받지 않은 저장이 있으면 브라우저가 묻는다(쓰던 글은 보관에도 남는다 - data/drafts).
 //   - 큰 창(Shell)의 일 가운데 쓰기에 따라오는 것만 여기서도 한다: 구글 캘린더 보내기(저장한 일정)·Claude 요청 표시.
 //     알림·이월 표시·자동 백업·휴지통 비우기는 큰 창이 한다(두 번 하지 않게).
-import { useCallback, useEffect, useState } from 'react';
+//   - 📺 교실 화면(P101 - 주소 ?popout={"id":"classroom"}, 창 목록 창이 아니다): 창 대신 교실 화면 판을 창 가득 바탕으로 그린다.
+//     판의 ✕·ESC = 이 새 창 닫기 · 🎯 자리표는 이 안 오른쪽 분할 칸(새 창을 넓히지 않는다 - 교실 TV 전체 화면) · 자리는 전체 화면이 아닐 때만 남긴다.
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import GoogleLoginPrompt from '../features/auth/GoogleLoginPrompt';
 import { APP_NAME, LITE } from '../data/lite';
 import { PopoutServerRunners } from './ServerRunners';
@@ -29,9 +31,16 @@ import { pressInThisWindow } from './pressShortcuts';
 import './windowList';
 import { anyWindowUnsaved, closeSplitWindows, getWindowDef, openWindow, useWindows } from './windows';
 import { Glyph } from '../ui/Icon';
+import { CLASSROOM_POPOUT } from '../features/classroom/open';
+import { lazyWithReload } from './lazyWithReload';
+
+// 교실 화면 판은 그 새 창에서만 받는다 (다른 새 창의 조각에 끼지 않게)
+const ClassroomScreen = lazyWithReload(() => import('../features/classroom/ClassroomScreen'));
 
 export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   const def = getWindowDef(spec.id);
+  // 📺 교실 화면 새 창 (P101) - 창 대신 판을 바탕으로
+  const board = spec.id === CLASSROOM_POPOUT;
   const [root, setRoot] = useState<number | null>(null);
   const rootOpen = useWindows((s) => root !== null && s.windows.some((w) => w.key === root));
 
@@ -58,18 +67,27 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
 
   // 연 창이 같은 창을 다시 열면 여기서(그 창을 앞으로 · 가리키는 것을 바꾼다)
   // 큰 창의 단추 대신 누르기 키(P28-3)가 이 창 안의 단추를 눌러 달라고 하면 여기서 누른다
-  usePopupBridge(useCallback((id: string, params: unknown) => void openWindow(id, params, { here: true }), []), undefined, pressInThisWindow);
+  // (교실 화면처럼 창 목록에 없는 것은 이미 이 창이 그리고 있다 - 앞으로 오기는 연 창이 한다)
+  usePopupBridge(
+    useCallback((id: string, params: unknown) => {
+      if (getWindowDef(id)) openWindow(id, params, { here: true });
+    }, []),
+    undefined,
+    pressInThisWindow,
+  );
 
   // 오른쪽 분할 칸 (P43) - 서면 새 창을 넓힌다 · 폭은 이 새 창 안에서만(경계선 - 기억하지 않는다, 두 번 누르면 반)
   const splitOpen = useSidePopups((s) => s.order.length > 0);
-  const grown = useSplitWindowSize(splitOpen);
+  // 교실 화면은 넓히지 않는다 - 교실 TV에 전체 화면으로 두고 쓴다(판이 자리표만큼 비킨다)
+  const grown = useSplitWindowSize(splitOpen && !board);
   const [splitPx, setSplitPx] = useState<number | null>(null);
   useEffect(() => {
     document.documentElement.style.setProperty('--right-column-w', splitPx ? `${splitPx}px` : SPLIT_DEFAULT_WIDTH);
   }, [splitPx]);
 
   // 넓힌 동안의 크기는 다음에 열 자리로 남기지 않는다
-  useEffect(() => rememberPopupRect(spec.id, grown), [spec.id, grown]);
+  // 교실 화면은 전체 화면인 동안도 남기지 않는다 - 다음에 그 모니터의 창 자리로 열고 전체 화면은 다시 누른다
+  useEffect(() => rememberPopupRect(spec.id, () => grown() || (board && !!document.fullscreenElement)), [spec.id, grown, board]);
   // 화면 옮기기는 연 창으로 (이 창에는 화면이 없다)
   useEffect(
     () =>
@@ -80,8 +98,8 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   );
 
   useEffect(() => {
-    document.title = def ? `${def.icon} ${def.title} - ${APP_NAME}` : APP_NAME;
-  }, [def]);
+    document.title = board ? `📺 교실 화면 - ${APP_NAME}` : def ? `${def.icon} ${def.title} - ${APP_NAME}` : APP_NAME;
+  }, [def, board]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => handleAppKeyDown(e, POPOUT_KEYS);
@@ -91,7 +109,7 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
   // 저장 안 한 칸 · 서버가 아직 받지 않은 저장(P14-6 ■1)이 있으면 브라우저 ✕ 전에 묻는다
   usePendingWritesGuard(anyWindowUnsaved);
 
-  if (!def) {
+  if (!def && !board) {
     return (
       <div data-popout-missing className="min-h-screen bg-bg-body p-6 text-sm text-slate-500">
         이 창을 열 수 없습니다. 창을 닫고 오른쪽 칸에서 다시 옮겨 주세요.
@@ -102,6 +120,11 @@ export default function PopoutShell({ spec }: { spec: PopoutSpec }) {
     <div data-popout={spec.id} className="min-h-screen bg-bg-body text-slate-900">
       {/* 📴 끊겨 저장을 기다림 (P14-6 ■1) - 창 위에 */}
       <PendingWritesBanner floating />
+      {board && (
+        <Suspense fallback={<p className="p-6 text-slate-500">불러오는 중…</p>}>
+          <ClassroomScreen popout />
+        </Suspense>
+      )}
       <WindowHost />
       {/* 팝업창 안 설명서의 '처음 안내 다시 보기' (P97) - 저절로 열지는 않는다 */}
       <FirstGuideHost />

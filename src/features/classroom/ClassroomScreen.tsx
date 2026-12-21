@@ -2,10 +2,13 @@
 //   학생이 봐도 되는 것만(PLAN 5장 'P93 정한 것' ⓔ): 시계 · 지금 교시와 남은 시간 · 오늘 시간표(교시·과목) · ⏱️ 수업 타이머 ·
 //   📢 오늘 알림장(담임 - 내일 준비물을 함께 본다) · 🎯 발표자 뽑기로 가기. 메모·일정·학생 특이사항·출결 이름은 없다.
 //   ESC·✕ = 닫기(사진·뽑기 크게 보기처럼 이 판만), 전체 화면 = 브라우저 전체 화면(교실 TV). 타이머는 이 판이 열린 동안만 돈다.
+//   PC는 브라우저 새 창(P101 - popout, app/PopoutShell이 그린다): ESC·✕ = 그 새 창 닫기 · 🎯 = 그 새 창 안에 자리표(크게 보기도 그 창 - 교실 TV),
+//   자리표가 열린 동안 판은 그 칸만큼 비키고 ESC는 자리표가 받는다(닫으면 판 그대로 - 타이머도).
 //   타이머 시간 직접 고치기(12-20 사용자): 멈춘 동안 분·초 숫자를 눌러 적거나, 위아래 ▲▼·마우스 휠·↑↓ 키로 조절한다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLayer } from '../../app/history';
+import { useWindows } from '../../app/windows';
 import { useCommonSettings } from '../../app/prefs';
 import { playAlarmChime } from '../../app/sound';
 import { useDocs } from '../../data/select';
@@ -28,6 +31,7 @@ import { periodLabel, periodRangeLabel, periodStateAt, timesOf } from '../../dom
 import { useBodyScrollLock } from '../../ui/useBodyScrollLock';
 import { useToday } from '../../ui/useToday';
 import { useVisualViewport } from '../../ui/useVisualViewport';
+import { useFillRight } from '../../ui/sideColumn';
 import { Glyph } from '../../ui/Icon';
 import { useHolidayName } from '../../data/holidays';
 import { openSeating } from '../seating/open';
@@ -55,24 +59,34 @@ const BOARD_COLORS = {
 const CARD = 'rounded-xl bg-white/10 border border-white/10 p-4 sm:p-5';
 const BTN = 'tap-area px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default';
 
-export default function ClassroomScreen() {
-  useBodyScrollLock(true);
-  const vv = useVisualViewport(true);
-  const zIndex = useModalLayer(true, closeClassroom);
+/** 새 창의 판을 닫기 = 그 새 창 닫기 */
+const closeWindowItself = () => window.close();
+
+/** popout = 브라우저 새 창에 창 가득 (P101 - 판은 그 창의 바탕, 그 안에서 연 자리표가 위에 선다) */
+export default function ClassroomScreen({ popout = false }: { popout?: boolean }) {
+  useBodyScrollLock(!popout);
+  const vv = useVisualViewport(!popout);
+  const close = popout ? closeWindowItself : closeClassroom;
+  const zIndex = useModalLayer(!popout, close);
+  // 새 창 안에서 연 자리표(오른쪽 분할 칸)만큼 비킨다
+  const fillRight = useFillRight();
 
   // ESC는 이 판만 닫는다 - 앱 키 처리(window 거품 단계)보다 먼저 받아 멈춘다 (발표자 뽑기 크게 보기와 같다)
   // 타이머 분·초 칸에 적는 중이면 그 칸이 받는다(적던 것 버리기 - TimePart)
+  // 새 창 안에 자리표가 열려 있으면 그것이 받는다(크게 보기 → 자리표 차례로 닫는다 - 판은 남는다)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (e.target instanceof HTMLElement && e.target.closest('[data-timer-part]')) return;
+      if (popout && useWindows.getState().windows.length > 0) return;
       e.stopPropagation();
       e.preventDefault();
-      closeClassroom();
+      if (popout) closeWindowItself();
+      else closeClassroom();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+  }, [popout]);
 
   // 1초마다 - 시계와 타이머 (판이 열린 동안만)
   const [now, setNow] = useState(() => Date.now());
@@ -106,13 +120,13 @@ export default function ClassroomScreen() {
   const d = new Date(now);
   const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-  return createPortal(
+  const board = (
     <div
-      role="dialog"
+      role={popout ? 'main' : 'dialog'}
       aria-label="교실 화면"
-      data-classroom
-      className="fixed inset-0 flex flex-col gap-4 p-4 sm:p-6 overflow-y-auto"
-      style={{ ...BOARD_COLORS, left: vv.left, top: vv.top, width: vv.width, height: vv.height, zIndex }}
+      data-classroom={popout ? 'popout' : 'overlay'}
+      className="@container fixed inset-0 flex flex-col gap-4 p-4 sm:p-6 overflow-y-auto"
+      style={popout ? { ...BOARD_COLORS, right: fillRight } : { ...BOARD_COLORS, left: vv.left, top: vv.top, width: vv.width, height: vv.height, zIndex }}
     >
       <div className="flex items-center gap-2 shrink-0">
         <span className="text-lg sm:text-xl font-black">
@@ -122,12 +136,20 @@ export default function ClassroomScreen() {
         <button type="button" data-classroom-full={full ? 'on' : 'off'} onClick={toggleFull} className={`${BTN} text-sm`}>
           {full ? '전체 화면 끄기' : '전체 화면'}
         </button>
-        <button type="button" data-classroom-close onClick={closeClassroom} className={`${BTN} text-sm w-10`} title="닫기 (ESC)" aria-label="교실 화면 닫기">
+        <button
+          type="button"
+          data-classroom-close
+          onClick={close}
+          className={`${BTN} text-sm w-10`}
+          title={popout ? '이 창 닫기 (ESC)' : '닫기 (ESC)'}
+          aria-label="교실 화면 닫기"
+        >
           ✕
         </button>
       </div>
 
-      <div className="flex-1 grid gap-4 lg:grid-cols-[3fr_2fr] min-h-0">
+      {/* 두 줄·글자 크기는 창이 아니라 판 폭으로 - 새 창 안에 자리표가 서면 판이 좁아진다 (P101) */}
+      <div className="flex-1 grid gap-4 @min-[64rem]:grid-cols-[3fr_2fr] min-h-0">
         <div className="flex flex-col gap-4 min-w-0">
           <NowCard clock={clock} now={now} />
           <TimerCard now={now} />
@@ -139,6 +161,8 @@ export default function ClassroomScreen() {
             type="button"
             data-classroom-draw
             onClick={() => {
+              // 새 창은 그 창 안에 (판은 그대로 - 크게 보기가 교실 TV에 뜬다), 화면을 덮는 판은 닫고 자리표로
+              if (popout) return openSeating({ draw: true }, { here: true });
               closeClassroom();
               openSeating({ draw: true });
             }}
@@ -149,9 +173,10 @@ export default function ClassroomScreen() {
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  // 새 창은 그 창의 바탕 그대로(그 안에서 연 자리표·크게 보기가 위에 선다), 화면을 덮는 판은 body 위에
+  return popout ? board : createPortal(board, document.body);
 }
 
 /** 오늘 수업 칸과 교시 - 지금 한 줄·시간표가 함께 쓴다 */
@@ -174,7 +199,7 @@ function NowCard({ clock, now }: { clock: string; now: number }) {
       <div className="text-lg sm:text-2xl font-bold text-white/70">
         {monthDayLabel(today)} ({DAY_NAMES[weekdayOf(today)]})
       </div>
-      <div data-classroom-clock className="font-black leading-none tabular-nums" style={{ fontSize: 'clamp(64px, 14vw, 200px)' }}>
+      <div data-classroom-clock className="font-black leading-none tabular-nums" style={{ fontSize: 'clamp(64px, 14cqw, 200px)' }}>
         {clock}
       </div>
       {line && (
@@ -248,7 +273,7 @@ function TimerCard({ now }: { now: number }) {
         data-timer-left={timerText(remaining)}
         data-timer-done={done ? '1' : undefined}
         className={`grid grid-cols-[auto_auto_auto] items-center justify-items-center font-black leading-none tabular-nums ${done ? 'text-rose-300' : running ? 'text-white' : 'text-white/80'}`}
-        style={{ fontSize: 'clamp(56px, 10vw, 160px)' }}
+        style={{ fontSize: 'clamp(56px, 10cqw, 160px)' }}
         aria-live="polite"
       >
         <StepButton part="m" dir={1} sec={shown} shown={editable} onSet={pick} />

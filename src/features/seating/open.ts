@@ -17,9 +17,10 @@ export interface SeatingParams {
   at?: number;
 }
 
-export function openSeating(params: Omit<SeatingParams, 'at'> = {}) {
+/** here = 이 창 안에 (📺 교실 화면 새 창의 🎯 - 그 새 창 안에서 연다, 창 위치가 팝업창이어도 또 새 창을 띄우지 않는다) */
+export function openSeating(params: Omit<SeatingParams, 'at'> = {}, opts: { here?: boolean } = {}) {
   if (!getWindowDef(SEATING_WINDOW)) return showToast('🚧 아직 V5로 옮기지 않은 기능입니다.');
-  openWindow(SEATING_WINDOW, { ...params, at: Date.now() });
+  openWindow(SEATING_WINDOW, { ...params, at: Date.now() }, opts);
 }
 
 /** 껍데기에서 한 번 - 단축키 '자리표'·'발표자 뽑기 (자리표)' */
