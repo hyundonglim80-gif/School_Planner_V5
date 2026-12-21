@@ -1,6 +1,6 @@
 // 하루 화면의 메모 칸 (V4 features/day/DayJournal.tsx '기록' 칸 - P10-3부터 '메모' 하나, 그 날짜 링크가 있는 메모).
 //
-// - 머리줄 `▼ 📝 메모 N [+ 추가] 📊 🏷️ ……… ⚙️` (일정 칸과 같은 배치 - V4 사용자 결정). ⚙️ = 메모 라벨 관리.
+// - 머리줄 `▼ 📝 메모 N [+ 추가] 📊 🏷️ ……… (⇅)` (일정 칸과 같은 배치 - V4 사용자 결정). 끝 ⚙️(메모 라벨 관리)는 P103(12-21 사용자 요청)에 걷었다 - ⋮ 라벨 관리.
 //   + 추가 = 그 날짜 링크 하나로 새 메모(P10-3 2g). 옛 '+ 메모'(날짜 없는 메모 - V4 UX-AUDIT C2)는 뺐다(사용자 의견 2i).
 // - 카드: 메모 화면과 같은 카드(features/notes/EntryCard). 휴대폰 2열, 본문 폭에 따라 3·4열(가로 우선으로 나눠 담는다).
 //   PC 카드 ▲▼는 카드 왼쪽 테두리 밖으로 12px 나간다(#202) - 스크롤 칸에 바로 든 곳(한눈에 메모 칸)은 edgeRoom으로 카드 줄 왼쪽에 그만큼 여백.
@@ -10,7 +10,6 @@
 //   칩 줄은 **접힌 채** 시작하고 머리줄 🏷️로 편다(사용자 의견 2h - 편 상태도 이 기기에 기억). 접혀 있어도 고른 라벨은 그대로 걸러 🏷️에 그 수를 보인다.
 import { useEffect, useState } from 'react';
 import { addEscapeAction } from '../../app/keys';
-import { openWindow } from '../../app/windows';
 import { isCardCollapsed } from '../../domain/entryCollapse';
 import { EMPTY_FILTER, isEmptyFilter, isOtherKey, labelPath, matchLabels, otherParentOf, pruneFilter } from '../../domain/labelTree';
 import { itemLabels, useLabelTree, useMirrorStatus } from '../../data/select';
@@ -103,7 +102,7 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
   return (
     <section data-day-journal={date} {...reorderAttr} className="flex flex-col gap-4">
       <div className={DAY_PANEL}>
-        {/* 머리줄: ▼ 📝 메모 N [+ 추가] 📊 🏷️ ……… ⚙️ */}
+        {/* 머리줄: ▼ 📝 메모 N [+ 추가] 📊 🏷️ ……… (⇅) */}
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${DAY_PANEL_HEAD}`}>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -189,17 +188,7 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
           <div className="ml-auto flex items-center gap-1 shrink-0">
             {/* 휴대폰 카드 ▲▼ '⇅ 누를 때만'(P59-1)이면 ⇅ */}
             {reorderButton}
-            <button
-              type="button"
-              data-journal-labels-settings
-              {...shortcutTarget('labels')}
-              onClick={() => openWindow('labels', { tab: 'note' })}
-              className="tap-area w-7 h-7 flex items-center justify-center rounded-lg text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-              title="메모 라벨 설정"
-              aria-label="메모 라벨 설정"
-            >
-              <Glyph e="⚙" />
-            </button>
+            {/* 끝 ⚙️(메모 라벨)는 P103(12-21 사용자 '더보기 메뉴에 다 있는 기능')에 걷었다 - ⋮ 🏷️ 라벨 관리 */}
           </div>
         </div>
       </div>

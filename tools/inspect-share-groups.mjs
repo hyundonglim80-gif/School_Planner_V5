@@ -100,8 +100,12 @@ try {
   await A.page.reload();
   await A.page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
   r.check(await waitFor(viewing(A.page, `u_${uidA}`), 8000), '고른 공간은 이 기기에 남는다 (다시 열어도 개인)');
-  await A.page.locator(sel('space-chip-manage')).click();
-  r.check(await waitFor(A.page.locator(sel('groups-window')), 5000), '칩 끝 ⚙️ = 공유 그룹 창');
+  await A.page.locator(sel('space-chip-settings')).click();
+  r.check(await waitFor(A.page.locator(sel('settings-window')), 5000), '칩 끝 ⚙️ = 환경설정 (P103)');
+  await A.page.evaluate(() => window.sp5.closeAllWindows());
+  await A.page.locator(sel('more-menu')).click();
+  await A.page.locator(sel('menu-item', 'group')).click();
+  r.check(await waitFor(A.page.locator(sel('groups-window')), 5000), '⋮ 👥 공유 그룹 관리 = 공유 그룹 창 (P103)');
   await A.page.evaluate(() => window.sp5.closeAllWindows());
   // 메모 화면(둘째 줄이 없다)은 머리줄 📂 드롭다운 그대로 - 고른 공간은 화면을 오가도 하나
   await A.page.evaluate(() => (location.hash = '#/memo'));

@@ -239,12 +239,13 @@ registerWindow<PrintParams | undefined>({
   load: () => import('../features/print/PrintWindow'),
 });
 
-// 👥 공유 그룹 (P8-4) - 계정 칸·공간 고르기 끝 '그룹 관리…', 단축키 'group'(창 목록 id라 저절로 열린다)
+// 👥 공유 그룹 (P8-4) - 계정 칸·공간 고르기 끝 '그룹 관리…'·⋮ '설정' 구역(P103 - 옛 둘째 줄 공간 칩 끝 ⚙️), 단축키 'group'(창 목록 id라 저절로 열린다)
 // SPL5(라이트 - P66-2): 공유 그룹은 서버 기능이라 창을 등록하지 않는다(단축키로도 열리지 않는다)
 if (!LITE) registerWindow({
   id: 'group',
   title: '공유 그룹',
   icon: '👥',
+  menu: '설정',
   kind: 'side',
   help: 'groups',
   load: () => import('../features/groups/GroupsWindow'),
@@ -327,7 +328,7 @@ registerWindow({
   load: () => import('../features/timetable/TimetableWindow'),
 });
 
-// 3월 안내 띠 · 시간표 창 머리줄 🌱 - 새 학년도 준비(새 학급·시간표·방학·담임반, P9-2). `{ year }`으로 그 학년도. ⋮에는 넣지 않는다(MENU 3-4 8항목)
+// 3월 안내 띠 · 시간표 창 머리줄 🌱 - 새 학년도 준비(새 학급·시간표·방학·담임반, P9-2). `{ year }`으로 그 학년도. ⋮에는 넣지 않는다(MENU 3-4 9항목)
 registerWindow<NewYearParams | undefined>({
   id: 'newYear',
   title: '새 학년도 준비',

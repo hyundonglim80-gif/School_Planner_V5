@@ -258,15 +258,19 @@ try {
     const ctx = page.context();
     await page.goto(page.url().replace(/#.*$/, '#/day/2026-10-08'));
     await screenIs('day');
-    const ttBtn = page.locator(sel('lessons-settings'));
-    await waitFor(ttBtn);
-    const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 10000 }), ttBtn.click()]);
+    // 시간표 창 = ⋮ ⏰ 시간표 (P103 - 하루 수업 칸 ⚙️를 걷었다)
+    const ttOpen = async () => {
+      await page.locator(sel('more-menu')).click();
+      await page.locator(sel('menu-item', 'timetable')).click();
+    };
+    await waitFor(page.locator(sel('more-menu')));
+    const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 10000 }), ttOpen()]);
     await pop.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
     r.check(new URL(pop.url()).searchParams.get('popout')?.includes('"timetable"'), '누르면 브라우저 팝업창 (시간표)', pop.url());
     r.check(await waitFor(pop.locator(`${sel('popup-frame', 'window')} ${ttWin}`), 10000), '팝업창 안은 그 창 가득');
     r.check((await page.locator('[data-popup-card]').count()) === 0 && (await slots()) === 0, '큰 창에는 창도 오른쪽 칸도 없다');
     const pagesBefore = ctx.pages().length;
-    await ttBtn.click();
+    await ttOpen();
     await page.waitForTimeout(800);
     r.check(ctx.pages().length === pagesBefore && !pop.isClosed(), '다시 누르면 새로 띄우지 않고 그 팝업창', `창 ${ctx.pages().length}개`);
     // 팝업창에서 화면을 옮기면 큰 창이 옮긴다
@@ -314,14 +318,14 @@ try {
   r.check(dialogs.seen.length === 1, 'ESC: 예 → 한 번만 묻고 닫는다', `물음 ${dialogs.seen.length}번`);
   dialogs.seen.length = 0;
 
-  // 초점 (P22-7): 가운데 창을 열면 안으로, Tab은 창 안에서 돌고, 닫으면 연 단추(하루 수업 ⚙️)로 돌아온다
+  // 초점 (P22-7): 가운데 창을 열면 안으로, Tab은 창 안에서 돌고, 닫으면 연 단추(하루 수업 📘 진도 - P103 전에는 ⚙️ 시간표)로 돌아온다
   // 브라우저가 팝업창을 막은 때 - 가운데 창으로 (11-09, window.open은 위에서 막았다)
   await page.goto(page.url().replace(/#.*$/, '#/day/2026-10-08'));
   await screenIs('day');
-  await page.locator(sel('lessons-settings')).focus();
+  await page.locator(sel('lessons-tool', 'progress')).focus();
   await page.keyboard.press('Enter');
   const centerCard = page.locator(`${sel('popup-frame', 'center')} [data-popup-card]`);
-  r.check(await waitFor(centerCard, 8000), 'Enter로 연 시간표 창 = 가운데 (팝업창이 막혔을 때)');
+  r.check(await waitFor(centerCard, 8000), 'Enter로 연 진도 관리 창 = 가운데 (팝업창이 막혔을 때)');
   r.check(await waitFor(page.locator('#sp5-toast-container', { hasText: '팝업창을 막아' })), '막혔다고 알린다');
   const inCard = () => page.evaluate(() => !!document.activeElement?.closest('[data-popup-frame="center"]'));
   r.check((await centerCard.getAttribute('aria-modal')) === 'true' && (await inCard()), '열면 초점이 창 안 · aria-modal');
@@ -337,7 +341,7 @@ try {
   r.check(stayed, 'Tab·Shift+Tab 45번 - 초점이 창 밖(뒤 화면)으로 나가지 않는다');
   await page.keyboard.press('Escape');
   await waitFor(async () => (await page.locator(sel('popup-frame', 'center')).count()) === 0);
-  r.check(await page.evaluate(() => document.activeElement?.hasAttribute('data-lessons-settings')), '닫으면 연 단추(⚙️)로 돌아온다');
+  r.check(await page.evaluate(() => document.activeElement?.getAttribute('data-lessons-tool') === 'progress'), '닫으면 연 단추(📘)로 돌아온다');
 
   // 팝업창이면 뒤 묶음(자정 넘김·새 계정)의 쓰는 칸도 팝업창으로 뜬다 - 여기서 걷는다
   await clearPopupStyle();

@@ -61,7 +61,7 @@ export default function BellSettings({ hasTimes }: { hasTimes: boolean }) {
           ▶ 미리 듣기
         </button>
       </div>
-      {!hasTimes && <p className="text-2xs text-amber-700 font-bold"><Glyph e="⏰" /> 시간표 창(수업 <Glyph e="⚙️" />)의 '교시' 탭에서 교시 시각을 먼저 적어야 울립니다.</p>}
+      {!hasTimes && <p className="text-2xs text-amber-700 font-bold"><Glyph e="⏰" /> 시간표 창(⋮ <Glyph e="⏰" /> 시간표)의 '교시' 탭에서 교시 시각을 먼저 적어야 울립니다.</p>}
       {row('start', '시작 시각')}
       {row('end', '종료 시각')}
       <div className="flex items-center gap-4 flex-wrap text-xs text-slate-600">

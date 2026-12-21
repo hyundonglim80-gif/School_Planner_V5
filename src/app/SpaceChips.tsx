@@ -1,4 +1,6 @@
-// 공간 칩 줄 (P17-1 - MENU.md 3-2): 둘째 줄 ◀ 날짜 ▶ 오른쪽에 🔒 개인 · 👥 그룹들 · ⚙️(그룹 관리).
+// 공간 칩 줄 (P17-1 - MENU.md 3-2): 둘째 줄 ◀ 날짜 ▶ 오른쪽에 🔒 개인 · 👥 그룹들 · ⚙️(환경설정).
+// P103(12-21 사용자 '공유 그룹 관리 아이콘을 더보기 메뉴 안으로 넣고 그 아이콘은 환경설정으로'): 끝 ⚙️ = 환경설정 -
+//   공유 그룹 관리는 ⋮ 메뉴 '설정' 구역(app/moreMenu)·계정 칸·📂 공간 목록 끝에.
 // 그냥 누르기 = 그 공간 하나를 본다(주 공간 - 이 기기에, data/spaceChoice. 겹쳐 보기는 끈다 - 라벨 칩 탐색기식). 하루·주간·월간·년간 화면만 -
 // 둘째 줄이 없는 메모·학급 화면은 머리줄 📂 드롭다운(Header SpaceSelect). 둘이 한 화면에 함께 나오지 않는다.
 // 겹쳐 보기(P17-2): Ctrl·Shift+누르기(휴대폰 길게 누르기) = 그 공간 일정을 주 공간 것 뒤에 더하기·빼기. 주 공간 칩에는 듣지 않는다.
@@ -56,11 +58,11 @@ export default function SpaceChips() {
       ))}
       <button
         type="button"
-        data-space-chip-manage
-        {...shortcutTarget('group')}
-        onClick={() => runFromButton('group')}
-        title="공유 그룹 관리"
-        aria-label="공유 그룹 관리"
+        data-space-chip-settings
+        {...shortcutTarget('settings')}
+        onClick={() => runFromButton('settings')}
+        title="환경설정"
+        aria-label="환경설정"
         className={`${CHIP} font-bold bg-white text-slate-500 border-slate-200 hover:bg-slate-50`}
       >
         <Glyph e="⚙" />
