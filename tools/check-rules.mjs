@@ -713,7 +713,7 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
     await (initialBefore ? setDoc(initialDoc(D), initialBefore) : deleteDoc(initialDoc(D)));
     await (initialLogBefore ? setDoc(initialLogDoc(D), initialLogBefore) : deleteDoc(initialLogDoc(D)));
   });
-  // P104: SPL5 켜기·끄기(sharedConfig/appSwitches) - 누구나 읽고(로그인 전 SPL5도 주소 하나로 읽는다) 슈퍼만 정한 모양으로 쓴다, 지우기는 없다
+  // P105: SPL5 켜기·끄기(sharedConfig/appSwitches) - 누구나 읽고(로그인 전 SPL5도 주소 하나로 읽는다) 슈퍼만 정한 모양으로 쓴다, 지우기는 없다
   const switchDoc = (c) => doc(c.db, 'sharedConfig', 'appSwitches');
   const SWITCH_REST = 'http://127.0.0.1:8080/v1/projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches';
   const switchOf = (spl5On, by = 'admin.schoolplanner@gmail.com', extra = {}) => ({ spl5On, by, at: serverTimestamp(), ...extra });

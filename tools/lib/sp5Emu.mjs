@@ -40,7 +40,7 @@ export async function ownerWrite(path, data, { host = '127.0.0.1:8080', project 
   if (!res.ok) throw new Error(`${path}를 적지 못했다 ${res.status} ${await res.text()}`);
 }
 
-/** 규칙을 건너뛰어 문서 하나를 지운다(없어도 된다) - 규칙이 지우기를 막는 문서(sharedConfig/appSwitches - P104)를 점검 뒤 걷는다 */
+/** 규칙을 건너뛰어 문서 하나를 지운다(없어도 된다) - 규칙이 지우기를 막는 문서(sharedConfig/appSwitches - P105)를 점검 뒤 걷는다 */
 export async function ownerDelete(path, { host = '127.0.0.1:8080', project = 'schoolplannerv3' } = {}) {
   const at = path.split('/').map(encodeURIComponent).join('/');
   const res = await fetch(`http://${host}/v1/projects/${project}/databases/(default)/documents/${at}`, {

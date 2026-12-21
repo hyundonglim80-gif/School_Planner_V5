@@ -58,14 +58,14 @@ describe('관리자 계정 (P33-1 · P84-2)', () => {
     expect(rules).toContain('/admin/admins');
     expect(rules).toContain(`request.resource.data.emails.size() <= ${MAX_EXTRA_ADMINS}`);
     // isSuper를 쓰는 곳은 isAdmin 안 한 곳 + hasSp5 맨 앞(P65 - 서버 읽기 없이 곧바로) + 관리자 목록·처음 설정 기록 쓰기·지우기 셋(P84-2·P86)
-    //   + 새 사용자 처음 설정 쓰기(P86 - 슈퍼 관리자 설정을 따른다) + SPL5 켜기·끄기 쓰기(P104 sharedConfig/appSwitches)뿐 (공휴일·그 밖의 관리자 문서·나이스 키·오류 기록은 isAdmin)
+    //   + 새 사용자 처음 설정 쓰기(P86 - 슈퍼 관리자 설정을 따른다) + SPL5 켜기·끄기 쓰기(P105 sharedConfig/appSwitches)뿐 (공휴일·그 밖의 관리자 문서·나이스 키·오류 기록은 isAdmin)
     expect(rules.match(/isSuper\(\)/g)).toHaveLength(8);
     // hasSp5 맨 앞 = 승인 받기 스위치(P102 sp5Open - 서버 읽기 없이) 다음 슈퍼
     expect(rules).toMatch(/function hasSp5\(\) \{\s*return \(sp5Open\(\) && verifiedEmail\(\)\)\s*\|\| isSuper\(\)/);
     expect(rules).toMatch(/allow delete: if \(docId in \['admins', 'initialSettings'\] && isSuper\(\)\)/);
     expect(rules).toMatch(/\(docId == 'admins' && isSuper\(\) && \(/);
     expect(rules).toMatch(/\(docId == 'initialSettings' && isSuper\(\)\)/);
-    // sharedConfig: 처음 설정은 슈퍼 · SPL5 켜기·끄기(P104 appSwitches)는 슈퍼만 모양 검사로 · 그 밖은 관리자
+    // sharedConfig: 처음 설정은 슈퍼 · SPL5 켜기·끄기(P105 appSwitches)는 슈퍼만 모양 검사로 · 그 밖은 관리자
     expect(rules).toMatch(/allow write: if \(doc == 'initialSettings' && isSuper\(\)\) \|\| \(!\(doc in \['initialSettings', 'appSwitches'\]\) && isAdmin\(\)\)/);
     expect(rules).toMatch(/allow create, update: if doc == 'appSwitches' && isSuper\(\) && appSwitchesOk\(\)/);
   });

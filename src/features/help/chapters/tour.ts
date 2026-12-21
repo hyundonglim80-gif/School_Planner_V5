@@ -8,7 +8,7 @@ import type { HelpCategory } from '../types';
 import { spl5On } from '../../../app/spl5Switch';
 import { SP5_APPROVAL } from '../../../domain/appSwitches';
 
-/** SPL5가 켜졌나(P104 슈퍼 관리자가 환경설정에서 켜고 끈다) - 설명서를 처음 열 때 이 기기에 적어 둔 값 */
+/** SPL5가 켜졌나(P105 슈퍼 관리자가 환경설정에서 켜고 끈다) - 설명서를 처음 열 때 이 기기에 적어 둔 값 */
 const SPL5_ON = spl5On();
 
 const tour: HelpCategory = {

@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ requestSp5: vi.fn(), logout: vi.fn(), openLite: 
 vi.mock('../../data/sp5Access', () => ({ requestSp5: api.requestSp5 }));
 vi.mock('./login', () => ({ logout: api.logout }));
 vi.mock('../../app/appRoute', () => ({ openLite: api.openLite, rememberApp: vi.fn() }));
-// 판 스위치(P102) - 이 화면은 승인 받기를 켠 때만 뜬다. 'SPL5로 쓰기'는 SPL5를 켠 때만(P104 - 슈퍼 관리자가 켜고 끄는 서버 설정)
+// 판 스위치(P102) - 이 화면은 승인 받기를 켠 때만 뜬다. 'SPL5로 쓰기'는 SPL5를 켠 때만(P105 - 슈퍼 관리자가 켜고 끄는 서버 설정)
 const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_DEFAULT: false, spl5: true }));
 vi.mock('../../domain/appSwitches', () => ({ SP5_APPROVAL: sw.SP5_APPROVAL, SPL5_DEFAULT: sw.SPL5_DEFAULT }));
 vi.mock('../../app/spl5Switch', () => ({ useSpl5On: () => sw.spl5 }));

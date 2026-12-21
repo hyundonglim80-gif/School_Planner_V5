@@ -162,7 +162,7 @@ service cloud.firestore {
     // 네트워크 요청에도 보이므로 막히면 키를 새로 받아 여기만 바꾼다. 쓰기는 관리자만.
     // 키가 없거나 못 읽으면 앱이 키 없이(한 번에 5건씩 나눠) 부른다.
     // initialSettings: 새 사용자 처음 설정(P33-3) = 슈퍼 관리자 설정을 저절로 따른다(P86 app/superInitialFollow) - 쓰기는 슈퍼만.
-    // appSwitches: SPL5 켜기·끄기(P104 app/spl5Switch - 슈퍼가 환경설정 관리자 탭에서 고른다). 누구나 읽는다 - 로그인 전 화면과
+    // appSwitches: SPL5 켜기·끄기(P105 app/spl5Switch - 슈퍼가 환경설정 관리자 탭에서 고른다). 누구나 읽는다 - 로그인 전 화면과
     //   SPL5(서버 SDK 없이 주소 하나로)가 열 때 읽는다(글은 켜짐 하나·고른 사람·때뿐). 쓰기는 슈퍼만, 그 세 칸만 · 지우기 없음.
     match /sharedConfig/{doc} {
       allow read: if hasSp5() || doc == 'appSwitches';

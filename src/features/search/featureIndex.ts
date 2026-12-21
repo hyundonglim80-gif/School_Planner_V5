@@ -21,7 +21,7 @@ export interface SettingsEntry {
   phone?: true;
   /** 관리자 탭 */
   admin?: true;
-  /** 슈퍼 관리자에게만 있는 구역 (P104) */
+  /** 슈퍼 관리자에게만 있는 구역 (P105) */
   super?: true;
 }
 
@@ -88,7 +88,7 @@ export interface FeatureContext {
   lite: boolean;
   phone: boolean;
   admin: boolean;
-  /** 슈퍼 관리자 (P104 - 없으면 아니다) */
+  /** 슈퍼 관리자 (P105 - 없으면 아니다) */
   super?: boolean;
   /** 아직 받지 않았으면 빈 목록 */
   topics: readonly TopicRef[];

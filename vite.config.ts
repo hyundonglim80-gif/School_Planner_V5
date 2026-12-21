@@ -68,7 +68,7 @@ const liteHtml = {
 // SPL5 보안 규칙(CSP - P66-4): 깃허브 페이지는 응답 머리(헤더)를 정할 수 없어 앱 파일의 index.html에 <meta>로 싣는다(개발 서버는 싣지 않는다 - SP5와 같다).
 // 값은 firebase.json의 SP5 규칙에서 만든다(한 곳): + 구글 자체 로그인 도구(GIS - data/google/gis GIS_SRC, 그 도구가 쓰는 /gsi/ 자리) · − frame-ancestors(<meta>로는 듣지 않고 콘솔에 경고를 남긴다).
 // 머리 안 인라인 스크립트(테마)의 sha256은 SP5와 같은 글이라 그대로 맞는다 - 그 스크립트를 고치면 firebase.json의 값을 고친다(inspect-headers·inspect-lite가 본다).
-// SPL5 켜기·끄기 설정(P104 app/spl5Switch)을 연습용 서버에서 읽는 점검 라이트 앱 파일(SP5_SWITCH_EMU=1 - inspect-lite)은 그 서버 주소도 허락한다
+// SPL5 켜기·끄기 설정(P105 app/spl5Switch)을 연습용 서버에서 읽는 점검 라이트 앱 파일(SP5_SWITCH_EMU=1 - inspect-lite)은 그 서버 주소도 허락한다
 const SWITCH_EMU_LITE = process.env.SP5_SWITCH_EMU === '1'
 const LITE_CSP_ADD: Record<string, string> = {
   'script-src': 'https://accounts.google.com/gsi/client',
@@ -121,7 +121,7 @@ const liteSiteHtml = {
 }
 
 // 같은 주소에서 SP5/SPL5 고르기(P84 - index.html 머리 스크립트)는 운영 SP5 앱 파일에서만 켠다: 이 표시가 있어야 사이트 맨 위가 SPL5로 넘긴다
-// (P104부터 SPL5가 켜졌는지는 앱이 적어 둔 이 기기 값 'sp5-spl5'로 머리 스크립트가 본다 - 꺼진 동안은 표시가 있어도 SP5).
+// (P105부터 SPL5가 켜졌는지는 앱이 적어 둔 이 기기 값 'sp5-spl5'로 머리 스크립트가 본다 - 꺼진 동안은 표시가 있어도 SP5).
 // 개발 서버·에뮬레이터 빌드는 고르지 않는다(크롬 점검이 새 창마다 SP5를 연다) - 고르기 점검(inspect-lite)은 SP5_ROUTE=1로 에뮬레이터 빌드에 켠다.
 const routeMeta = {
   name: 'sp5-route-meta',
@@ -153,7 +153,7 @@ export default defineConfig(({ mode }) => ({
     __LITE__: JSON.stringify(mode === 'lite'),
     // 옛 깃허브 페이지 판인가 (위 LITE_PAGES - 옮기기 안내 띠·서비스 워커 자리)
     __LITE_PAGES__: JSON.stringify(mode === 'lite' && LITE_PAGES),
-    // SPL5 켜기·끄기 설정(P104 app/spl5Switch)을 연습용 서버에서 읽나 - 에뮬레이터 빌드 · 점검 라이트 앱 파일(SP5_SWITCH_EMU=1)
+    // SPL5 켜기·끄기 설정(P105 app/spl5Switch)을 연습용 서버에서 읽나 - 에뮬레이터 빌드 · 점검 라이트 앱 파일(SP5_SWITCH_EMU=1)
     __SWITCH_EMU__: JSON.stringify(mode === 'emu' || process.env.VITE_USE_EMULATOR === '1' || (mode === 'lite' && SWITCH_EMU_LITE)),
   },
   plugins: [

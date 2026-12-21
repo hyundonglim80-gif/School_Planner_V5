@@ -5,7 +5,7 @@
 // 라이트는 서버에 한 번도 닿지 않아야 비용이 0원이다(PLAN 5장 'P65·P66 정한 것' ②). vite.config.ts가 firebase/app·auth·firestore·messaging을
 // src/lite의 빈 대신 것으로 바꾸는데, 누가 새 Firebase 모듈(예 firebase/storage·functions)을 부르면 그것은 바뀌지 않고 실린다.
 // 그래서 dist-lite의 앱 프로그램 파일에 Firebase 서버 주소가 하나라도 있으면 틀린다. 고치는 법: 그 모듈도 LITE_ALIAS에 더하거나, LITE 갈래에서 부르지 않게.
-// 예외 하나(P104): SPL5 켜기·끄기 공용 설정(sharedConfig - app/spl5Switch)을 SDK 없이 주소 하나로 읽는 것 - 열 때 한 번, 로그인 없이(무료 읽기 한도 안).
+// 예외 하나(P105): SPL5 켜기·끄기 공용 설정(sharedConfig - app/spl5Switch)을 SDK 없이 주소 하나로 읽는 것 - 열 때 한 번, 로그인 없이(무료 읽기 한도 안).
 //   그 주소(ALLOWED_READ) 글자만 걷고 본다 - SDK는 서버 이름만 따로 적어 두므로 그대로 잡힌다.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

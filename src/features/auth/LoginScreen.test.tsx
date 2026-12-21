@@ -87,7 +87,7 @@ describe('SPL5를 쉬고 승인 받기를 끈 동안 (P102 - 지금)', () => {
   });
 });
 
-describe('슈퍼 관리자가 SPL5를 켠 동안 (P104)', () => {
+describe('슈퍼 관리자가 SPL5를 켠 동안 (P105)', () => {
   it("'로그인 없이 SPL5로 쓰기'가 있고 SPL5 자료 한 줄은 없다", async () => {
     lite.has = true;
     setSpl5Here(true);

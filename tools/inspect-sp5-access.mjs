@@ -2,7 +2,7 @@
 //   빼기 → 쓰던 화면이 곧바로 '⛔ SP5 사용 승인이 거절되었습니다' 권한 화면(P90) · 다시 열어도 '빠짐' · seed 계정은 그대로 · 기다리는 동안 이 기기에 신청 메일(P89-8 'sp5-asked' - SPL5 계정 칸 '승인됐는지 확인'), 들어오면 걷음. 끝나면 기다리는 신청이 남지 않는다(승인한 뒤 뺀다 - 다른 점검의 관리자 화면에 안내가 뜨지 않게).
 //   승인 받기를 끈 동안(P102 src/domain/appSwitches SP5_APPROVAL = false)은 '누구나': 새 계정이 곧바로 껍데기 · 개인 공간 · 권한 문서를 쓰지 않음 ·
 //   관리자 탭은 한 줄 · 로그인 화면에 '승인한 계정'·'SPL5로 쓰기'가 없다(SPL5를 고르기 전 기본 = 끔) · 이 기기에 SPL5 자료가 있으면 그렇다는 한 줄. 다시 켜면 위 승인 흐름을 본다.
-//   P104: 슈퍼 관리자(?as=5) 관리자 탭 맨 위 'SPL5 쓰기' = 서버 설정 sharedConfig/appSwitches → 켜면 로그인 화면에 '로그인 없이 SPL5로 쓰기'(SPL5 자료 한 줄 대신) · 끄면 다시 없다. 끝에 그 문서를 걷는다.
+//   P105: 슈퍼 관리자(?as=5) 관리자 탭 맨 위 'SPL5 쓰기' = 서버 설정 sharedConfig/appSwitches → 켜면 로그인 화면에 '로그인 없이 SPL5로 쓰기'(SPL5 자료 한 줄 대신) · 끄면 다시 없다. 끝에 그 문서를 걷는다.
 //   npm run emu · npm run seed · npm run dev:emu 뒤에 node tools/inspect-sp5-access.mjs
 import { emulatorAdmin, launch, newPage, open, report, SITE, sel, waitFor } from './lib/probe.mjs';
 import { SP5_APPROVAL, SPL5_DEFAULT } from './lib/switches.mjs';
@@ -26,7 +26,7 @@ await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/sc
   body: JSON.stringify({ localId: uid, emailVerified: true }),
 });
 
-// 슈퍼 관리자가 고른 SPL5 켜기·끄기(P104)는 점검 앞뒤로 걷는다 - 고르기 전(기본값)에서 시작하고 다른 점검에 남기지 않는다
+// 슈퍼 관리자가 고른 SPL5 켜기·끄기(P105)는 점검 앞뒤로 걷는다 - 고르기 전(기본값)에서 시작하고 다른 점검에 남기지 않는다
 await ownerDelete('sharedConfig/appSwitches');
 const browser = await launch();
 try {
@@ -153,11 +153,11 @@ async function checkApproval() {
   await t.ctx.close();
 }
 
-/** 슈퍼 관리자의 SPL5 켜기·끄기 (P104) - 관리자 탭 맨 위 → 서버 설정 → 로그인 화면 */
+/** 슈퍼 관리자의 SPL5 켜기·끄기 (P105) - 관리자 탭 맨 위 → 서버 설정 → 로그인 화면 */
 async function checkSpl5Switch() {
   const admin = emulatorAdmin();
   const switchOn = async () => (await admin.get('sharedConfig/appSwitches'))?.spl5On ?? null;
-  r.section('슈퍼 관리자 - SPL5 켜기·끄기 (P104)');
+  r.section('슈퍼 관리자 - SPL5 켜기·끄기 (P105)');
   const d = await newPage(browser);
   await open(d.page, '#/day/2026-11-30', { as: 5 });
   await d.page.evaluate(() => window.sp5.openWindow('settings', { tab: 'dev' }));

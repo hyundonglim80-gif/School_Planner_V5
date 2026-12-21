@@ -1,4 +1,4 @@
-// SPL5 켜기·끄기 (P104 12-21 사용자 '슈퍼계정(admin.schoolplanner)에서 SPL5를 활성/비활성을 선택할 수 있게 환경설정에 넣어줘' - PLAN 5장 'P104 정한 것').
+// SPL5 켜기·끄기 (P105 12-21 사용자 '슈퍼계정(admin.schoolplanner)에서 SPL5를 활성/비활성을 선택할 수 있게 환경설정에 넣어줘' - PLAN 5장 'P105 정한 것').
 //   값 = 서버 설정 sharedConfig/appSwitches `spl5On`(누구나 읽기 · 슈퍼만 쓰기 - firestore.rules · 고르는 곳 = 환경설정 관리자 탭 settings/Spl5SwitchSection).
 //   아직 고른 적이 없으면(문서가 없다) domain/appSwitches SPL5_DEFAULT.
 //   앱을 열 때 한 번 읽는다(app/appRoute syncAppRoute - 로그인 전에도, 서버 SDK 없이 주소 하나로: SPL5가 서버에 묻는 것은 이것 하나) →

@@ -1,9 +1,9 @@
 // 같은 주소에서 SP5/SPL5 고르기 (P84 12-11 사용자 'SP5와 SPL5의 접속 주소는 같지만 사용 허가를 얻었느냐에 따라' - PLAN 5장 'P84 정한 것').
 // https://schoolplanner-v5.web.app 맨 위('/')를 열면 index.html 머리 스크립트가 이 기기 기억(APP_ROUTE_KEY)대로 고른다 -
-//   SPL5가 켜져 있고(이 기기에 적어 둔 값 app/spl5Switch SPL5_KEY = '1' - P104 슈퍼 관리자가 환경설정에서 켜고 끈다) 기억이 'lite'면 SPL5('/lite/')로 곧바로 넘긴다.
+//   SPL5가 켜져 있고(이 기기에 적어 둔 값 app/spl5Switch SPL5_KEY = '1' - P105 슈퍼 관리자가 환경설정에서 켜고 끈다) 기억이 'lite'면 SPL5('/lite/')로 곧바로 넘긴다.
 //   - 기억이 없으면(처음 오는 기기) SP5 - 로그인 화면의 '로그인 없이 SPL5로 쓰기'(SPL5가 켜진 동안만)를 누르면 'lite'.
 //     '/lite/'를 곧바로 연 처음 기기(즐겨찾기·설치 앱)도 SPL5가 켜진 동안은 'lite'(applySpl5).
-//     (P84의 '처음 오는 기기 = SPL5' 짐작은 P104에 걷었다 - 승인 없이 누구나 SP5를 쓰고, SPL5가 켜졌는지 처음 오는 기기는 모른다)
+//     (P84의 '처음 오는 기기 = SPL5' 짐작은 P105에 걷었다 - 승인 없이 누구나 SP5를 쓰고, SPL5가 켜졌는지 처음 오는 기기는 모른다)
 //   - SP5에 들어오면(data/session admit) 'sp5' · SP5 로그인·권한 화면의 'SPL5로 쓰기'는 'lite'.
 //   - '?sp5'로 열면 기억과 상관없이 SP5(로그인·권한 화면) - SPL5의 'SP5 로그인'. 들어오면 그때부터 그 기기는 SP5.
 // index.html 머리 스크립트와 키 이름·경로가 같아야 한다(appRoute.test가 본다). 운영 SP5 앱 파일에서만 고른다(vite.config routeMeta).

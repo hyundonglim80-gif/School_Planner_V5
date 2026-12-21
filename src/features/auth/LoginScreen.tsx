@@ -8,7 +8,7 @@ import { SP5_APPROVAL } from '../../domain/appSwitches';
 
 export default function LoginScreen() {
   const { loginWithGoogle, signingIn } = useGoogleLogin();
-  // SPL5 켜짐(P104 슈퍼 관리자가 환경설정에서 켜고 끈다 - 서버 값을 읽으면 따라 바뀐다)
+  // SPL5 켜짐(P105 슈퍼 관리자가 환경설정에서 켜고 끈다 - 서버 값을 읽으면 따라 바뀐다)
   const spl5 = useSpl5On();
   // SPL5가 꺼진 동안(P102) - 이 기기에 SPL5로 쓰던 자료가 있으면 그대로 있다고 알린다(들어오면 '이 기기의 SPL5 자료' 창이 옮길지 묻는다 - P89-2)
   const [liteData, setLiteData] = useState(false);
@@ -43,7 +43,7 @@ export default function LoginScreen() {
         {signingIn && (
           <p className="mt-4 text-sm text-slate-500">구글 로그인 창이 열립니다. 창이 안 보이면 팝업 차단을 확인해 주세요.</p>
         )}
-        {/* 같은 주소에서 고르기(P84) - SP5는 관리자가 승인한 계정만. 로그인 없이 쓰려면 같은 사이트의 SPL5('/lite/') · 승인은 판 스위치(P102 domain/appSwitches), SPL5는 슈퍼 관리자의 켜기·끄기(P104)를 따른다 */}
+        {/* 같은 주소에서 고르기(P84) - SP5는 관리자가 승인한 계정만. 로그인 없이 쓰려면 같은 사이트의 SPL5('/lite/') · 승인은 판 스위치(P102 domain/appSwitches), SPL5는 슈퍼 관리자의 켜기·끄기(P105)를 따른다 */}
         {(SP5_APPROVAL || spl5) && (
           <p data-login-lite className="mt-8 text-sm text-slate-500">
             {SP5_APPROVAL && 'SP5는 관리자가 승인한 계정으로 씁니다. '}

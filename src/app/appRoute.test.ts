@@ -1,4 +1,4 @@
-// 같은 주소에서 SP5/SPL5 고르기 (P84 · P104 SPL5 켜기·끄기) - index.html 머리 스크립트를 그대로 돌려 본다. 파일 글자는 node:fs로 (앱 tsconfig에 node 형이 없어 이 파일에만)
+// 같은 주소에서 SP5/SPL5 고르기 (P84 · P105 SPL5 켜기·끄기) - index.html 머리 스크립트를 그대로 돌려 본다. 파일 글자는 node:fs로 (앱 tsconfig에 node 형이 없어 이 파일에만)
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -42,7 +42,7 @@ function run({ meta = true, path = '/', search = '', hash = '', store = {} }: Ru
   return { replaced, app: data.get(APP_ROUTE_KEY) ?? null };
 }
 
-describe('같은 주소에서 SP5/SPL5 고르기 (P84 · P104 - index.html 머리 스크립트)', () => {
+describe('같은 주소에서 SP5/SPL5 고르기 (P84 · P105 - index.html 머리 스크립트)', () => {
   /** SPL5가 켜졌다고 적어 둔 기기 (app/spl5Switch SPL5_KEY) */
   const on = (more: Record<string, string> = {}) => ({ [SPL5_KEY]: '1', ...more });
 
@@ -112,7 +112,7 @@ describe("SP5 화면의 'SPL5로 쓰기' (openLite)", () => {
   });
 });
 
-describe('SPL5가 꺼진 동안 (P102 · P104 - 맨 위 주소가 늘 SP5)', () => {
+describe('SPL5가 꺼진 동안 (P102 · P105 - 맨 위 주소가 늘 SP5)', () => {
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllGlobals();
@@ -166,7 +166,7 @@ describe('SPL5가 꺼진 동안 (P102 · P104 - 맨 위 주소가 늘 SP5)', () 
   });
 });
 
-describe('SPL5 켜기·끄기 서버 설정 읽기 (P104 app/spl5Switch · syncAppRoute)', () => {
+describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncAppRoute)', () => {
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllGlobals();

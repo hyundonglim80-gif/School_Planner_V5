@@ -1,4 +1,4 @@
-// 관리자 탭 'SPL5 (라이트)' 켜기·끄기 (P104) - 슈퍼 관리자만 보이고, 누르면 곧바로 서버에 쓰고, 못 쓰면 되돌린다.
+// 관리자 탭 'SPL5 (라이트)' 켜기·끄기 (P105) - 슈퍼 관리자만 보이고, 누르면 곧바로 서버에 쓰고, 못 쓰면 되돌린다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 
@@ -29,7 +29,7 @@ afterEach(() => vi.useRealTimers());
 const box = () => document.querySelector('[data-spl5-switch]');
 const toggle = () => document.querySelector<HTMLInputElement>('[data-spl5-switch] input[type="checkbox"]')!;
 
-describe('SPL5 켜기·끄기 (P104)', () => {
+describe('SPL5 켜기·끄기 (P105)', () => {
   it('슈퍼 관리자가 아니면 구역이 없다', () => {
     api.isSuper = false;
     render(<Spl5SwitchSection />);
