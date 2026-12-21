@@ -174,7 +174,7 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
   /** Firestore REST batchGet 흉내 - 문서가 있으면 found, 없으면 missing(200) · status가 200이 아니면 오류 글 */
   const fakeServer = (doc: unknown, status = 200) => {
     const reply = doc ? [{ found: doc, readTime: 't' }] : [{ missing: 'projects/p/databases/(default)/documents/sharedConfig/appSwitches', readTime: 't' }];
-    const fetch = vi.fn(async (..._: unknown[]) => (status === 200 ? new Response(JSON.stringify(reply), { status }) : new Response('{}', { status })));
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => (status === 200 ? new Response(JSON.stringify(reply), { status }) : new Response('{}', { status })));
     vi.stubGlobal('fetch', fetch);
     return fetch;
   };
@@ -185,7 +185,7 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
     localStorage.setItem(APP_ROUTE_KEY, 'lite');
     expect(await refreshSpl5(true)).toBe(true);
     // 문서 하나 GET이 아니라 batchGet - 고르기 전에도 404(콘솔 빨간 줄)가 아니다
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/documents:batchGet$/);
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body)).documents).toEqual(['projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches']);
