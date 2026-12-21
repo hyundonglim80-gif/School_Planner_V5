@@ -6,7 +6,7 @@
 //   - 지금 몇 교시: 교시 시각(시간표 창 '교시')을 적어 두면 오늘은 '지금 · N분 남음' / '다음 · N분 뒤'(머리줄).
 //     카드에는 교시 시각을 적지 않는다(P11-1 사용자 의견 - 수업 종 설정에서만 본다, 카드 title에만).
 //   - 교과 모드(전담·(중등) 전담 + 담임): 반을 크게·반 색 막대, 수정 칸은 학년-반 + 과목 두 칸, '⏪ 지난 시간' 줄(같은 반·과목의 바로 앞 수업에 이은 메모 첫 줄 - P91-2, 옛 비고 첫 줄).
-//   - ▲▼ 위아래 교시와 맞바꾸기, 🔗 링크 추가, 📑 n 연결된 것. 머리줄 ⚙️ = 시간표 창.
+//   - ▲▼ 위아래 교시와 맞바꾸기, 🔗 링크 추가, 📑 n 연결된 것. 머리줄 ⚙️(시간표 창)는 P103(12-21)에 걷었다 - ⋮ ⏰ 시간표.
 //     카드 ✏️는 없다(11-24 메모 요청 #200 - 교시를 누르면 곧바로 수정 칸이라 같은 일을 하는 단추가 둘이었다).
 //   - 📘 진도 줄(features/progress - P6-2): 진도를 넣은 과목이면 그 교시의 차시·준비물, 수정 칸에서 진도가 없으면 '📘 진도 만들기'(개인 공간만).
 //   - 🔔 종(features/bell - P6-3): '수업' 옆 단추로 수업 종 설정을 펼친다.
@@ -221,7 +221,7 @@ export default function DayLessons({ date }: { date: string }) {
       <div className={`flex flex-wrap items-start @min-[37.5rem]:items-center justify-between gap-2 ${DAY_PANEL_HEAD} ${collapsed ? '' : 'mb-4'}`}>
         {/* 제목은 줄어들지 않는다. 좁으면 오른쪽의 '지금' 안내만 줄어든다 (V4 - '수업'이 '수/업'으로 꺾였다).
             휴대폰은 단추(종·출석부·알림장·진도·뽑기)가 제목 뒤에서 줄을 바꾼다 - 한 줄이면 390px 화면 밖으로 나갔다(P9-3).
-            휴대폰의 ⚙️는 첫 줄 오른쪽 끝, '지금' 안내는 그 아래 한 줄(P22-7 - ⚙️가 혼자 한 줄을 차지했다). 넓으면 단추 | 지금 … ⚙️ 그대로.
+            휴대폰의 ☰ 묶음(P103 전에는 ⚙️도)은 첫 줄 오른쪽 끝, '지금' 안내는 그 아래 한 줄(P22-7 - ⚙️가 혼자 한 줄을 차지했다). 넓으면 단추 | 지금 … ☰ 그대로.
             '좁다'는 창 폭(sm)이 아니라 둘레 칸 폭(@container 37.5rem = 글자 100%에서 600px - 하루 화면은 본문 = 창 폭 − 여백이라 sm과 같다): 한눈에 화면의 수업 칸(P24)·수정 칸이 열린 좁은 본문에서도 줄을 바꾼다.
             rem이라 글자를 키우면 경계도 함께 커진다(P57-3 - 600px이면 글자 150%에서 단추 줄이 칸 밖으로 140px 나가 옆 일정 칸 머리의 접기·⚙를 덮었다).
             넓은 꼴에서도 줄은 바꿀 수 있다(P61 - 가로 휴대폰은 둘레가 844px라 넓은 꼴인데 수업 칸은 460px 남짓, 휴대폰 ⇅까지 서면 ⚙가 칸 밖 9px - 넘칠 때만 ⇅☰⚙가 다음 줄) */}
@@ -340,18 +340,8 @@ export default function DayLessons({ date }: { date: string }) {
             {/* 휴대폰 카드 ▲▼ '⇅ 누를 때만'(P59-1)이면 ⇅ */}
             {reorderButton}
             {/* 카드 / 목록 (#204 - 메모 화면 머리줄 ☰/▦와 같은 꼴) */}
+            {/* 끝 ⚙️(시간표 창)는 P103(12-21 사용자 '더보기 메뉴에 다 있는 기능이니 없어도 될 것 같아')에 걷었다 - ⋮ ⏰ 시간표 */}
             <DayViewToggle pane="lessons" />
-            <button
-              type="button"
-              data-lessons-settings
-              {...shortcutTarget('timetable')}
-              onClick={() => openWindow('timetable')}
-              className="tap-area shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="시간표 설정 (시간표·교시·학기·교사 유형)"
-              aria-label="시간표 설정"
-            >
-              <Glyph e="⚙" />
-            </button>
           </div>
         )}
       </div>

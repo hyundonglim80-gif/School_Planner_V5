@@ -1,6 +1,6 @@
 // 하루 화면의 일정 칸 (V4 features/day/DayEvents.tsx).
 //
-// - 머리줄 `▼ 📅 일정 N [+ 추가] ……… ⚙️` (기록 칸과 같은 배치 - V4 사용자 결정).
+// - 머리줄 `▼ 📅 일정 N [+ 추가] ……… ☰/▦` (기록 칸과 같은 배치 - V4 사용자 결정 · 끝 ⚙️ 라벨 설정은 P103 12-21 사용자 요청으로 걷었다 - ⋮ 라벨 관리).
 // - 카드: 휴대폰 2열, PC 1열. 라벨 칩(누르면 완료 - 끝내면 칩 앞에 ✓, 라벨이 없으면 회색 ○ 칩 - P10-1) · ⏰ 알림 · ⏳ 기한 · 글 · 🔗 링크 수 · 첨부.
 //   카드를 누르면 오른쪽 일정 칸(수정)이 열린다(카드 ✏️는 없다 - 11-24 메모 요청 #200, 누르기와 같은 일). 고치는 일정은 파란 테두리로 짚는다.
 //   PC(마우스)의 ▲▼는 수업 카드처럼 카드 왼쪽 테두리에 걸친 손잡이(ui/cardTools ORDER_ARROWS_EDGE - #200, 자리를 차지하지 않는다).
@@ -25,7 +25,6 @@ import { useCommonSettings } from '../../app/prefs';
 import { GRID_COLS, useCardCols } from '../../app/cardCols';
 import { cappedColumns, useFitColumns } from '../../ui/useFitColumns';
 import { useReorderToggle } from '../../ui/useReorderToggle';
-import { openWindow } from '../../app/windows';
 import { monthDayLabel, shortDateLabel } from '../../domain/dateUtils';
 import { carriedSince } from '../../domain/forward';
 import { periodPosition } from '../../domain/period';
@@ -222,7 +221,7 @@ export default function DayEvents({ date }: { date: YMD }) {
       {...reorderAttr}
       className={`${DAY_PANEL} flex flex-col ${collapsed ? '' : 'h-full'}`}
     >
-      {/* 머리줄: ▼ 📅 일정 8 [+ 추가] ……… ⚙️ */}
+      {/* 머리줄: ▼ 📅 일정 8 [+ 추가] ……… ☰/▦ */}
       {/* 좁은 칸(한눈에 화면 - P24)에서는 '+ 추가'가 제목 뒤에서 줄을 바꾼다 - 제목은 꺾이지 않는다('일/정') */}
       <div className={`flex items-center justify-between gap-2 ${DAY_PANEL_HEAD} ${collapsed ? '' : 'mb-4 sm:mb-3'}`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
@@ -261,17 +260,7 @@ export default function DayEvents({ date }: { date: YMD }) {
           {!collapsed && reorderButton}
           {/* 카드 / 목록 (#204 - 메모 화면 머리줄 ☰/▦와 같은 꼴) */}
           {!collapsed && <DayViewToggle pane="events" />}
-          <button
-            type="button"
-            data-event-labels-settings
-            {...shortcutTarget('labels')}
-            onClick={() => openWindow('labels', { tab: 'event' })}
-            className="tap-area w-7 h-7 flex items-center justify-center rounded-lg text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-            title="일정 라벨 설정"
-            aria-label="일정 라벨 설정"
-          >
-            <Glyph e="⚙" />
-          </button>
+          {/* 끝 ⚙️(일정 라벨)는 P103(12-21 사용자 '더보기 메뉴에 다 있는 기능')에 걷었다 - ⋮ 🏷️ 라벨 관리 */}
         </div>
       </div>
 

@@ -88,9 +88,9 @@ const CLASS_TOOLS = ['attendance', 'notices', 'subjectAttendance', 'seating', 'd
 describe('창 목록 = MENU.md', () => {
   const real = listWindows().filter((w) => !w.dev);
 
-  it('⋮ 메뉴는 4구역 8항목 안에서만 (MENU.md 3-4)', () => {
+  it('⋮ 메뉴는 4구역 9항목 안에서만 (MENU.md 3-4 - P103 공유 그룹 관리)', () => {
     expect(Object.keys(MENU_SPEC)).toEqual(['일정', '수업', '자료', '설정']);
-    expect(Object.values(MENU_SPEC).flat()).toEqual(['labels', 'multiSelect', 'progress', 'timetable', 'backup', 'print', 'settings', 'help']);
+    expect(Object.values(MENU_SPEC).flat()).toEqual(['labels', 'multiSelect', 'progress', 'timetable', 'backup', 'print', 'settings', 'group', 'help']);
     for (const w of real.filter((x) => x.menu)) {
       expect(MENU_SPEC[w.menu!], `${w.id}는 ⋮ '${w.menu}' 구역에 없다`).toContain(w.id);
     }

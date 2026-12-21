@@ -1,4 +1,5 @@
-// ⋮ 메뉴 (MENU.md 3-4) - 4구역 8항목. 어느 화면에서나 가끔 쓰는 것만 둔다(V4는 5구역 18항목).
+// ⋮ 메뉴 (MENU.md 3-4) - 4구역 9항목. 어느 화면에서나 가끔 쓰는 것만 둔다(V4는 5구역 18항목).
+// P103(12-21 사용자 '그룹 칩 옆 공유 그룹 관리 ⚙️를 더보기 메뉴 안으로, 그 자리는 환경설정'): 👥 공유 그룹 관리를 '설정' 구역에 더했다.
 // 항목 id = 단축키 id = 창 목록 id. 창을 등록하면 그 항목이 살아난다(그 전에는 흐리게, 누르면 '아직 옮기지 않은 기능').
 // 자리를 바꾸면 이 파일·MENU.md·설명서를 같은 커밋에서 고친다. 창 목록 테스트(windowConventions)가 이 표를 지킨다.
 import type { ShortcutId } from '../domain/shortcuts';
@@ -11,6 +12,8 @@ export interface MoreMenuItem {
   label: string;
   /** 이 화면에서만 보인다 (없으면 모든 화면) */
   screens?: Scope[];
+  /** 서버 기능 - SPL5(라이트)에서는 창이 없어 보이지 않는다 */
+  serverOnly?: boolean;
 }
 
 export const MORE_MENU: ReadonlyArray<{ section: MenuSection; items: MoreMenuItem[] }> = [
@@ -41,6 +44,7 @@ export const MORE_MENU: ReadonlyArray<{ section: MenuSection; items: MoreMenuIte
     section: '설정',
     items: [
       { id: 'settings', icon: '⚙️', label: '환경설정' },
+      { id: 'group', icon: '👥', label: '공유 그룹 관리', serverOnly: true },
       { id: 'help', icon: '💡', label: '사용 설명서' },
     ],
   },

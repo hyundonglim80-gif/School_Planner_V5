@@ -31,7 +31,7 @@ describe('⋮ 메뉴 (MENU.md 3-4)', () => {
     const { container } = render(<Header />);
     await user.click(container.querySelector('[data-more-menu]')!);
     expect([...container.querySelectorAll<HTMLElement>('[data-menu-section]')].map((s) => s.dataset.menuSection)).toEqual(['일정', '수업', '자료', '설정']);
-    expect(items(container)).toEqual(['labels', 'multiSelect', 'progress', 'timetable', 'backup', 'print', 'settings', 'help']);
+    expect(items(container)).toEqual(['labels', 'multiSelect', 'progress', 'timetable', 'backup', 'print', 'settings', 'group', 'help']);
 
     act(() => useNav.setState({ scope: 'week' }));
     expect(items(container)).toContain('print');

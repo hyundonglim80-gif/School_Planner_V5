@@ -30,7 +30,7 @@ describe('공간 칩 줄 (P17-1)', () => {
     expect(container.querySelector('[data-space-chips]')).toBeNull();
     act(() => useMySpaces.setState({ groups: [group('g_a', '협의회'), group('g_b', '5학년')], loaded: true }));
     expect([...container.querySelectorAll<HTMLElement>('[data-space-chip]')].map((b) => textWithGlyphs(b))).toEqual(['🔒 개인', '👥 협의회', '👥 5학년']);
-    expect(container.querySelector('[data-space-chip-manage]')).not.toBeNull();
+    expect(container.querySelector('[data-space-chip-settings]')).not.toBeNull();
   });
 
   it('지금 공간 칩만 aria-pressed · 그냥 누르기 = 그 공간을 본다 (이 기기에)', async () => {
@@ -53,13 +53,15 @@ describe('공간 칩 줄 (P17-1)', () => {
     expect(pressed(container)).toEqual(['g_a']);
   });
 
-  it('⚙️ = 공유 그룹 창', async () => {
+  it('⚙️ = 환경설정 (P103 - 공유 그룹 관리는 ⋮ 메뉴 안으로)', async () => {
     const user = userEvent.setup();
     const run = vi.spyOn(keys, 'runFromButton').mockImplementation(() => {});
     useMySpaces.setState({ groups: [group('g_a', '협의회')], loaded: true });
     const { container } = render(<SpaceChips />);
-    await user.click(container.querySelector('[data-space-chip-manage]')!);
-    expect(run).toHaveBeenCalledWith('group');
+    const gear = container.querySelector<HTMLElement>('[data-space-chip-settings]')!;
+    expect(gear.dataset.shortcutTarget).toBe('settings');
+    await user.click(gear);
+    expect(run).toHaveBeenCalledWith('settings');
     run.mockRestore();
   });
 

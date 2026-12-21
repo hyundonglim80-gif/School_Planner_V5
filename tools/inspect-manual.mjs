@@ -188,7 +188,7 @@ try {
     r.check((await count(sel('header-fold', 'open'))) === 1, '머리줄 아래 가운데 ▲ 접기 손잡이 (메모 요청 #142)');
     await q(sel('more-menu')).click();
     r.check((await count(sel('menu-section'))) === 4, '⋮ 네 구역');
-    r.check((await count(sel('menu-item'))) === 8, '⋮ 하루 화면에서 여덟 항목 (인쇄 창은 모든 화면에 - 10-23)');
+    r.check((await count(sel('menu-item'))) === 9, '⋮ 하루 화면에서 아홉 항목 (인쇄 창은 모든 화면에 - 10-23 · 👥 공유 그룹 관리 - P103)');
     await page.keyboard.press('Escape');
   });
 
@@ -260,7 +260,8 @@ try {
   // ════════ 2장 화면 보기 ════════
   await topic('day-overview', async () => {
     for (const s of ['day-lessons', 'day-events', 'day-journal']) r.check((await count(sel(s))) === 1, `하루 화면 ${s}`);
-    r.check((await count(sel('day-bell'))) === 1 && (await count(sel('lessons-settings'))) === 1, '수업 칸 머리줄 🔔 종·⚙️');
+    r.check((await count(sel('day-bell'))) === 1, '수업 칸 머리줄 🔔 종');
+    r.check((await count('[data-lessons-settings], [data-event-labels-settings], [data-journal-labels-settings]')) === 0, '수업·일정·메모 칸 머리 ⚙️는 없다 (P103 - ⋮ 메뉴 시간표·라벨 관리)');
     r.check((await count(sel('lessons-tool', 'attendance'))) + (await count(sel('lessons-tool', 'notices'))) === 2, '담임: 📋 출석부·📢 알림장');
     r.check((await count(sel('lessons-tool', 'drawStudent'))) === 1, '담임: 🎯 뽑기');
     r.check((await count(sel('journal-add'))) === 1 && (await count(sel('journal-add-memo'))) === 0, "📝 메모 칸 + 추가 ('+ 메모'는 없다 - P10-3)");

@@ -412,7 +412,7 @@ function SpaceSelect() {
   );
 }
 
-/** ⋮ 메뉴 - 4구역 8항목 (moreMenu.ts). 구역 안의 차례는 자주 쓰는 것이 위. */
+/** ⋮ 메뉴 - 4구역 9항목 (moreMenu.ts). 구역 안의 차례는 자주 쓰는 것이 위. SPL5는 서버 기능(공유 그룹)을 뺀다. */
 function MoreMenu() {
   const { open, setOpen, ref } = useDropdown();
   const scope = useNav((s) => s.scope);
@@ -434,7 +434,7 @@ function MoreMenu() {
             <div key={section.section} role="group" aria-label={section.section} data-menu-section={section.section} className="border-t border-slate-100 first:border-t-0 mt-1 pt-1">
               <div className="px-4 pt-1.5 pb-0.5 text-2xs font-black text-slate-500 tracking-wide select-none">{section.section}</div>
               {section.items
-                .filter((item) => !item.screens || item.screens.includes(scope))
+                .filter((item) => (!item.screens || item.screens.includes(scope)) && !(LITE && item.serverOnly))
                 .map((item) => (
                   <button
                     key={item.id}

@@ -101,7 +101,7 @@ try {
   r.check(await waitFor(A.page.locator(`${sel('space-chip', gid)}[data-space-overlay="1"]`), 5000), '그룹 칩 = 겹침');
   r.check((await A.page.locator(`${sel('space-chip', PERSONAL)}[aria-pressed="true"]`).count()) === 1, '주 공간은 개인 그대로 (aria-pressed)');
   const chipBg = await bgOf(A.page.locator(sel('space-chip', gid)));
-  r.check(chipBg !== (await bgOf(A.page.locator(sel('space-chip-manage')))) && chipBg !== (await bgOf(A.page.locator(sel('space-chip', PERSONAL)))), `겹친 칩 = 공간 색 배경 (${chipBg} - 안 고른 칩·주 공간 칩과 다르다)`);
+  r.check(chipBg !== (await bgOf(A.page.locator(sel('space-chip-settings')))) && chipBg !== (await bgOf(A.page.locator(sel('space-chip', PERSONAL)))), `겹친 칩 = 공간 색 배경 (${chipBg} - 안 고른 칩·주 공간 칩과 다르다)`);
   r.check((await glyphTextOf(A.page.locator(sel('space-chip', gid)))) === `👥 ${NAME}`, '겹친 칩 글자는 그대로 (✓·점 없음)');
   r.check((await A.page.locator(sel('space-overlay-hint')).count()) === 0, '둘째 줄에 늘 보이는 안내 글은 없다 (P93-9 - 환경설정 화면 배치 고급)');
   r.check(((await A.page.locator(sel('space-chip', gid)).getAttribute('title')) ?? '').includes('겹쳐 보기 끄기'), '칩에 마우스를 올리면 고르는 법 (겹쳐 보기 끄기)');

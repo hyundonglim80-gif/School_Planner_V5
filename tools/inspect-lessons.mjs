@@ -81,6 +81,11 @@ try {
   const dayDoc = (date) => read(A.ref('lessonDays', date));
   const toastUndo = (text) => page.locator(sel('toast')).filter({ hasText: text }).locator('[data-toast-action="되돌리기"]');
   const win = sel('timetable-window');
+  /** 시간표 창 = ⋮ ⏰ 시간표 (P103 - 수업 칸 머리 ⚙️를 걷었다) */
+  const openTimetable = async () => {
+    await page.locator(sel('more-menu')).click();
+    await page.locator(sel('menu-item', 'timetable')).click();
+  };
   const cellIn = (rc) => page.locator(`${win} input[data-cell="${rc}"]`);
   const go = async (hash) => {
     await page.goto(page.url().replace(/#.*$/, hash));
@@ -140,8 +145,9 @@ try {
   }
 
   r.section('시간표 창');
-  await page.locator(sel('lessons-settings')).click();
-  r.check(await waitFor(page.locator(win)), '⚙️ = 시간표 창');
+  r.check((await page.locator(sel('lessons-settings')).count()) === 0, '수업 칸 머리 ⚙️는 없다 (P103 - ⋮ ⏰ 시간표)');
+  await openTimetable();
+  r.check(await waitFor(page.locator(win)), '⋮ ⏰ 시간표 = 시간표 창');
   r.check((await page.locator(`${win} ${sel('timetable-tab')}`).count()) === 4, '탭 넷 (교사 유형·시간표·교시·학기·방학)');
   // P37 - 심은 시간표(저장·적용을 함께 맡던 옛 모양)는 창을 열면 저장된 시간표로 베낀다(같은 id + '-saved')
   const pick1 = page.locator(sel('timetable-pick', 'insp_tt1-saved'));
@@ -467,7 +473,7 @@ try {
   r.check(await waitFor(page.locator(`${sel('lesson-card', 3)}[data-search-focus]`), 6000), '결과를 누르면 그날 그 교시를 짚는다');
   await page.keyboard.press('Escape');
   // 시간표 지우기 = 휴지통 - 적용한 날은 그대로 (P37 사용자 보고: 저장된 시간표를 지우니 적용된 수업 칸이 지워졌다)
-  await page.locator(sel('lessons-settings')).click();
+  await openTimetable();
   await page.locator(sel('timetable-pick', made[0].id)).click();
   await page.locator(sel('timetable-delete')).click();
   await page.locator(sel('timetable-save')).click();
@@ -484,7 +490,7 @@ try {
   await go('#/day/2026-10-19');
   r.check(await waitFor(async () => (await subjectOf(1)) === '음악', 8000), '지운 뒤에도 10/19 = 음악 (적용한 날은 그대로)');
   // ✕ 빼기 → 되돌리기
-  await page.locator(sel('lessons-settings')).click();
+  await openTimetable();
   await page.locator(sel('timetable-applied', oct.id)).first().locator(sel('timetable-unapply')).click();
   r.check(await waitFor(async () => (await subjectOf(1)) === '', 8000), '✕ 빼기 = 그 날들은 시간표 수업이 빈다');
   r.check(await waitFor(page.locator('[data-lessons-no-timetable] [data-lessons-add-timetable]')), '시간표가 없는 날 = 한 줄 안내 + 시간표 넣기 (P93-7)');
