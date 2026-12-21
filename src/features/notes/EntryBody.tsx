@@ -174,7 +174,7 @@ export default function EntryBody({ item, onToggleCheckLine, fullTables, large, 
         </div>
       )}
       {shown && (
-        <p data-entry-text className={`text-sm whitespace-pre-wrap break-words leading-relaxed ${done ? 'line-through text-slate-500' : 'text-slate-800'}`}>
+        <p data-entry-text className={`text-sm whitespace-pre-wrap break-words leading-relaxed ${done ? 'text-slate-500' : 'text-slate-800'}`}>
           {renderBody()}
         </p>
       )}

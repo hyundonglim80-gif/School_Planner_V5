@@ -328,13 +328,13 @@ export default function EntryCard(props: EntryCardProps) {
 
       {/* 펼친 카드는 제목을 자르지 않는다 - 본문은 그 아래 줄부터라 긴 첫 줄이 숨지 않게 (P35) */}
       {title && (
-        <p data-entry-title className={`text-sm font-extrabold ${collapsed ? 'truncate' : 'break-words'} ${done ? 'line-through text-slate-500' : 'text-slate-900'}`}>
+        <p data-entry-title className={`text-sm font-extrabold ${collapsed ? 'truncate' : 'break-words'} ${done ? 'text-slate-500' : 'text-slate-900'}`}>
           {title}
         </p>
       )}
 
       {collapsed && preview && (
-        <p data-entry-preview className={`text-sm truncate leading-relaxed ${done ? 'line-through text-slate-500' : 'text-slate-500'}`}>
+        <p data-entry-preview className="text-sm truncate leading-relaxed text-slate-500">
           {preview}
         </p>
       )}
