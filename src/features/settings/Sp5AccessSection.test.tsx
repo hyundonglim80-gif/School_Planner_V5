@@ -18,7 +18,7 @@ vi.mock('../../data/sp5Admin', () => ({
 }));
 
 // 판 스위치(P102) - 목록은 승인 받기를 켠 때, 끝 시험은 끈 때(지금 값)
-const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: false }));
+const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_DEFAULT: false }));
 vi.mock('../../domain/appSwitches', () => sw);
 
 import { useSession } from '../../data/session';

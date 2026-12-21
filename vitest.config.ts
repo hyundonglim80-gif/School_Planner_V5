@@ -10,6 +10,7 @@ export default defineConfig({
     __USE_EMULATOR__: JSON.stringify(false),
     __LITE__: JSON.stringify(false),
     __LITE_PAGES__: JSON.stringify(false),
+    __SWITCH_EMU__: JSON.stringify(false),
   },
   test: {
     environment: 'jsdom',

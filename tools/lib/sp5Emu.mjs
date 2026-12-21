@@ -40,6 +40,16 @@ export async function ownerWrite(path, data, { host = '127.0.0.1:8080', project 
   if (!res.ok) throw new Error(`${path}를 적지 못했다 ${res.status} ${await res.text()}`);
 }
 
+/** 규칙을 건너뛰어 문서 하나를 지운다(없어도 된다) - 규칙이 지우기를 막는 문서(sharedConfig/appSwitches - P104)를 점검 뒤 걷는다 */
+export async function ownerDelete(path, { host = '127.0.0.1:8080', project = 'schoolplannerv3' } = {}) {
+  const at = path.split('/').map(encodeURIComponent).join('/');
+  const res = await fetch(`http://${host}/v1/projects/${project}/databases/(default)/documents/${at}`, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer owner' },
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`${path}를 지우지 못했다 ${res.status} ${await res.text()}`);
+}
+
 /** 그때 만든 새 계정을 '메일 확인됨'(구글 로그인처럼) + SP5 승인으로 - 처음 쓰는 사람 점검이 개인 공간을 만들 수 있게 */
 export async function approveNewAccount(uid, email, { authHost = '127.0.0.1:9099', project = 'schoolplannerv3' } = {}) {
   const res = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/projects/${project}/accounts:update`, {

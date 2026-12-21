@@ -23,7 +23,7 @@ vi.mock('./sp5Access', () => ({
   },
 }));
 // 판 스위치(P102) - 아래 시험은 승인 받기를 켠 때, 끝 묶음은 끈 때(지금 값)
-const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_ON: false }));
+const sw = vi.hoisted(() => ({ SP5_APPROVAL: true, SPL5_DEFAULT: false }));
 vi.mock('../domain/appSwitches', () => sw);
 const space = vi.hoisted(() => ({ ensurePersonalSpace: vi.fn() }));
 vi.mock('./space', () => ({ ensurePersonalSpace: space.ensurePersonalSpace, personalSpaceId: (uid: string) => `u_${uid}` }));

@@ -4,7 +4,7 @@ import { textWithGlyphs } from '../../ui/glyphText';
 
 // 검색 '⚙️ 기능' 묶음 (P89-7). 여는 일은 흉내만 - 무엇을 열었나 본다
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
-vi.mock('../../data/admins', () => ({ useIsAdmin: () => false }));
+vi.mock('../../data/admins', () => ({ useIsAdmin: () => false, useIsSuperAdmin: () => false }));
 const opened = vi.hoisted(() => [] as unknown[][]);
 vi.mock('../../app/windows', async (orig) => ({
   ...(await orig<typeof import('../../app/windows')>()),

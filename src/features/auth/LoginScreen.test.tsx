@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import LoginScreen from './LoginScreen';
+import { setSpl5Here } from '../../app/spl5Switch';
 
 vi.mock('../../data/firebase', () => ({
   auth: {},
@@ -24,6 +25,7 @@ vi.mock('../../data/liteMirror', () => ({ hasLiteMirror: async () => lite.has })
 beforeEach(() => {
   vi.clearAllMocks();
   lite.has = false;
+  setSpl5Here(false);
 });
 
 const never = () => new Promise<never>(() => {});
@@ -82,5 +84,24 @@ describe('SPL5를 쉬고 승인 받기를 끈 동안 (P102 - 지금)', () => {
     render(<LoginScreen />);
     expect(await screen.findByText(/SPL5\(라이트\)로 쓰던 자료가 그대로 있습니다/)).toBeInTheDocument();
     expect(document.querySelector('[data-login-lite-data]')?.textContent).toContain('로그인하면 SP5로 옮길지 묻습니다');
+  });
+});
+
+describe('슈퍼 관리자가 SPL5를 켠 동안 (P104)', () => {
+  it("'로그인 없이 SPL5로 쓰기'가 있고 SPL5 자료 한 줄은 없다", async () => {
+    lite.has = true;
+    setSpl5Here(true);
+    render(<LoginScreen />);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('[data-open-lite]')).toHaveTextContent('로그인 없이 SPL5로 쓰기');
+    expect(document.querySelector('[data-login-lite-data]')).toBeNull();
+  });
+
+  it('보는 동안 꺼지면 곧바로 사라진다 (서버에서 읽은 값을 따른다)', async () => {
+    setSpl5Here(true);
+    render(<LoginScreen />);
+    expect(document.querySelector('[data-open-lite]')).not.toBeNull();
+    act(() => setSpl5Here(false));
+    expect(document.querySelector('[data-open-lite]')).toBeNull();
   });
 });

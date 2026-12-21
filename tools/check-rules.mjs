@@ -19,7 +19,7 @@ import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, createUserWithEmailAndPassword,
 } from 'firebase/auth';
 import { readFileSync } from 'node:fs';
-import { approveNewAccount, ownerWrite } from './lib/sp5Emu.mjs';
+import { approveNewAccount, ownerDelete, ownerWrite } from './lib/sp5Emu.mjs';
 
 // 승인 받기 스위치 (P102 - firestore.rules sp5Open, src/domain/appSwitches SP5_APPROVAL): 켠 동안은 아래 SP5 묶음이 승인 흐름을, 끈 동안은 '누구나'를 본다
 const SP5_OPEN = /function sp5Open\(\) \{\s*return true;/.test(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'));
@@ -713,6 +713,33 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
     await (initialBefore ? setDoc(initialDoc(D), initialBefore) : deleteDoc(initialDoc(D)));
     await (initialLogBefore ? setDoc(initialLogDoc(D), initialLogBefore) : deleteDoc(initialLogDoc(D)));
   });
+  // P104: SPL5 켜기·끄기(sharedConfig/appSwitches) - 누구나 읽고(로그인 전 SPL5도 주소 하나로 읽는다) 슈퍼만 정한 모양으로 쓴다, 지우기는 없다
+  const switchDoc = (c) => doc(c.db, 'sharedConfig', 'appSwitches');
+  const SWITCH_REST = 'http://127.0.0.1:8080/v1/projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches';
+  const switchOf = (spl5On, by = 'admin.schoolplanner@gmail.com', extra = {}) => ({ spl5On, by, at: serverTimestamp(), ...extra });
+  await ownerDelete('sharedConfig/appSwitches');
+  await mustNot('더한 관리자가 SPL5 켜기·끄기를 쓴다', () => setDoc(switchDoc(E), switchOf(true, 'rc-admin@example.com')));
+  await mustNot('일반 계정이 SPL5 켜기·끄기를 쓴다', () => setDoc(switchDoc(X), switchOf(true, 'x@example.com')));
+  await mustNot('슈퍼: 모르는 칸', () => setDoc(switchDoc(D), switchOf(true, undefined, { note: 'x' })));
+  await mustNot('슈퍼: 켜짐이 참거짓이 아니다', () => setDoc(switchDoc(D), switchOf('yes')));
+  await mustNot('슈퍼: 적은 사람을 남으로', () => setDoc(switchDoc(D), switchOf(true, 'someone@example.com')));
+  await mustNot('슈퍼: 때가 서버 시각이 아니다', () => setDoc(switchDoc(D), { spl5On: true, by: 'admin.schoolplanner@gmail.com', at: Date.now() }));
+  await mustNot('슈퍼: 칸이 빠졌다', () => setDoc(switchDoc(D), { spl5On: true, at: serverTimestamp() }));
+  await must('슈퍼가 SPL5를 켠다', () => setDoc(switchDoc(D), switchOf(true)));
+  await must('로그인 없이 주소 하나로 읽는다 (SPL5·로그인 화면)', async () => {
+    const res = await fetch(SWITCH_REST);
+    if (!res.ok) throw new Error(`읽기 ${res.status}`);
+    if ((await res.json())?.fields?.spl5On?.booleanValue !== true) throw new Error('켜짐이 아니다');
+  });
+  await must('일반 계정도 읽는다', () => getDoc(switchDoc(X)));
+  await must('슈퍼가 SPL5를 끈다', () => setDoc(switchDoc(D), switchOf(false)));
+  await mustNot('슈퍼도 지우지 못한다 (고른 값이 사라지면 기본값으로 돌아간다)', () => deleteDoc(switchDoc(D)));
+  await mustNot('더한 관리자가 지운다', () => deleteDoc(switchDoc(E)));
+  await mustNot('로그인 없이 다른 공용 설정(나이스 키 자리)은 읽지 못한다', async () => {
+    const res = await fetch(SWITCH_REST.replace('appSwitches', 'neis'));
+    if (!res.ok) throw Object.assign(new Error(`읽기 ${res.status}`), { code: res.status === 403 ? 'permission-denied' : String(res.status) });
+  });
+  await ownerDelete('sharedConfig/appSwitches');
   await must('더한 관리자는 다른 관리자 문서(admin/rc_other)를 쓰고 지운다 - 목록 밖은 그대로', async () => {
     await setDoc(doc(E.db, 'admin', 'rc_other'), { v: 1 });
     await deleteDoc(doc(E.db, 'admin', 'rc_other'));

@@ -18,6 +18,7 @@ const FILE_TAB: Record<string, string> = {
   DevErrorsSection: 'dev',
   DevHolidaysSection: 'dev',
   Sp5AccessSection: 'dev',
+  Spl5SwitchSection: 'dev',
 };
 
 /** 파일에 적힌 구역 id (<Section … id="…"> · data-settings-section="…") */

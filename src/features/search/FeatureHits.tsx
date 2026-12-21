@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { detectDeviceKind } from '../../app/deviceKind';
 import { canRun, runFromButton } from '../../app/keys';
 import { getWindowDef, openWindow } from '../../app/windows';
-import { useIsAdmin } from '../../data/admins';
+import { useIsAdmin, useIsSuperAdmin } from '../../data/admins';
 import { LITE } from '../../data/lite';
 import { Glyph } from '../../ui/Icon';
 import { leadGlyph } from '../../ui/glyphText';
@@ -65,6 +65,7 @@ export default function FeatureHits({
   empty?: ReactNode;
 }) {
   const admin = useIsAdmin();
+  const isSuper = useIsSuperAdmin();
   const [topics, setTopics] = useState<readonly TopicRef[]>(() => topicCache ?? []);
   const [all, setAll] = useState(false);
   const typed = term.trim() !== '';
@@ -79,10 +80,10 @@ export default function FeatureHits({
   const { features: showFeatures, help: showHelp } = show;
   const hits = useMemo(
     () =>
-      findFeatures(term, { runnable: canRun, lite: LITE, phone: detectDeviceKind() === 'mobile', admin, topics }).filter((h) =>
+      findFeatures(term, { runnable: canRun, lite: LITE, phone: detectDeviceKind() === 'mobile', admin, super: isSuper, topics }).filter((h) =>
         h.t === 'help' ? showHelp : showFeatures,
       ),
-    [term, admin, topics, showFeatures, showHelp],
+    [term, admin, isSuper, topics, showFeatures, showHelp],
   );
   // 말을 바꾸면 다시 앞 세 줄만
   const [shownFor, setShownFor] = useState(term);

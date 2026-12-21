@@ -98,7 +98,7 @@ const PRECACHE = { type: 'sp5-precache', base: import.meta.env.BASE_URL };
 
 /** 앱을 열 때 한 번 (main.tsx): 서비스 워커를 등록하고 설치 이벤트를 듣는다 */
 export function startInstall() {
-  syncAppRoute();
+  void syncAppRoute();
   useInstall.setState({ standalone: isStandalone() });
   window.addEventListener('beforeinstallprompt', (e) => {
     // 크롬이 스스로 띄우는 작은 안내 대신 '앱으로 설치' 단추로

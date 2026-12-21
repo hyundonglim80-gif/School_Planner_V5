@@ -5,7 +5,11 @@
 //   연습용 가상 명렬표 = domain/practiceRoster (둘째 날 '받기' 단추 `download`).
 import type { HelpCategory } from '../types';
 // 판 스위치(P102) - SPL5를 쉬는 동안은 SPL5 대신 연습용 계정(크롬 프로필)으로 연습한다. 다시 켜면 옛 글이 그대로 돌아온다
-import { SP5_APPROVAL, SPL5_ON } from '../../../domain/appSwitches';
+import { spl5On } from '../../../app/spl5Switch';
+import { SP5_APPROVAL } from '../../../domain/appSwitches';
+
+/** SPL5가 켜졌나(P104 슈퍼 관리자가 환경설정에서 켜고 끈다) - 설명서를 처음 열 때 이 기기에 적어 둔 값 */
+const SPL5_ON = spl5On();
 
 const tour: HelpCategory = {
   id: 'tour',
