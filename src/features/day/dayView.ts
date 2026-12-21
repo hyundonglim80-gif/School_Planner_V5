@@ -45,3 +45,9 @@ export const toggleDayView = (pane: DayViewPane, now: DayView) => useDayView.set
  * 이 기기에 기억(하루 화면·한눈에 하루 칸이 같은 값), 처음은 펼침.
  */
 export const useEventDoneFold = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: 'sp5-event-done-fold' }));
+
+/**
+ * 일정 칸 맨 뒤 '📅 구글 캘린더 n' 줄 접기 (12-21 P107 사용자 '일정 하단의 구글 캘린더 섹션의 항목을 완료된 일정을 접는 것과 같이 접을 수 있게') -
+ * 완료 줄과 따로, 이 기기에 기억(하루 화면·한눈에 하루 칸이 같은 값), 처음은 펼침.
+ */
+export const useGcalFold = create<{ folded: boolean }>()(persist((): { folded: boolean } => ({ folded: false }), { name: 'sp5-gcal-fold' }));

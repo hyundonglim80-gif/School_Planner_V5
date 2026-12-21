@@ -148,9 +148,9 @@ async function runSet(browser, { name, width, height, mobile, dark }) {
     contrast[screen] = await contrastMap(page);
     await shot(page, `${name}-${screen}`);
     if (screen === 'day') {
-      // 수업 머리줄 끝 단추 = 첫 줄 오른쪽 끝 (P22-7 - 휴대폰에서 ⚙️가 혼자 한 줄을 차지했다 · P103부터 ⚙️ 없이 ☰/▦가 끝)
+      // 수업 머리줄 끝 단추 = 첫 줄 오른쪽 끝 (P22-7 - 휴대폰에서 ⚙️가 혼자 한 줄을 차지했다 · P103부터 ⚙️ 없이 ☰/▦가 끝 · P107부터 맨 앞 접기 ▼ 없이 제목으로 잰다)
       const gear = await page.locator(sel('lessons-view-toggle')).boundingBox();
-      const head = await page.locator(sel('lessons-collapse')).boundingBox();
+      const head = await page.locator(`${sel('day-lessons')} h3`).boundingBox();
       const box = await page.locator(sel('day-lessons')).boundingBox();
       const title = ((await page.locator(`${sel('day-lessons')} h3`).textContent()) ?? '').trim();
       r.check(

@@ -12,6 +12,7 @@ import { THEME_OPTIONS, useOptionTarget } from '../../app/optionShortcuts';
 import { AdvancedFold, Choices, Section, ToggleRow } from './parts';
 import FontSizeRows from './FontSizeRows';
 import GcalOverlaySection from '../gcal/GcalOverlaySection';
+import { setGcalShown, useGcalView } from '../gcal/gcalViewStore';
 import { Glyph } from '../../ui/Icon';
 
 export default function ViewTab() {
@@ -33,6 +34,9 @@ export default function ViewTab() {
   const optionTarget = useOptionTarget();
   const palette = sanitizePalette(useCommonSettings((s) => s.palette));
   const cvd = useCommonSettings((s) => s.cvd);
+  // 구글 캘린더 겹쳐 보기 켜고 끄기 (P107 - 옛 둘째 줄 '📅 구글'을 걷고 여기로, 이 기기에) - 고른 캘린더가 있을 때만 줄이 선다
+  const gcalPicked = useCommonSettings((s) => s.gcalOverlay.length > 0);
+  const gcalOn = useGcalView((s) => s.on);
   const dark = isDarkMode(themeMode);
 
   return (
@@ -132,16 +136,27 @@ export default function ViewTab() {
           title="📅 구글 캘린더 겹쳐 보기"
           saved="all"
           // PC는 마우스를 올리면 뜨는 글 (#200 - 설명이 그림이 든 글이라 같은 뜻을 글로)
-          tip="고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만). 둘째 줄 '📅 구글'로 이 기기에서 끄고 켭니다."
+          tip="고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만). 하루 일정 칸에서는 '📅 구글 캘린더' 줄을 눌러 접습니다."
           desc={
             <>
               고른 캘린더의 일정이 일정 칸에 점선 줄로 보입니다(읽기만 · 이 기기에만).
               <span data-gcal-overlay-how className="block mt-1">
-                둘째 줄 &apos;<Glyph e="📅" /> 구글&apos;로 이 기기에서 끄고 켭니다.
+                하루 일정 칸에서는 &apos;<Glyph e="📅" /> 구글 캘린더&apos; 줄을 눌러 접습니다.
               </span>
             </>
           }
         >
+          {gcalPicked && (
+            <ToggleRow
+              id="gcal-view"
+              option="gcalView"
+              label="이 기기에서 보이기"
+              saved="device"
+              hint="끄면 이 기기의 모든 화면에서 구글 일정을 감춥니다 (고른 캘린더·받은 일정은 그대로)"
+              checked={gcalOn}
+              onChange={setGcalShown}
+            />
+          )}
           <GcalOverlaySection />
         </Section>
       </AdvancedFold>

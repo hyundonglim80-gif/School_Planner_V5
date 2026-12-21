@@ -67,11 +67,13 @@ try {
   await page.click(sel('account'));
   r.check(await waitFor(page.locator(sel('account-panel'))), '누른 것은 그대로 동작한다 (계정 칸이 열린다)');
   r.check((await page.locator(sel('shortcut-record-miss')).count()) === 0, '칸을 펴는 단추(계정 사진)는 나무라지 않는다 - 찾아 들어가는 길');
-  await page.click(sel('lessons-collapse'));
+  // 수업 칸 맨 앞 접기 ▼는 P107(12-21 사용자)에 걷었다 - 표시 없는 단추는 수업 머리 ☰(목록으로 보기)로 본다(한 번 더 누르면 카드로 돌아온다 ·
+  //   🔔 종은 aria-expanded라 '칸을 펴는 단추'로 고르지 않는다)
+  await page.click(sel('lessons-view-toggle'));
   const pickedText = async () => ((await page.locator(sel('shortcut-record-picked')).textContent().catch(() => '')) ?? '').trim();
   // P28-3부터 표시 없는 단추도 고른다(그 단추를 대신 누르기) - 하루 화면 수업 칸은 보고 있는 날의 것이라 된다
-  r.check(await waitFor(async () => (await pickedText()).includes('하루 → 수업 접기')), `표시 없는 단추(수업 접기 ▼)도 고른다 = '하루 → 수업 접기' (${await pickedText()})`);
-  await page.click(sel('lessons-collapse'));
+  r.check(await waitFor(async () => (await pickedText()).includes('하루 → 목록으로 보기')), `표시 없는 단추(수업 ☰)도 고른다 = '하루 → 목록으로 보기' (${await pickedText()})`);
+  await page.click(sel('lessons-view-toggle'));
   await page.click(sel('more-menu'));
   await page.click(sel('menu-item', 'timetable'));
   r.check(await waitFor(page.locator(sel('shortcut-record-picked', 'timetable'))), "⋮ → 시간표 = '고른 것: 시간표'");
