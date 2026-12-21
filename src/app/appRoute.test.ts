@@ -1,11 +1,12 @@
-// 같은 주소에서 SP5/SPL5 고르기 (P84) - index.html 머리 스크립트를 그대로 돌려 본다. 파일 글자는 node:fs로 (앱 tsconfig에 node 형이 없어 이 파일에만)
+// 같은 주소에서 SP5/SPL5 고르기 (P84 · P105 SPL5 켜기·끄기) - index.html 머리 스크립트를 그대로 돌려 본다. 파일 글자는 node:fs로 (앱 tsconfig에 node 형이 없어 이 파일에만)
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { APP_ROUTE_KEY, leaveLiteRoute, LITE_CLOSED_HERE, LITE_PATH, openLite, SP5_LOGIN_PATH, syncAppRoute } from './appRoute';
+import { APP_ROUTE_KEY, applySpl5, leaveLiteRoute, liteClosedHere, LITE_ON_SITE, LITE_PATH, openLite, SP5_LOGIN_PATH, syncAppRoute } from './appRoute';
 import { LITE_WELCOME_KEY } from './liteWelcome';
-import { SPL5_ON } from '../domain/appSwitches';
+import { readSwitchReply, refreshSpl5, spl5On, SPL5_KEY } from './spl5Switch';
+import { SPL5_DEFAULT } from '../domain/appSwitches';
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
@@ -41,57 +42,53 @@ function run({ meta = true, path = '/', search = '', hash = '', store = {} }: Ru
   return { replaced, app: data.get(APP_ROUTE_KEY) ?? null };
 }
 
-describe('같은 주소에서 SP5/SPL5 고르기 (P84 - index.html 머리 스크립트)', () => {
+describe('같은 주소에서 SP5/SPL5 고르기 (P84 · P105 - index.html 머리 스크립트)', () => {
+  /** SPL5가 켜졌다고 적어 둔 기기 (app/spl5Switch SPL5_KEY) */
+  const on = (more: Record<string, string> = {}) => ({ [SPL5_KEY]: '1', ...more });
+
   it('앱 코드와 같은 키·경로를 쓴다', () => {
     expect(body).toContain(`'${APP_ROUTE_KEY}'`);
+    expect(body).toContain(`'${SPL5_KEY}'`);
     expect(body).toContain(`'${LITE_PATH}'`);
     expect(SP5_LOGIN_PATH).toBe('/?sp5');
   });
 
-  it('처음 오는 기기(아무것도 없음) = SPL5로 넘기고 기억한다', () => {
-    expect(run({})).toEqual({ replaced: '/lite/', app: 'lite' });
+  it("SPL5가 켜졌고 기억이 'lite'면 SPL5로 넘긴다 · 주소 뒤 물음·# 은 그대로 (공유받기 ?share= · 화면 주소)", () => {
+    expect(run({ store: on({ [APP_ROUTE_KEY]: 'lite' }) }).replaced).toBe('/lite/');
+    expect(run({ search: '?share=abc', hash: '#/day/2027-03-02', store: on({ [APP_ROUTE_KEY]: 'lite' }) }).replaced).toBe('/lite/?share=abc#/day/2027-03-02');
   });
 
-  it('주소 뒤 물음·# 은 그대로 가져간다 (공유받기 ?share= · 화면 주소)', () => {
-    expect(run({ search: '?share=abc', hash: '#/day/2027-03-02', store: { [APP_ROUTE_KEY]: 'lite' } }).replaced).toBe('/lite/?share=abc#/day/2027-03-02');
+  it("SPL5가 꺼졌거나(적힌 값 '0') 적힌 것이 없으면 기억이 'lite'여도 SP5 - 기억은 앱이 걷는다(applySpl5)", () => {
+    expect(run({ store: { [SPL5_KEY]: '0', [APP_ROUTE_KEY]: 'lite' } })).toEqual({ replaced: null, app: 'lite' });
+    expect(run({ store: { [APP_ROUTE_KEY]: 'lite' } })).toEqual({ replaced: null, app: 'lite' });
+  });
+
+  it('처음 오는 기기(아무것도 없음)·기억 없음 = SP5, 기억을 적지 않는다 (P84의 SPL5 짐작은 걷었다)', () => {
+    expect(run({})).toEqual({ replaced: null, app: null });
+    expect(run({ store: on() })).toEqual({ replaced: null, app: null });
+    expect(run({ store: on({ 'sp5-access:u1': 'blocked' }) })).toEqual({ replaced: null, app: null });
   });
 
   it("기억이 'sp5'면 그대로 SP5", () => {
-    expect(run({ store: { [APP_ROUTE_KEY]: 'sp5' } })).toEqual({ replaced: null, app: 'sp5' });
+    expect(run({ store: on({ [APP_ROUTE_KEY]: 'sp5' }) })).toEqual({ replaced: null, app: 'sp5' });
   });
 
   it("'?sp5'로 열면 기억이 'lite'여도 SP5 (SPL5의 'SP5 로그인') - 기억은 그대로", () => {
-    expect(run({ search: '?sp5', store: { [APP_ROUTE_KEY]: 'lite' } })).toEqual({ replaced: null, app: 'lite' });
-    expect(run({ search: '?a=1&sp5', store: { [APP_ROUTE_KEY]: 'lite' } }).replaced).toBeNull();
+    expect(run({ search: '?sp5', store: on({ [APP_ROUTE_KEY]: 'lite' }) })).toEqual({ replaced: null, app: 'lite' });
+    expect(run({ search: '?a=1&sp5', store: on({ [APP_ROUTE_KEY]: 'lite' }) }).replaced).toBeNull();
     // 이름이 sp5로 시작하는 다른 값은 아니다
-    expect(run({ search: '?sp5x=1', store: { [APP_ROUTE_KEY]: 'lite' } }).replaced).toBe('/lite/?sp5x=1');
-  });
-
-  it('기억이 없으면 SP5를 쓴 흔적으로: 승인된 계정이 들어온 적 있음 = SP5', () => {
-    expect(run({ store: { 'sp5-access:u1': 'blocked', 'sp5-access:u2': 'ok' } })).toEqual({ replaced: null, app: 'sp5' });
-  });
-
-  it('막힌 적만 있음 = SPL5 (그 밖의 sp5 값이 있어도 - 새 사용자가 신청만 했다)', () => {
-    expect(run({ store: { 'sp5-access:u1': 'blocked', sp5_theme: 'dark' } })).toEqual({ replaced: '/lite/', app: 'lite' });
-  });
-
-  it('권한 기억 없이 sp5 값만 있음 = P65 전부터 쓰던 SP5 사용자 → SP5', () => {
-    expect(run({ store: { sp5_theme: 'dark' } })).toEqual({ replaced: null, app: 'sp5' });
-    expect(run({ store: { 'sp5-card-cols': '{}' } })).toEqual({ replaced: null, app: 'sp5' });
-  });
-
-  it('sp5 머리가 아닌 값(Firebase 등)은 흔적이 아니다', () => {
-    expect(run({ store: { 'firebase:host:x': '1' } })).toEqual({ replaced: '/lite/', app: 'lite' });
+    expect(run({ search: '?sp5x=1', store: on({ [APP_ROUTE_KEY]: 'lite' }) }).replaced).toBe('/lite/?sp5x=1');
   });
 
   it('운영 표시가 없으면(개발 서버·에뮬레이터 빌드) 고르지 않는다', () => {
-    expect(run({ meta: false })).toEqual({ replaced: null, app: null });
+    expect(run({ meta: false, store: on({ [APP_ROUTE_KEY]: 'lite' }) })).toEqual({ replaced: null, app: 'lite' });
   });
 
   it('맨 위 주소만 고른다 - /lite/·옛 깃허브 페이지 하위 경로에서는 아무것도 하지 않는다', () => {
-    expect(run({ path: '/lite/' })).toEqual({ replaced: null, app: null });
-    expect(run({ path: '/School_Planner_V5/' })).toEqual({ replaced: null, app: null });
-    expect(run({ path: '/index.html' }).replaced).toBe('/lite/');
+    const lite = on({ [APP_ROUTE_KEY]: 'lite' });
+    expect(run({ path: '/lite/', store: lite }).replaced).toBeNull();
+    expect(run({ path: '/School_Planner_V5/', store: lite }).replaced).toBeNull();
+    expect(run({ path: '/index.html', store: lite }).replaced).toBe('/lite/');
   });
 
   it('서비스 워커도 같은 기억 캐시를 본다 (public/sw.js ROUTE_CACHE·ROUTE_KEY = appRoute)', () => {
@@ -115,8 +112,7 @@ describe("SP5 화면의 'SPL5로 쓰기' (openLite)", () => {
   });
 });
 
-// 스위치를 다시 켜면(domain/appSwitches SPL5_ON) 이 묶음은 건너뛴다
-describe.runIf(!SPL5_ON)('SPL5를 쉬는 동안 (P102 - 맨 위 주소가 늘 SP5)', () => {
+describe('SPL5가 꺼진 동안 (P102 · P105 - 맨 위 주소가 늘 SP5)', () => {
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllGlobals();
@@ -155,19 +151,90 @@ describe.runIf(!SPL5_ON)('SPL5를 쉬는 동안 (P102 - 맨 위 주소가 늘 SP
     expect(b.open).not.toHaveBeenCalled();
   });
 
-  it('SP5를 열 때(syncAppRoute) 걷는다', async () => {
+  it("꺼짐이면 SP5는 'lite' 기억을 걷고, 켜짐이면 그대로 둔다 (applySpl5)", async () => {
     localStorage.setItem(APP_ROUTE_KEY, 'lite');
-    syncAppRoute();
-    await new Promise((r) => setTimeout(r, 0));
+    await applySpl5(true);
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('lite');
+    await applySpl5(false);
     expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('sp5');
   });
 
   it('SP5 앱 파일·부품 시험에서는 라이트 넘기기가 꺼져 있다 (라이트 운영 앱 파일만)', () => {
-    expect(LITE_CLOSED_HERE).toBe(false);
+    expect(LITE_ON_SITE).toBe(false);
+    localStorage.setItem(SPL5_KEY, '0');
+    expect(liteClosedHere()).toBe(false);
+  });
+});
+
+describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncAppRoute)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+  /** Firestore REST batchGet 흉내 - 문서가 있으면 found, 없으면 missing(200) · status가 200이 아니면 오류 글 */
+  const fakeServer = (doc: unknown, status = 200) => {
+    const reply = doc ? [{ found: doc, readTime: 't' }] : [{ missing: 'projects/p/databases/(default)/documents/sharedConfig/appSwitches', readTime: 't' }];
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => (status === 200 ? new Response(JSON.stringify(reply), { status }) : new Response('{}', { status })));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+  const doc = (on: boolean) => ({ name: 'x', fields: { spl5On: { booleanValue: on }, by: { stringValue: 'a' } } });
+
+  it('켜짐을 읽으면 이 기기에 적고(머리 스크립트가 다음에 본다) lite 기억을 그대로 둔다', async () => {
+    const f = fakeServer(doc(true));
+    localStorage.setItem(APP_ROUTE_KEY, 'lite');
+    expect(await refreshSpl5(true)).toBe(true);
+    // 문서 하나 GET이 아니라 batchGet - 고르기 전에도 404(콘솔 빨간 줄)가 아니다
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/documents:batchGet$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body)).documents).toEqual(['projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches']);
+    expect(localStorage.getItem(SPL5_KEY)).toBe('1');
+    expect(spl5On()).toBe(true);
+    await syncAppRoute();
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('lite');
   });
 
-  it("vite.config가 운영 SP5 앱 파일에 고르기 표시를 넣지 않는다 - 머리 스크립트는 표시가 없으면 아무것도 하지 않는다", () => {
-    expect(run({ meta: false, store: { [APP_ROUTE_KEY]: 'lite' } })).toEqual({ replaced: null, app: 'lite' });
-    expect(run({ meta: false })).toEqual({ replaced: null, app: null });
+  it("꺼짐을 읽으면 '0'을 적고 SP5가 'lite' 기억을 걷는다", async () => {
+    fakeServer(doc(false));
+    localStorage.setItem(APP_ROUTE_KEY, 'lite');
+    expect(await refreshSpl5(true)).toBe(false);
+    expect(localStorage.getItem(SPL5_KEY)).toBe('0');
+    await syncAppRoute();
+    expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('sp5');
+  });
+
+  it('문서가 없으면(아직 고른 적 없음 - missing) 기본값', async () => {
+    fakeServer(null);
+    expect(await refreshSpl5(true)).toBe(SPL5_DEFAULT);
+    expect(localStorage.getItem(SPL5_KEY)).toBe(SPL5_DEFAULT ? '1' : '0');
+  });
+
+  it('못 읽으면(끊김·막힘) null - 이 기기에 적어 둔 값 그대로', async () => {
+    fakeServer(doc(true));
+    await refreshSpl5(true);
+    fakeServer(null, 403);
+    expect(await refreshSpl5(true)).toBeNull();
+    expect(spl5On()).toBe(true);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+    expect(await refreshSpl5(true)).toBeNull();
+    expect(localStorage.getItem(SPL5_KEY)).toBe('1');
+  });
+
+  it('모양이 다른 응답은 null (이 기기 값 그대로)', () => {
+    expect(readSwitchReply({ fields: {} })).toBeNull();
+    expect(readSwitchReply([{ readTime: 't' }])).toBeNull();
+    expect(readSwitchReply([{ found: { fields: {} } }])).toBe(SPL5_DEFAULT);
+    expect(readSwitchReply([{ found: doc(true) }])).toBe(true);
+  });
+
+  it('한 번 연 동안 한 번만 묻는다 (again이면 다시)', async () => {
+    const f = fakeServer(doc(true));
+    await refreshSpl5(true);
+    await refreshSpl5();
+    await refreshSpl5();
+    expect(f).toHaveBeenCalledTimes(1);
+    await refreshSpl5(true);
+    expect(f).toHaveBeenCalledTimes(2);
   });
 });

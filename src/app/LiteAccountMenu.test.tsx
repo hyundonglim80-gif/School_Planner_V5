@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import LiteAccountMenu from './LiteAccountMenu';
 import { LITE_GOOGLE_EMAIL_KEY, setLiteGoogleEmail } from '../data/google/liteAccount';
+import { SP5_APPROVAL } from '../domain/appSwitches';
 
 const g = vi.hoisted(() => ({ pick: vi.fn(), forget: vi.fn(), wipe: vi.fn(async () => {}), toast: vi.fn(), err: vi.fn() }));
 // SP5로 넘기기 (app/liteHandoff) - 운영 사이트 안 SPL5에서만 켜진다 (시험은 기본 꺼짐)
@@ -42,7 +43,7 @@ describe('SPL5 계정 칸', () => {
     openPanel();
     expect(q('[data-account-name]')).toHaveTextContent('구글 로그인 안 함');
     expect(q('[data-account-switch]')).toHaveTextContent('구글 계정으로 로그인');
-    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 로그인 · 사용 신청');
+    expect(q('[data-account-sp5]')).toHaveTextContent(SP5_APPROVAL ? 'SP5 로그인 · 사용 신청' : /^SP5 로그인$/); // 승인 받기를 끈 동안(P102)은 '사용 신청'이 없다
     expect(q('[data-account-sp5]')?.getAttribute('href')).toBe('/?sp5');
     expect(q('[data-logout]')).toBeNull();
   });
@@ -194,6 +195,6 @@ describe('SPL5 계정 칸', () => {
     });
     expect(q('[data-sp5-asked-dot]')).toBeNull();
     openPanel();
-    expect(q('[data-account-sp5]')).toHaveTextContent('SP5 로그인 · 사용 신청');
+    expect(q('[data-account-sp5]')).toHaveTextContent(SP5_APPROVAL ? 'SP5 로그인 · 사용 신청' : /^SP5 로그인$/); // 승인 받기를 끈 동안(P102)은 '사용 신청'이 없다
   });
 });

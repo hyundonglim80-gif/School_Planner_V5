@@ -1,6 +1,6 @@
 // tools/inspect-lite.mjs - P66-1: SPL5(라이트 - 서버 없이 기기에만)를 실제 크롬에서 본다.
 //
-//   LITE_SITE가 없으면 라이트 개발 서버(vite --mode lite, 5176)를 스스로 띄우고 끝에 끈다. 연습용 서버(에뮬레이터)는 쓰지 않는다.
+//   LITE_SITE가 없으면 라이트 개발 서버(vite --mode lite, 5176)를 스스로 띄우고 끝에 끈다. 1)~5)는 연습용 서버(에뮬레이터)를 쓰지 않는다 - 6)은 SPL5 켜기·끄기를 연습용 서버에 적는다(P105).
 //   빌드로 보려면: npm run build:lite → npx vite preview --mode lite → LITE_SITE=http://localhost:4176/lite/ node tools/inspect-lite.mjs
 //   주소는 SP5 사이트 안 자리 그대로(vite.config LITE_BASE - P84 '/lite/'): 개발 서버도 http://localhost:5176/lite/
 //
@@ -11,18 +11,22 @@
 //   3) 같은 브라우저의 다른 창은 새로고침 없이 따라온다(BroadcastChannel) · 지우기도
 //   4) P66-2: 이름 SPL5·라이트 설치 정보 · 서버 기능(계정 칸·💬·일정 구글 캘린더·메모 🤖·관리자·서버 푸시·사본 다시 받기)이 없다 · 공휴일은 앱 안 표
 //   5) P66-3: 브라우저 자료 지키기 요청 결과 · SP5 로그인 = 같은 사이트 '/?sp5'(P84) · 옮길 파일(서버 없이 이 기기 자료) → 메모를 지우고 그 파일로 되살리기 · 드라이브 백업 띠(한 번도 안 했으면 곧바로 · 나중에)
-//   6) P84 SP5 사이트에 내보내는 모양: SP5 에뮬레이터 앱 파일(고르기 켬 SP5_ROUTE=1) + 라이트 앱 파일을 dist/lite에 합쳐(tools/merge-lite) SP5 미리 보기(4178 - 사이트와 같은 응답 머리)로 연다 -
-//      맨 위 주소: 처음 오는 기기 = SPL5('/lite/' · 주소 뒤 # 그대로) · 기억 'sp5' = SP5 로그인 화면 → 'SPL5로 쓰기' · '?sp5' · 예전 SP5 기기(권한 기억 ok) = SP5 ·
-//      보안 규칙 위반 0·구글 로그인 도구 허락 · 설치 정보 = SP5 것 하나 · 서비스 워커 = 맨 위 하나(SPL5 파일·맨 위 문서 담기) · 다시 열면 서비스 워커가 곧바로 SPL5로(SP5 앱 파일 받지 않음) · 끊긴 채 맨 위·/lite/
-//      LITE_BUILT_SITE=주소면 그 주소를(만들지도 띄우지도 않는다 - 실제 사이트도 된다) · SKIP_BUILT=1이면 건너뛴다
-//      SPL5를 쉬는 동안(P102 src/domain/appSwitches SPL5_ON = false)은 6) 대신: 처음 오는 기기·옛 SPL5 기기(기억 'lite') = 맨 위 SP5 ·
-//      '/lite/'를 열면 SP5로 넘어간다(# 그대로 · 기억 'sp5') · 서비스 워커 기억이 'lite'여도 SP5로 돌아온다 · SPL5 자료가 있는 기기 = 로그인 화면 한 줄.
+//   6) P84 SP5 사이트에 내보내는 모양: SP5 에뮬레이터 앱 파일(고르기 켬 SP5_ROUTE=1) + 라이트 앱 파일(연습용 서버의 켜기·끄기를 읽음 SP5_SWITCH_EMU=1)을 dist/lite에 합쳐(tools/merge-lite)
+//      SP5 미리 보기(4178 - 사이트와 같은 응답 머리)로 연다. SPL5 켜기·끄기(P105 슈퍼 관리자 - 서버 설정 sharedConfig/appSwitches)를 연습용 서버에 차례로 적으며 본다(끝에 걷는다):
+//      6') 고르기 전(문서 없음 = src/domain/appSwitches SPL5_DEFAULT = 끔): 처음 오는 기기·옛 SPL5 기기(기억 'lite') = 맨 위 SP5 ·
+//          '/lite/'를 열면 SP5로 넘어간다(# 그대로 · 기억 'sp5') · 서비스 워커 기억이 'lite'여도 SP5로 돌아온다 · SPL5 자료가 있는 기기 = 로그인 화면 한 줄.
+//      6) 켬: '/lite/'를 곧바로 연 처음 기기 = SPL5(서버 설정을 읽어 이 기기에 '켜짐') · 보안 규칙 위반 0·구글 로그인 도구 허락 · 설치 정보 = SP5 것 하나 ·
+//          서비스 워커 = 맨 위 하나(SPL5 파일·맨 위 문서 담기) · 다시 열면 맨 위가 곧바로 SPL5(SP5 앱 파일 받지 않음) · 끊긴 채 맨 위·/lite/ · SPL5가 서버에 묻는 것 = 켜기·끄기 하나 ·
+//          맨 위 주소: 처음 오는 기기 = SP5 로그인 화면 + '로그인 없이 SPL5로 쓰기'(P84 '처음 = SPL5'는 P105에 걷었다) · 기억 'sp5' → 'SPL5로 쓰기' → 맨 위가 SPL5 · '?sp5'
+//      6'') 끔: SPL5를 쓰던 기기가 다음에 열면 SP5로(?·# 그대로 · 기억·서비스 워커 기억 'sp5' · 자료 한 줄) · 그다음 '/lite/'는 그리기 전에 SP5로.
+//      LITE_BUILT_SITE=주소면 그 주소를(만들지도 띄우지도 않는다 - 연습용 서버의 켜기·끄기를 읽는 이 모양 그대로 만든 것이어야 한다) · SKIP_BUILT=1이면 건너뛴다
 //      1)~5)(라이트 개발 서버)는 그대로 돈다 - 다시 켤 때 라이트 앱이 그대로 되게.
 //   새 브라우저 창(Playwright context)마다 저장소가 비어 있어 되돌릴 자료가 없다.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { launch, newPage, report, sel, waitFor } from './lib/probe.mjs';
-import { SPL5_ON } from './lib/switches.mjs';
+import { SPL5_DEFAULT } from './lib/switches.mjs';
+import { ownerDelete, ownerWrite } from './lib/sp5Emu.mjs';
 /** 수업 칸이 섰다 = 교시 카드 또는 시간표가 없는 날 한 줄 안내 (P93-7) */
 const LESSONS_SHOWN = '[data-lesson-card], [data-lessons-no-timetable]';
 
@@ -399,7 +403,8 @@ async function checkBuilt() {
       spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', ...args, '--logLevel', 'warn'], { stdio: 'inherit', env: { ...process.env, ...env } });
     // SP5는 에뮬레이터 앱 파일(운영 서버에 닿지 않게) + 고르기 켬 - 운영 앱 파일만 켜는 머리 표시(vite.config routeMeta)
     if (vite(['build', '--mode', 'emu'], { SP5_ROUTE: '1' }).status !== 0) return r.bad('SP5 앱 파일을 만들지 못했다 (SP5_ROUTE=1 vite build --mode emu)');
-    if (vite(['build', '--mode', 'lite'], { LITE_TARGET: '' }).status !== 0) return r.bad('라이트 앱 파일을 만들지 못했다 (vite build --mode lite)');
+    // 라이트는 연습용 서버의 SPL5 켜기·끄기를 읽는다(P105 - 보안 규칙 <meta>에도 그 주소를 더한다, vite.config SP5_SWITCH_EMU)
+    if (vite(['build', '--mode', 'lite'], { LITE_TARGET: '', SP5_SWITCH_EMU: '1' }).status !== 0) return r.bad('라이트 앱 파일을 만들지 못했다 (SP5_SWITCH_EMU=1 vite build --mode lite)');
     if (spawnSync(process.execPath, ['tools/merge-lite.mjs'], { stdio: 'inherit' }).status !== 0) return r.bad('dist/lite로 합치지 못했다 (tools/merge-lite)');
     // SP5 미리 보기 = 사이트와 같은 응답 머리(firebase.json 보안 규칙이 /lite/에도 붙는다)
     const preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '4178'], { stdio: 'ignore' });
@@ -407,7 +412,27 @@ async function checkBuilt() {
     if (!(await up(BUILT_SITE, 30000))) return r.bad('SP5 미리 보기(4178)가 30초 안에 뜨지 않았다');
   }
   const origin = new URL(BUILT_SITE).origin;
-  if (!SPL5_ON) return checkBuiltClosed(origin);
+  // SPL5 켜기·끄기(P105) = 연습용 서버 sharedConfig/appSwitches - 고르기 전(문서 없음 = 기본값) → 켬 → 끔 차례로 본다. 끝에 걷는다
+  await setSwitch(null);
+  try {
+    if (!SPL5_DEFAULT) await checkBuiltClosed(origin);
+    await setSwitch(true);
+    await checkBuiltOpen(origin);
+    await checkBuiltTurnOff(origin);
+  } finally {
+    await setSwitch(null);
+  }
+}
+
+/** 연습용 서버의 SPL5 켜기·끄기 - null = 문서를 걷는다(고르기 전) */
+async function setSwitch(on) {
+  if (on === null) await ownerDelete('sharedConfig/appSwitches');
+  else await ownerWrite('sharedConfig/appSwitches', { spl5On: on, by: 'inspect-lite' });
+}
+
+/** 6) 슈퍼 관리자가 SPL5를 켠 동안 (P84 → P105) */
+async function checkBuiltOpen(origin) {
+  r.section('SPL5를 켠 동안 - /lite/ · 보안 규칙 · 서비스 워커 · 맨 위 주소 (P84 · P105)');
   const C = await litePage(browser);
   const { page, ctx } = C;
   // 보안 규칙 위반을 모은다(그리기 전부터) · 구글 로그인 도구는 밖에 나가지 않게 빈 글로 대신 준다
@@ -416,12 +441,20 @@ async function checkBuilt() {
     document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
   await ctx.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.__gsiStub = true;' }));
-  await page.goto(BUILT_SITE + `#/day/${DAY}`);
-  r.check(await waitFor(page.locator(sel('session', 'signed-in')), 30000), `${BUILT_SITE} - 처음 오는 기기는 로그인 없이 SPL5`);
+  // SPL5가 서버에 묻는 것 = 켜기·끄기 하나 (연습용 서버 8080 - 라이트 앱 파일 SP5_SWITCH_EMU)
+  const asked = [];
+  page.on('request', (q) => {
+    const u = new URL(q.url());
+    if (u.port === '8080') asked.push(u.pathname);
+  });
+  // 즐겨찾기·설치 앱처럼 '/lite/'를 곧바로 여는 처음 기기
+  await page.goto(`${origin}/lite/#/day/${DAY}`);
+  r.check(await waitFor(page.locator(sel('session', 'signed-in')), 30000), "'/lite/'를 곧바로 연 처음 기기 = 로그인 없이 SPL5");
   const first = new URL(page.url());
-  r.check(first.pathname === BASE && first.hash === `#/day/${DAY}`, `SPL5 자리로 넘어간다 · 주소 뒤 # 그대로 (${first.pathname}${first.hash})`);
+  r.check(first.pathname === BASE && first.hash === `#/day/${DAY}`, `SPL5 자리 그대로 · 주소 뒤 # 그대로 (${first.pathname}${first.hash})`);
   r.check((await page.locator(sel('app-name')).getAttribute('data-app-name')) === 'SPL5', '머리줄 SPL5');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-app'))) === 'lite', "이 기기 기억 'lite'");
+  r.check(await waitFor(async () => (await page.evaluate(() => localStorage.getItem('sp5-spl5'))) === '1', 8000), "서버 설정을 읽어 이 기기에 '켜짐'을 적는다 (P105)");
   r.check(await waitFor(page.locator(LESSONS_SHOWN).first(), 15000), '수업 칸이 뜬다 (앱 파일·글꼴을 /lite/에서 받는다)');
   r.check(await waitFor(page.locator(sel('lite-welcome')), 10000), "'어떻게 시작할까요?' 창 - 나눠 받는 조각도 /lite/에서 (P89-1)");
   r.check((await page.locator(sel('lite-welcome-sp5')).getAttribute('href')) === '/?sp5', "🔑 SP5 계정이 있어요 = 맨 위 '/?sp5'");
@@ -475,7 +508,7 @@ async function checkBuilt() {
   const route = () => page.evaluate(async () => (await (await caches.open('sp5-route')).match('/__sp5-app'))?.text() ?? null);
   r.check(await waitFor(async () => (await route()) === 'lite', 5000), `서비스 워커도 이 기기 기억을 본다 (${await route()})`);
 
-  // 다시 열기 - 서비스 워커가 맨 위 문서를 곧바로 SPL5로(SP5 앱 파일을 받지 않는다)
+  // 다시 열기 - 맨 위 주소가 곧바로 SPL5로(서비스 워커 · SP5 앱 파일을 받지 않는다)
   const sp5Files = [];
   const watch = (q) => {
     const u = new URL(q.url());
@@ -489,24 +522,37 @@ async function checkBuilt() {
   r.check(sp5Files.length === 0, `SP5 앱 파일을 받지 않는다 (${sp5Files.slice(0, 3).join(' / ') || '없음'})`);
   page.off('request', watch);
 
-  // 끊긴 채 - 설치 앱은 맨 위에서 시작한다
+  // 끊긴 채 - 설치 앱은 맨 위에서 시작한다 (서버 설정을 못 읽으면 이 기기에 적어 둔 값)
   await ctx.setOffline(true);
   await page.goto(BUILT_SITE + `#/day/${DAY}`).catch(() => {});
   r.check(await waitFor(page.locator(sel('session', 'signed-in')), 20000), '인터넷이 끊긴 채 맨 위 주소를 열어도 SPL5가 열린다');
   await page.reload().catch(() => {});
   r.check(await waitFor(page.locator(sel('session', 'signed-in')), 20000), '끊긴 채 /lite/ 다시 열기');
   r.check(await waitFor(page.locator(LESSONS_SHOWN).first(), 15000), '끊긴 채 수업 칸');
+  r.check(new URL(page.url()).pathname === BASE, `끊긴 채로는 SP5로 넘기지 않는다 (${new URL(page.url()).pathname})`);
   await ctx.setOffline(false);
 
   const violations = await page.evaluate(() => window.__csp);
   r.check(violations.length === 0, `보안 규칙 위반 0 (${violations.join(' / ') || '없음'})`);
   const outside = C.outside.filter((u) => !u.startsWith('https://accounts.google.com/gsi/client'));
   r.check(C.lite.length === 0 && outside.length === 0, `서버 부름·밖으로 나간 요청 0 (${[...C.lite, ...outside].slice(0, 5).join(' / ') || '없음'})`);
+  const other = asked.filter((u) => !u.endsWith('/documents:batchGet'));
+  r.check(asked.length > 0 && other.length === 0, `서버에 묻는 것은 SPL5 켜기·끄기 하나 (${asked.length}번 · 그 밖 ${other.slice(0, 3).join(' / ') || '없음'})`);
   r.check(C.errors.length === 0, `처리하지 않은 오류 0 (${C.errors.join(' / ').slice(0, 300) || '없음'})`);
   await ctx.close();
 
-  r.section("맨 위 주소 - SP5 기기 · 'SPL5로 쓰기' · '?sp5' (P84)");
-  // 기억 'sp5'(승인된 계정으로 들어온 기기) = SP5 - 로그인하지 않았으면 로그인 화면
+  r.section("맨 위 주소 - 처음 오는 기기 · 'SPL5로 쓰기' · '?sp5' (P105)");
+  // 처음 오는 기기 = SP5 로그인 화면 + '로그인 없이 SPL5로 쓰기' (P84의 '처음 = SPL5'는 P105에 걷었다)
+  const F = await newPage(browser);
+  await noAutoLogin(F.ctx);
+  await F.page.goto(BUILT_SITE);
+  r.check(await waitFor(F.page.locator(sel('login-google')), 30000), '처음 오는 기기 = 맨 위에 SP5 로그인 화면');
+  r.check(new URL(F.page.url()).pathname === '/', `SPL5로 넘어가지 않는다 (${new URL(F.page.url()).pathname})`);
+  r.check(await waitFor(F.page.locator(sel('open-lite')), 10000), "'로그인 없이 SPL5로 쓰기'가 보인다 (서버 설정을 읽고)");
+  r.check(F.errors.length === 0, `처리하지 않은 오류 0 (${F.errors.join(' / ').slice(0, 300) || '없음'})`);
+  await F.ctx.close();
+
+  // 기억 'sp5'(SP5로 들어온 기기) = SP5 - 로그인하지 않았으면 로그인 화면
   const D = await newPage(browser);
   await noAutoLogin(D.ctx);
   await D.ctx.addInitScript(() => {
@@ -522,6 +568,10 @@ async function checkBuilt() {
     `/lite/ · 이 기기 기억 'lite' (${new URL(D.page.url()).pathname})`,
   );
   r.check(!(await waitFor(D.page.locator(sel('lite-welcome')), 2500)), "SP5에서 SPL5를 고른 기기는 '어떻게 시작할까요?'를 묻지 않는다 (P89-1)");
+  // 다시 맨 위 - 머리 스크립트가 곧바로 '/lite/' (적어 둔 '켜짐' + 기억 'lite')
+  await D.page.goto(BUILT_SITE + '#/week/2027-10-04');
+  r.check(await waitFor(D.page.locator(sel('session', 'signed-in')), 30000), '고른 기기는 맨 위 주소가 SPL5');
+  r.check(new URL(D.page.url()).pathname === BASE && new URL(D.page.url()).hash === '#/week/2027-10-04', `/lite/ · # 그대로 (${new URL(D.page.url()).pathname}${new URL(D.page.url()).hash})`);
   // SPL5의 'SP5 로그인' = '?sp5' - 기억이 'lite'여도 SP5 로그인 화면
   const notes = [];
   D.page.on('console', (m) => notes.push(`콘솔 ${m.type()}: ${m.text().slice(0, 160)}`));
@@ -549,20 +599,41 @@ async function checkBuilt() {
   r.check(new URL(D.page.url()).pathname === '/', `넘어가지 않는다 - 서비스 워커도 (${new URL(D.page.url()).pathname})`);
   r.check(D.errors.length === 0, `처리하지 않은 오류 0 (${D.errors.join(' / ').slice(0, 300) || '없음'})`);
   await D.ctx.close();
-
-  // 이 판을 처음 여는 예전 SP5 기기(승인된 계정 기억만 있다) = SP5
-  const E = await newPage(browser);
-  await noAutoLogin(E.ctx);
-  await E.ctx.addInitScript(() => {
-    if (!localStorage.getItem('sp5-app') && !localStorage.getItem('sp5-access:old')) localStorage.setItem('sp5-access:old', 'ok');
-  });
-  await E.page.goto(BUILT_SITE);
-  r.check(await waitFor(E.page.locator(sel('login-google')), 30000), '예전 SP5 기기(승인된 계정 기억) = SP5');
-  r.check((await E.page.evaluate(() => localStorage.getItem('sp5-app'))) === 'sp5', "이 기기 기억 'sp5'로 적는다");
-  await E.ctx.close();
 }
 
-/** 6') SPL5를 쉬는 동안 (P102) - 맨 위 주소가 늘 SP5, '/lite/'·서비스 워커 기억 'lite'도 SP5로 */
+/** 6'') SPL5를 쓰던 기기에서 슈퍼 관리자가 끄면 (P105) - 다음에 열 때 서버 설정을 읽고 SP5로 · 그다음부터는 그리기 전에 */
+async function checkBuiltTurnOff(origin) {
+  r.section('SPL5를 쓰던 기기 - 슈퍼 관리자가 끄면 다음에 열 때 SP5로 (P105)');
+  const H = await newPage(browser);
+  await noAutoLogin(H.ctx);
+  await H.page.goto(`${origin}/lite/#/day/${DAY}`);
+  r.check(await waitFor(H.page.locator(sel('session', 'signed-in')), 30000), '켠 동안 SPL5를 쓰는 기기');
+  r.check(await waitFor(async () => (await H.page.evaluate(() => localStorage.getItem('sp5-spl5'))) === '1', 8000), "이 기기에 '켜짐'");
+  r.check(await waitFor(() => H.page.evaluate(() => !!navigator.serviceWorker?.controller), 20000), '서비스 워커가 맨 위를 맡는다');
+  const route = () => H.page.evaluate(async () => (await (await caches.open('sp5-route')).match('/__sp5-app'))?.text() ?? null);
+  r.check(await waitFor(async () => (await route()) === 'lite', 5000), `서비스 워커 기억 'lite' (${await route()})`);
+  await setSwitch(false);
+  // 맨 위 주소로 다시 연다 - 서비스 워커·머리 스크립트는 적어 둔 '켜짐'대로 SPL5를 열고, SPL5가 서버 설정을 읽어 SP5로 넘긴다
+  await H.page.goto(BUILT_SITE + '?again=1#/month/2027-10');
+  r.check(await waitFor(H.page.locator(sel('login-google')), 30000), '꺼진 뒤 처음 열면 SP5 로그인 화면으로 넘어간다');
+  const moved = new URL(H.page.url());
+  r.check(moved.pathname === '/' && moved.search === '?again=1' && moved.hash === '#/month/2027-10', `맨 위 · 주소 뒤 ?·# 그대로 (${moved.pathname}${moved.search}${moved.hash})`);
+  r.check((await H.page.evaluate(() => localStorage.getItem('sp5-spl5'))) === '0', "이 기기에 '꺼짐'을 적는다");
+  r.check((await H.page.evaluate(() => localStorage.getItem('sp5-app'))) === 'sp5', "기억 'sp5'");
+  r.check(await waitFor(async () => (await route()) === 'sp5', 5000), `서비스 워커 기억도 'sp5' (${await route()})`);
+  r.check(await waitFor(H.page.locator(sel('login-lite-data')), 10000), "SPL5 자료는 그대로 - '로그인하면 옮길지 묻습니다' 한 줄");
+  r.check((await H.page.locator(sel('open-lite')).count()) === 0, "'로그인 없이 SPL5로 쓰기'가 없다");
+  // '/lite/'를 곧바로 열어도 - 적어 둔 '꺼짐'이라 그리기 전에 SP5로
+  const drawn = [];
+  H.page.on('console', (m) => m.text().includes('[lite]') && drawn.push(m.text()));
+  await H.page.goto(`${origin}/lite/#/week/2027-10-04`);
+  r.check(await waitFor(H.page.locator(sel('login-google')), 30000), "그다음 '/lite/'를 열면 SP5로");
+  r.check(new URL(H.page.url()).pathname === '/' && new URL(H.page.url()).hash === '#/week/2027-10-04', `맨 위 · # 그대로 (${new URL(H.page.url()).pathname}${new URL(H.page.url()).hash})`);
+  r.check(H.errors.length === 0, `처리하지 않은 오류 0 (${H.errors.join(' / ').slice(0, 300) || '없음'})`);
+  await H.ctx.close();
+}
+
+/** 6') SPL5를 쉬는 동안 (P102 · P105 고르기 전 = 끔) - 맨 위 주소가 늘 SP5, '/lite/'·서비스 워커 기억 'lite'도 SP5로 */
 async function checkBuiltClosed(origin) {
   r.section('SPL5를 쉬는 동안 - 맨 위 주소가 늘 SP5 · /lite/를 열어도 SP5로 (P102)');
   const route = (page) => page.evaluate(async () => ((await caches.has('sp5-route')) ? ((await (await caches.open('sp5-route')).match('/__sp5-app'))?.text() ?? null) : null));
@@ -581,7 +652,7 @@ async function checkBuiltClosed(origin) {
   r.check(await waitFor(F.page.locator(sel('login-google')), 30000), '처음 오는 기기 = 맨 위에 SP5 로그인 화면');
   r.check(new URL(F.page.url()).pathname === '/', `SPL5로 넘어가지 않는다 (${new URL(F.page.url()).pathname})`);
   r.check((await F.page.locator(sel('open-lite')).count()) === 0, "'로그인 없이 SPL5로 쓰기'가 없다");
-  r.check((await F.page.evaluate(() => document.querySelector('meta[name="sp5-route"]'))) === null, '고르기 표시가 없다 (vite.config - 머리 스크립트가 아무것도 하지 않는다)');
+  r.check(await waitFor(async () => (await F.page.evaluate(() => localStorage.getItem('sp5-spl5'))) === '0', 8000), "서버 설정(고르기 전 = 끔)을 읽어 이 기기에 '꺼짐'을 적는다 (P105)");
   r.check((await memory(F.page)) === null, `이 기기 기억을 적지 않는다 (${await memory(F.page)})`);
   r.check((await F.page.evaluate(() => window.__csp)).length === 0, `보안 규칙 위반 0 (${(await F.page.evaluate(() => window.__csp)).join(' / ') || '없음'})`);
   r.check(F.errors.length === 0, `처리하지 않은 오류 0 (${F.errors.join(' / ').slice(0, 300) || '없음'})`);

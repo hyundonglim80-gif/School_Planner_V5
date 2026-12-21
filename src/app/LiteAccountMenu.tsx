@@ -14,6 +14,7 @@ import { useSp5Asked } from './sp5Asked';
 import { canHandOff, handOffToSp5 } from './liteHandoff';
 import { showErrorToast, showToast } from './toast';
 import { LITE_PAGES, LITE_UID } from '../data/lite';
+import { SP5_APPROVAL } from '../domain/appSwitches';
 import { sp5When } from '../domain/sp5Access';
 import { wipeGcalCache } from '../data/gcalOverlayStore';
 import { liteGoogleEmail, onOtherTabGoogleAccount, setLiteGoogleEmail, useLiteGoogleEmail } from '../data/google/liteAccount';
@@ -149,7 +150,7 @@ export default function LiteAccountMenu() {
               </a>
             ) : (
               <a data-account-sp5 href={SP5_LOGIN_URL} {...away} onClick={() => setOpen(false)} className={`${ITEM} hover:text-primary`}>
-                <Glyph e="🙋" /> SP5 로그인 · 사용 신청
+                <Glyph e="🙋" /> SP5 로그인{SP5_APPROVAL ? ' · 사용 신청' : ''}
               </a>
             )}
             {email && (

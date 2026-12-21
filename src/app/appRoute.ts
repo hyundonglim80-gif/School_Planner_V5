@@ -1,15 +1,17 @@
 // 같은 주소에서 SP5/SPL5 고르기 (P84 12-11 사용자 'SP5와 SPL5의 접속 주소는 같지만 사용 허가를 얻었느냐에 따라' - PLAN 5장 'P84 정한 것').
-// https://schoolplanner-v5.web.app 맨 위('/')를 열면 index.html 머리 스크립트가 이 기기 기억(APP_ROUTE_KEY)대로 고른다 - 'lite'면 SPL5('/lite/')로 곧바로 넘긴다.
-//   - 기억이 없으면(이 판을 처음 여는 기기) SP5를 쓴 흔적으로 정해 적는다: 이 기기에서 승인된 계정이 들어온 적 있음('sp5-access:<uid>' = ok) → SP5 ·
-//     막힌 적만 있음 → SPL5 · 그 밖의 sp5 머리 저장 값(P84 전에는 이 출처를 SP5만 썼다) → SP5 · 아무것도 없음(새 사용자) → SPL5.
-//   - SP5에 들어오면(승인된 계정 - data/session admit) 'sp5' · SP5 로그인·권한 화면의 'SPL5로 쓰기'는 'lite'.
-//   - '?sp5'로 열면 기억과 상관없이 SP5(로그인·권한 화면) - SPL5의 'SP5 로그인'. 권한이 있어 들어오면 그때부터 그 기기는 SP5.
+// https://schoolplanner-v5.web.app 맨 위('/')를 열면 index.html 머리 스크립트가 이 기기 기억(APP_ROUTE_KEY)대로 고른다 -
+//   SPL5가 켜져 있고(이 기기에 적어 둔 값 app/spl5Switch SPL5_KEY = '1' - P105 슈퍼 관리자가 환경설정에서 켜고 끈다) 기억이 'lite'면 SPL5('/lite/')로 곧바로 넘긴다.
+//   - 기억이 없으면(처음 오는 기기) SP5 - 로그인 화면의 '로그인 없이 SPL5로 쓰기'(SPL5가 켜진 동안만)를 누르면 'lite'.
+//     '/lite/'를 곧바로 연 처음 기기(즐겨찾기·설치 앱)도 SPL5가 켜진 동안은 'lite'(applySpl5).
+//     (P84의 '처음 오는 기기 = SPL5' 짐작은 P105에 걷었다 - 승인 없이 누구나 SP5를 쓰고, SPL5가 켜졌는지 처음 오는 기기는 모른다)
+//   - SP5에 들어오면(data/session admit) 'sp5' · SP5 로그인·권한 화면의 'SPL5로 쓰기'는 'lite'.
+//   - '?sp5'로 열면 기억과 상관없이 SP5(로그인·권한 화면) - SPL5의 'SP5 로그인'. 들어오면 그때부터 그 기기는 SP5.
 // index.html 머리 스크립트와 키 이름·경로가 같아야 한다(appRoute.test가 본다). 운영 SP5 앱 파일에서만 고른다(vite.config routeMeta).
-// SPL5를 쉬는 동안(P102 domain/appSwitches SPL5_ON - vite.config가 고르기 표시를 넣지 않는다)은 맨 위 주소가 늘 SP5:
-//   SP5는 열 때 'lite' 기억을 'sp5'로 바꾸고(서비스 워커 기억도 - 끊긴 채 열어도 '/lite/'로 넘기지 않게), '/lite/'를 연 라이트 앱 파일은 같은 일을 한 뒤 SP5로 넘긴다(LITE_CLOSED_HERE).
+// SPL5가 꺼진 동안은 맨 위 주소가 늘 SP5: 앱이 열 때 서버 설정을 읽어(syncAppRoute) 꺼졌으면 SP5는 'lite' 기억을 'sp5'로 바꾸고
+//   (서비스 워커 기억도 - 끊긴 채 열어도 '/lite/'로 넘기지 않게), '/lite/'를 연 라이트 앱 파일은 같은 일을 한 뒤 SP5로 넘긴다(leaveClosedLite).
 import { LITE, LITE_PAGES } from '../data/lite';
-import { SPL5_ON } from '../domain/appSwitches';
 import { markLiteWelcomeDone } from './liteWelcome';
+import { refreshSpl5, spl5Cached, spl5On } from './spl5Switch';
 
 /** 이 기기가 맨 위 주소에서 여는 앱 - 'sp5' | 'lite' */
 export const APP_ROUTE_KEY = 'sp5-app';
@@ -65,10 +67,15 @@ function writeRouteCache(app: AppRoute) {
     });
 }
 
-/** SP5 사이트 안 라이트 운영 앱 파일인데 SPL5를 쉰다 (P102) - 그리지 않고 SP5로 넘긴다(main). 개발 서버·점검(5176)·옛 깃허브 페이지 판은 그대로 SPL5 */
-export const LITE_CLOSED_HERE: boolean = LITE && !SPL5_ON && !LITE_PAGES && import.meta.env.PROD;
+/** SP5 사이트 안 라이트 운영 앱 파일인가 - SPL5가 꺼지면 SP5로 넘긴다. 개발 서버·점검(5176)·옛 깃허브 페이지 판은 늘 그대로 SPL5 */
+export const LITE_ON_SITE: boolean = LITE && !LITE_PAGES && import.meta.env.PROD;
 
-/** SPL5를 쉬는 동안: 이 기기 기억·서비스 워커 기억이 'lite'면 'sp5'로 (다 적은 뒤 끝난다 - 그다음에 맨 위로 넘겨야 서비스 워커가 '/lite/'로 되돌리지 않는다) */
+/** 열자마자(그리기 전에) SP5로 넘길까 (main) - 이 기기에 '꺼짐'이 적혀 있을 때만. 적힌 것이 없거나 '켜짐'이면 그리고, 서버 값을 읽어 꺼졌으면 그때 넘긴다(syncAppRoute) */
+export function liteClosedHere(): boolean {
+  return LITE_ON_SITE && spl5Cached() === false;
+}
+
+/** SPL5가 꺼진 동안: 이 기기 기억·서비스 워커 기억이 'lite'면 'sp5'로 (다 적은 뒤 끝난다 - 그다음에 맨 위로 넘겨야 서비스 워커가 '/lite/'로 되돌리지 않는다) */
 export async function leaveLiteRoute(): Promise<void> {
   try {
     if (localStorage.getItem(APP_ROUTE_KEY) === 'lite') localStorage.setItem(APP_ROUTE_KEY, 'sp5');
@@ -86,16 +93,25 @@ export async function leaveLiteRoute(): Promise<void> {
   }
 }
 
-/** '/lite/'를 연 라이트 앱 파일(LITE_CLOSED_HERE) - 기억을 바꾸고 맨 위 SP5로 (주소 뒤 ?·# 그대로). 이 기기의 SPL5 자료는 그대로 - SP5가 옮길지 묻는다(P89-2) */
+let leaving = false;
+/** '/lite/'를 연 라이트 앱 파일(LITE_ON_SITE)인데 SPL5가 꺼졌다 - 기억을 바꾸고 맨 위 SP5로 (주소 뒤 ?·# 그대로 · 한 번만). 이 기기의 SPL5 자료는 그대로 - SP5가 옮길지 묻는다(P89-2) */
 export async function leaveClosedLite(): Promise<void> {
+  if (leaving) return;
+  leaving = true;
   await leaveLiteRoute();
   window.location.replace('/' + window.location.search + window.location.hash);
 }
 
-/** 앱을 열 때 한 번 (install startInstall): 이 기기 기억을 서비스 워커 쪽에도 (머리 스크립트가 정한 것 - 그 스크립트는 넘기기 바빠 적지 않는다) · SPL5를 쉬면 'lite' 기억을 걷는다 */
-export function syncAppRoute() {
-  if (!SPL5_ON) {
-    void leaveLiteRoute();
+/** 앱을 열 때 한 번 (install startInstall): SPL5 켜기·끄기 서버 설정을 읽어(app/spl5Switch - 못 읽으면 이 기기에 적어 둔 값) applySpl5 */
+export function syncAppRoute(): Promise<void> {
+  return refreshSpl5().then((fresh) => applySpl5(fresh ?? spl5On()));
+}
+
+/** 켜졌으면 이 기기 기억을 서비스 워커 쪽에도 (머리 스크립트가 정한 것 - 그 스크립트는 넘기기 바빠 적지 않는다) · 꺼졌으면 'lite' 기억을 걷고, '/lite/'를 연 라이트 앱 파일은 SP5로 */
+export async function applySpl5(on: boolean): Promise<void> {
+  if (!on) {
+    if (LITE_ON_SITE) await leaveClosedLite();
+    else await leaveLiteRoute();
     return;
   }
   let app: string | null = null;
@@ -104,5 +120,7 @@ export function syncAppRoute() {
   } catch {
     return;
   }
-  if (app === 'sp5' || app === 'lite') writeRouteCache(app);
+  // '/lite/'를 곧바로 연 처음 기기(즐겨찾기·설치 앱) = 이제 SPL5 기기 - 맨 위 주소도 SPL5로. SP5로 들어온 기기('sp5')는 그대로
+  if (LITE_ON_SITE && app === null) rememberApp('lite');
+  else if (app === 'sp5' || app === 'lite') writeRouteCache(app);
 }

@@ -21,6 +21,8 @@ export interface SettingsEntry {
   phone?: true;
   /** 관리자 탭 */
   admin?: true;
+  /** 슈퍼 관리자에게만 있는 구역 (P105) */
+  super?: true;
 }
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = [
@@ -56,6 +58,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'app', section: 'mirror', title: '이 기기 자료', words: '이 기기 저장 저장소 자료 지켜 두기', only: 'lite' },
   { tab: 'app', section: 'build', title: '빌드 번호', words: '버전 판 번호 화면 오른쪽 아래' },
   // 관리자 (관리자 계정만)
+  { tab: 'dev', section: 'spl5-switch', title: '🌱 SPL5 (라이트)', words: 'SPL5 라이트 켜기 끄기 쉬기 활성 비활성', admin: true, super: true },
   { tab: 'dev', section: 'sp5-access', title: '🙋 SP5 사용 권한', words: '사용 신청 승인 거절 SP5 권한', admin: true },
   { tab: 'dev', section: 'admins', title: '관리자 계정', words: '관리자 더하기 빼기 슈퍼 관리자', admin: true },
   { tab: 'dev', section: 'dev-holidays', title: '공휴일', words: '공휴일 받기 설 추석 대체 공휴일 특일정보', admin: true },
@@ -85,6 +88,8 @@ export interface FeatureContext {
   lite: boolean;
   phone: boolean;
   admin: boolean;
+  /** 슈퍼 관리자 (P105 - 없으면 아니다) */
+  super?: boolean;
   /** 아직 받지 않았으면 빈 목록 */
   topics: readonly TopicRef[];
 }
@@ -115,7 +120,7 @@ export function findFeatures(term: string, ctx: FeatureContext): FeatureHit[] {
     push({ t: 'run', key: `run:${a.id}`, id: a.id, title: a.label }, rank(terms, a.label, ''));
   }
   for (const e of SETTINGS_INDEX) {
-    if ((e.only === 'lite' && !ctx.lite) || (e.only === 'sp5' && ctx.lite) || (e.phone && !ctx.phone) || (e.admin && !ctx.admin)) continue;
+    if ((e.only === 'lite' && !ctx.lite) || (e.only === 'sp5' && ctx.lite) || (e.phone && !ctx.phone) || (e.admin && !ctx.admin) || (e.super && !ctx.super)) continue;
     push({ t: 'setting', key: `setting:${e.tab}:${e.section ?? ''}`, entry: e, title: e.title }, rank(terms, e.title, e.words));
   }
   for (const topic of ctx.topics) {

@@ -11,6 +11,7 @@ import { LITE_PAGES } from '../../data/lite';
 import { useMirror } from '../../data/mirror/store';
 import { usePersonalSpaceId } from '../../data/session';
 import { requestStorageKeep, useStorageKeep } from '../../data/storageKeep';
+import { SP5_APPROVAL } from '../../domain/appSwitches';
 import { BTN_SUB } from '../../ui/buttons';
 import { Glyph } from '../../ui/Icon';
 import { downloadLiteMoveFile } from './liteMoveFile';
@@ -57,7 +58,7 @@ function Sp5MoveSection() {
     <Section id="sp5-move" title="📤 SP5로 옮기기" desc="SP5는 관리자가 승인한 계정으로 씁니다 - 서버에 저장해 여러 기기에서 봅니다.">
       <div className="flex flex-wrap gap-2">
         <a data-sp5-apply href={SP5_LOGIN_URL} {...away} className={BTN}>
-          <Glyph e="🙋" /> SP5 로그인 · 사용 신청
+          <Glyph e="🙋" /> SP5 로그인{SP5_APPROVAL ? ' · 사용 신청' : ''}
         </a>
         <button type="button" data-sp5-move disabled={busy} onClick={() => void download()} className={BTN}>
           <Glyph e="💾" /> 옮길 파일 받기
