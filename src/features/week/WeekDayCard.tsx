@@ -2,6 +2,9 @@
 //   머리: 요일 · 날짜(토 파랑·일 빨강) · 📝 기록 수(누르면 그날 기록 창 - 하루 화면으로 가지 않는다).
 //   수업: 교시 줄(features/lessons/WeekLessonRows - P6-1) - 누르면 'N교시 수정' 칸.
 //   일정: 라벨 칩 누르기 = 완료, 글 누르기 = 오른쪽 일정 칸, 마우스를 올리면 ✕, 🔗 n = 연결된 데이터. 오늘 카드에는 이월로 따라오는 일정도(↪).
+//   일정 줄 = 한 줄 목록(P104 12-21 사용자 '한 줄 목록으로 보여지는 것을 기본으로 하고 펼칠 수 있게' - 글은 말줄임 …), 줄 맨 앞 ▶/▼ = 그 줄만 펴서 글 전체.
+//     누른 것만 이 기기에 기억(하루 일정 칸 목록 줄 ▶/▼와 같은 곳 - notes/entryOpen, 일정 id) · 종이(인쇄)에는 글 전체.
+//   차례(P104 - '완료된 일정은 하루 페이지와 같이 하단에'): 끝내지 않은 것(그날 것 → ↪ 따라오는 것 → 겹친 공간 것) 다음 끝낸 것(그날 것 → 겹친 공간 것) - 보이는 자리만, 차례 값은 그대로.
 //   겹쳐 보기(P17-2): 겹친 공간 일정은 이월 뒤에 공간 색 배경으로(끌기·✕·고르기 없음 - 누르기·완료는 부르는 쪽이 그 공간으로).
 //   구글 캘린더 겹쳐 보기(P36-4): 겹친 공간 것 뒤에 읽기 전용 줄(점선 - 누르면 그 일정 창, 수에 넣지 않는다).
 //   카드 빈 곳 = 그날 하루 화면(한눈에는 그날 고르기 - P24-2, 고른 날은 outline). + = 그날 새 일정. 일정을 끌어 다른 요일 카드에 놓으면 옮긴다(P5-3 - 마우스 화면만).
@@ -24,6 +27,8 @@ import { pressKeys } from '../../ui/pressKeys';
 import { gcalKey, type GcalShown } from '../../domain/gcalShow';
 import { GcalLine } from '../gcal/GcalItems';
 import { Glyph } from '../../ui/Icon';
+import { isRowExpanded } from '../../domain/entryCollapse';
+import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 
 export interface WeekDayCardProps {
   date: string;
@@ -107,9 +112,12 @@ function EventChip({
   const label = labels[0];
   const pos = periodPosition(ev, day);
   const links = ev.linkIds?.length ?? 0;
+  // 한 줄 목록 (P104) - 누르면 그 줄만 편다. 누른 것만 이 기기에 (하루 목록 줄 ▶/▼와 같은 값 - 같은 일정은 같이 펴진다)
+  const open = useEntryOpen((s) => isRowExpanded(s.open, ev.id));
   return (
     <div
       data-week-event={ev.id}
+      data-week-event-open={open ? '1' : '0'}
       role="button"
       tabIndex={0}
       onKeyDown={pressKeys}
@@ -128,7 +136,7 @@ function EventChip({
           ? `${spaceTitle(space)} 일정 - 누르면 오른쪽 칸에서 고치기 (겹쳐 보기)`
           : `누르면 오른쪽 칸에서 고치기 (Ctrl·Shift와 함께 누르면 여러 개 고르기)${drag?.enabled ? ' · 끌어서 다른 날로 옮기기' : ''}`
       }
-      className={`group relative px-2 py-1.5 rounded-lg text-xs leading-snug transition-all border block hover:shadow-xs cursor-pointer break-words ${
+      className={`group relative flex ${open ? 'items-start' : 'items-center'} gap-0.5 pointer-coarse:gap-1.5 pl-0.5 pr-1.5 py-1 rounded-lg text-xs leading-snug transition-all border hover:shadow-xs cursor-pointer min-w-0 ${
         picked
           ? 'bg-primary/10 border-primary text-primary'
           : carried
@@ -136,42 +144,64 @@ function EventChip({
               : 'bg-blue-50/60 border-blue-100 text-slate-800 font-medium'
       }`}
     >
-      {multiOn && !space && <input type="checkbox" checked={picked} readOnly tabIndex={-1} className="inline-block align-middle mr-1.5 pointer-events-none" />}
-      {carried && (
-        <span className="inline-block align-middle mr-1 text-2xs font-bold text-amber-700" title="지난 날에서 이월로 따라오는 일정">
-          <Glyph e="↪" />
+      {/* 줄 맨 앞 ▶/▼ - 누르면 이 줄만 펴고 접는다 (오른쪽 일정 칸은 열지 않는다 · 종이에는 없다).
+          휴대폰은 하루 목록 줄 ▶와 같은 크기·간격(w-5 · gap-1.5) - 넓힌 누르는 자리(tap-area 24px)가 옆 라벨 칩에 닿지 않게 */}
+      <button
+        type="button"
+        data-week-event-expand={ev.id}
+        aria-expanded={open}
+        onClick={(e) => {
+          stop(e);
+          setEntryOpen(ev.id, !open);
+        }}
+        title={open ? '접기' : '펼치기'}
+        aria-label={open ? '접기' : '펼치기'}
+        className={`tap-area shrink-0 w-4 h-4 pointer-coarse:w-5 pointer-coarse:h-5 flex items-center justify-center rounded text-2xs text-slate-500 hover:text-slate-700 hover:bg-white/80 cursor-pointer ${open ? 'mt-px' : ''}`}
+        data-print-hide
+      >
+        <Glyph e={open ? '▼' : '▶'} />
+      </button>
+      {/* 접힌 줄 = 한 줄(글만 줄어 …, 칩·🔗 n은 그대로) · 편 줄 = 글이 줄을 바꾼다 */}
+      <div data-week-event-line className={`min-w-0 flex-1 ${open ? 'break-words' : 'flex items-center whitespace-nowrap'}`}>
+        {multiOn && !space && <input type="checkbox" checked={picked} readOnly tabIndex={-1} className="inline-block align-middle mr-1.5 pointer-events-none" />}
+        {carried && (
+          <span className="inline-block align-middle mr-1 text-2xs font-bold text-amber-700" title="지난 날에서 이월로 따라오는 일정">
+            <Glyph e="↪" />
+          </span>
+        )}
+        {/* 라벨 칩을 누르면 완료 - 끝내면 칩 앞에 ✓ (P10-1, 라벨이 없으면 회색 ○ 칩). 여러 개 고르는 동안은 칩 대신 ✓만 */}
+        {multiOn ? (
+          done && <DoneMark />
+        ) : (
+          <EventDoneChip
+            label={label ?? null}
+            done={done}
+            onToggle={onToggle}
+            forward={!!label?.props?.forward}
+            className={`mr-1.5 text-2xs px-1.5 py-0.5 ${open ? '' : 'shrink-0 max-w-[5rem]'}`}
+            data={{ 'data-week-event-chip': ev.id }}
+          />
+        )}
+        <DueBadge due={ev.due} today={today} completed={done} small />
+        <span data-week-event-text title={open ? undefined : ev.text} className={open ? 'inline align-middle' : 'min-w-0 truncate'}>
+          {ev.text}
         </span>
-      )}
-      {/* 라벨 칩을 누르면 완료 - 끝내면 칩 앞에 ✓ (P10-1, 라벨이 없으면 회색 ○ 칩). 여러 개 고르는 동안은 칩 대신 ✓만 */}
-      {multiOn ? (
-        done && <DoneMark />
-      ) : (
-        <EventDoneChip
-          label={label ?? null}
-          done={done}
-          onToggle={onToggle}
-          forward={!!label?.props?.forward}
-          className="mr-1.5 text-2xs px-1.5 py-0.5"
-          data={{ 'data-week-event-chip': ev.id }}
-        />
-      )}
-      <DueBadge due={ev.due} today={today} completed={done} small />
-      <span className="inline align-middle">{ev.text}</span>
-      {pos && <span className="inline align-middle ml-1 text-2xs font-bold text-slate-500">({pos.k}/{pos.n})</span>}
-      {links > 0 && (
-        <button
-          type="button"
-          data-week-event-links={links}
-          onClick={(e) => {
-            stop(e);
-            onLinks();
-          }}
-          className="inline-flex align-middle ml-1 bg-yellow-100 text-yellow-800 text-2xs px-1 py-0.5 rounded font-bold border border-yellow-300 shrink-0 hover:bg-yellow-200 cursor-pointer"
-          title={`링크된 항목 ${links}개`}
-        >
-          <Glyph e="🔗" /> {links}
-        </button>
-      )}
+        {pos && <span className="inline align-middle shrink-0 ml-1 text-2xs font-bold text-slate-500">({pos.k}/{pos.n})</span>}
+        {links > 0 && (
+          <button
+            type="button"
+            data-week-event-links={links}
+            onClick={(e) => {
+              stop(e);
+              onLinks();
+            }}
+            className="inline-flex align-middle ml-1 whitespace-nowrap bg-yellow-100 text-yellow-800 text-2xs px-1 py-0.5 rounded font-bold border border-yellow-300 shrink-0 hover:bg-yellow-200 cursor-pointer"
+            title={`링크된 항목 ${links}개`}
+          >
+            <Glyph e="🔗" /> {links}
+          </button>
+        )}
+      </div>
       {!multiOn && !space && (
         <button
           type="button"
@@ -201,6 +231,18 @@ export default function WeekDayCard(props: WeekDayCardProps) {
   const [, m, d] = date.split('-').map(Number);
   const isToday = date === today;
   const count = events.length + carried.length;
+  // 끝낸 것은 아래로 (P104 - 하루 일정 칸과 같다): 끝내지 않은 것(그날 것 → ↪ 따라오는 것 → 겹친 공간 것) → 끝낸 것(그날 것 → 겹친 공간 것)
+  //   ↪ 따라오는 것은 늘 끝내지 않은 것(끝내면 오늘 일정으로 옮겨 적는다) - 겹친 공간 것은 그 공간 색이라 섞여도 알아본다
+  const isDone = (ev: ItemDoc) => doneOnDay(ev, date);
+  const mine = (list: readonly ItemDoc[], isCarried = false) => list.map((ev) => ({ ev, isCarried, space: undefined }));
+  const others = (list: readonly ItemDoc[]) => list.map((ev) => ({ ev, isCarried: false, space: props.spaceOf?.(ev) ?? null }));
+  const rows = [
+    ...mine(events.filter((ev) => !isDone(ev))),
+    ...mine(carried, true),
+    ...others(overlay.filter((ev) => !isDone(ev))),
+    ...mine(events.filter(isDone)),
+    ...others(overlay.filter(isDone)),
+  ];
 
   return (
     <div
@@ -280,31 +322,29 @@ export default function WeekDayCard(props: WeekDayCardProps) {
             </div>
           </div>
           {count + overlay.length + gcal.length > 0 ? (
-            <div className="space-y-1.5">
-              {[...events.map((ev) => [ev, false] as const), ...carried.map((ev) => [ev, true] as const)].map(([ev, isCarried]) => (
-                <EventChip
-                  key={ev.id}
-                  ev={ev}
-                  day={date}
-                  today={today}
-                  labels={props.labelsOf(ev)}
-                  picked={props.pickedIds.has(ev.id)}
-                  multiOn={props.multiOn}
-                  carried={isCarried}
-                  onClick={(e) => props.onEventClick(ev, e)}
-                  onToggle={() => props.onToggleDone(ev, isCarried)}
-                  onDelete={() => props.onDelete(ev)}
-                  onLinks={() => props.onOpenLinks(ev)}
-                  drag={props.drop ? { enabled: props.drop.dragEnabled, onEnd: props.drop.onDragEnd } : undefined}
-                />
-              ))}
-              {overlay.map((ev) => {
-                const space = props.spaceOf?.(ev);
-                return (
+            <div className="space-y-1">
+              {rows.map(({ ev, isCarried, space }) =>
+                space === undefined ? (
+                  <EventChip
+                    key={ev.id}
+                    ev={ev}
+                    day={date}
+                    today={today}
+                    labels={props.labelsOf(ev)}
+                    picked={props.pickedIds.has(ev.id)}
+                    multiOn={props.multiOn}
+                    carried={isCarried}
+                    onClick={(e) => props.onEventClick(ev, e)}
+                    onToggle={() => props.onToggleDone(ev, isCarried)}
+                    onDelete={() => props.onDelete(ev)}
+                    onLinks={() => props.onOpenLinks(ev)}
+                    drag={props.drop ? { enabled: props.drop.dragEnabled, onEnd: props.drop.onDragEnd } : undefined}
+                  />
+                ) : (
                   <EventChip
                     key={`${space?.sid ?? ''}/${ev.id}`}
                     ev={ev}
-                    space={space}
+                    space={space ?? undefined}
                     day={date}
                     today={today}
                     labels={props.labelsOf(ev)}
@@ -316,8 +356,8 @@ export default function WeekDayCard(props: WeekDayCardProps) {
                     onDelete={() => {}}
                     onLinks={() => props.onOpenLinks(ev)}
                   />
-                );
-              })}
+                ),
+              )}
               {gcal.map((g) => (
                 <GcalLine key={gcalKey(g)} s={g} date={date} at="week" />
               ))}
