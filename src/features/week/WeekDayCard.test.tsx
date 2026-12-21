@@ -1,7 +1,11 @@
 // 주간·한눈에 요일 카드 - 일정을 처음 받는 중이면 빈 날도 '일정을 받는 중…' (P32-2), 받은 뒤 빈 날은 '일정이 없습니다.'
-import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+//   P104: 끝낸 일정은 아래로(끝내지 않은 것 → ↪ 따라오는 것 → 겹친 공간 것 → 끝낸 것) · 일정 줄 = 한 줄 목록, ▶ = 그 줄만 펴기(이 기기에)
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
 import WeekDayCard, { type WeekDayCardProps } from './WeekDayCard';
+import type { ItemDoc } from '../events/eventOps';
+import type { OverlaySpace } from '../../data/select';
+import { useEntryOpen } from '../notes/entryOpen';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {} }));
 
@@ -35,5 +39,71 @@ describe('요일 카드 일정 줄 - 받는 중 (P32-2)', () => {
     const { container } = render(<WeekDayCard {...props} />);
     expect(container.querySelector('[data-week-events-waiting]')).toBeNull();
     expect(container.textContent).toContain('일정이 없습니다.');
+  });
+});
+
+const DAY = '2026-10-12';
+const ev = (id: string, more: Record<string, unknown> = {}) =>
+  ({ id, kind: 'event', date: DAY, text: `일정 ${id} 아주 긴 글이라 한 줄에 다 들지 않는다`, labelIds: [], order: id, deletedAt: null, v: 1, createdAt: 0, ...more }) as unknown as ItemDoc;
+const space = { sid: 'g_1', name: '그룹', tone: {}, items: new Map(), tree: { byId: new Map(), roots: [] } } as unknown as OverlaySpace;
+const rowIds = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-week-event]')].map((e) => e.dataset.weekEvent);
+
+describe('요일 카드 일정 - 끝낸 것은 아래로 (P104)', () => {
+  afterEach(() => useEntryOpen.setState({ open: {} }));
+
+  it('끝내지 않은 것 → ↪ 따라오는 것 → 겹친 공간 것 → 끝낸 것 → 겹친 공간의 끝낸 것 (각 무리 안은 차례 그대로)', () => {
+    const events = [ev('a', { done: true }), ev('b'), ev('c', { done: true }), ev('d')];
+    const overlay = [ev('o1', { done: true }), ev('o2')];
+    const { container } = render(<WeekDayCard {...props} events={events} carried={[ev('f', { date: '2026-10-09' })]} overlay={overlay} spaceOf={(e) => (e.id.startsWith('o') ? space : undefined)} />);
+    expect(rowIds(container)).toEqual(['b', 'd', 'f', 'o2', 'a', 'c', 'o1']);
+    expect(container.querySelector('[data-week-event="f"]')?.getAttribute('data-week-carried')).toBe('1');
+    expect(container.querySelector('[data-week-event="o2"]')?.getAttribute('data-event-space')).toBe('g_1');
+    // 수는 그대로 (그날 것 + 따라오는 것)
+    expect(container.querySelector('[data-week-count]')?.getAttribute('data-week-count')).toBe('5');
+  });
+
+  it('기간 일정은 그날 끝냈는지로 (다른 날 끝낸 것은 위에)', () => {
+    const period = ev('p', { endDate: '2026-10-14', doneDates: ['2026-10-13'] });
+    const periodDone = ev('q', { endDate: '2026-10-14', doneDates: [DAY] });
+    const { container } = render(<WeekDayCard {...props} events={[periodDone, period, ev('z')]} />);
+    expect(rowIds(container)).toEqual(['p', 'z', 'q']);
+  });
+});
+
+describe('요일 카드 일정 - 한 줄 목록 · ▶ 펴기 (P104)', () => {
+  afterEach(() => useEntryOpen.setState({ open: {} }));
+
+  it('처음은 한 줄 (글 말줄임) - ▶를 누르면 그 줄만 펴고, 일정 칸은 열지 않는다', () => {
+    const onEventClick = vi.fn();
+    const { container } = render(<WeekDayCard {...props} events={[ev('a'), ev('b')]} onEventClick={onEventClick} />);
+    const row = (id: string) => container.querySelector<HTMLElement>(`[data-week-event="${id}"]`)!;
+    const text = (id: string) => row(id).querySelector<HTMLElement>('[data-week-event-text]')!;
+    expect(row('a').dataset.weekEventOpen).toBe('0');
+    expect(text('a').className).toContain('truncate');
+    expect(text('a').title).toContain('아주 긴 글');
+    fireEvent.click(row('a').querySelector('[data-week-event-expand="a"]')!);
+    expect(onEventClick).not.toHaveBeenCalled();
+    expect(row('a').dataset.weekEventOpen).toBe('1');
+    expect(row('a').querySelector('[data-week-event-expand]')?.getAttribute('aria-expanded')).toBe('true');
+    expect(text('a').className).not.toContain('truncate');
+    expect(row('b').dataset.weekEventOpen).toBe('0');
+    // 이 기기에 기억 (하루 목록 줄 ▶와 같은 곳 - 일정 id)
+    expect(useEntryOpen.getState().open.a).toBe(true);
+    fireEvent.click(row('a').querySelector('[data-week-event-expand="a"]')!);
+    expect(row('a').dataset.weekEventOpen).toBe('0');
+    expect(useEntryOpen.getState().open.a).toBe(false);
+  });
+
+  it('펴 둔 일정은 다시 그려도 편 채 (겹친 공간 것도 ▶)', () => {
+    useEntryOpen.setState({ open: { o2: true } });
+    const { container } = render(<WeekDayCard {...props} overlay={[ev('o2')]} spaceOf={() => space} />);
+    expect(container.querySelector<HTMLElement>('[data-week-event="o2"]')?.dataset.weekEventOpen).toBe('1');
+  });
+
+  it('글을 누르면 그대로 일정 칸 (줄 누르기)', () => {
+    const onEventClick = vi.fn();
+    const { container } = render(<WeekDayCard {...props} events={[ev('a')]} onEventClick={onEventClick} />);
+    fireEvent.click(container.querySelector('[data-week-event-text]')!);
+    expect(onEventClick).toHaveBeenCalledTimes(1);
   });
 });

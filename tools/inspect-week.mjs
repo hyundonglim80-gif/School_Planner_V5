@@ -2,6 +2,7 @@
 //   1) 요일 카드 일곱(월~일, 토 파랑·일 빨강 - 토·일은 수업 줄 없이 한 칸에 위·아래, 11-09), 본문이 넓으면 다음 주 줄, 주말 끄기 = 다섯, 오른쪽 칸이 열려 좁아지면 다음 주는 빠진다.
 //   2) 일정 칩: 기간 '(k/n)', 라벨 칩 = 완료(문서 하나·그날만), 글 = 오른쪽 일정 칸, ✕ = 지운 표시 + 되돌리기, + = 그날 새 일정 칸,
 //      🔗 n = 연결된 데이터, 카드 빈 곳 = 그날 하루 화면, Ctrl = 여러 개 고르기. 오늘 카드에는 이월로 따라오는 일정(↪).
+//      P104: 끝낸 일정은 카드 아래로(차례 값은 그대로) · 일정 줄 = 한 줄 목록(긴 글 …), ▶ = 그 줄만 펴기(일정 칸은 열지 않는다, 이 기기에 남는다).
 //   3) 📝 n = 그날 기록 창(하루 화면으로 가지 않는다) - '+ 추가' = 같은 기록 칸.
 //   4) 🕰️ 작년 이맘때: 작년 학년도 같은 주 이름, 작년 같은 요일 항목, 올해 있는 것은 '올해 있음', 고르기·모두 고르기 →
 //      📥 올해로 가져오기 = 그날 새 항목(글·라벨·표만 - 첨부·링크는 빼고) → 되돌리기, 켜 둔 것은 이 기기에 남는다.
@@ -35,6 +36,9 @@ const ITEMS = {
   insp_wk2: { kind: 'event', date: '2026-10-07', endDate: '2026-10-09', text: '점검주간 수학여행', labelIds: [], order: 'Zz2' },
   insp_wk3: { kind: 'note', date: '2026-10-07', text: '점검주간 상담 기록', labelIds: [], order: 'Zz1', linkIds: ['insp_wk1'] },
   insp_wk9: { kind: 'event', date: '2026-10-10', text: '점검주간 지울 일정', labelIds: [], order: 'Zz1' },
+  // P104 - 차례 앞 일정을 끝내 두었다 → 카드 아래로 · 긴 글은 한 줄 목록에서 …
+  insp_wkd1: { kind: 'event', date: '2026-10-05', text: '점검주간 끝낸 일정', labelIds: [], order: 'Zz1', done: true },
+  insp_wkd2: { kind: 'event', date: '2026-10-05', text: '점검주간 아주 긴 일정 글 - 한 줄에 다 들지 않아 끝이 말줄임으로 줄어야 한다', labelIds: [], order: 'Zz2' },
   // 작년 같은 주 (2025학년도) - 10.7(수) ↔ 2025.10.8(수)
   insp_wly1: { kind: 'event', date: '2025-10-08', text: '점검주간 작년 운동회', labelIds: ['insp_wkl'], order: 'Zz1', done: true, time: '09:00', linkIds: ['x'], props: { calendar: false } },
   insp_wly2: { kind: 'note', date: '2025-10-08', text: '점검주간 작년 기록', labelIds: [], order: 'Zz2', tables: [{ id: 't1', rows: [{ cells: [{ v: '가' }, { v: '나' }] }], createdAt: 1 }], attachments: [{ name: 'a.pdf', url: 'https://d/a', type: 'application/pdf' }] },
@@ -61,7 +65,10 @@ try {
 
   const { page, errors, dialogs } = await newPage(browser);
   await open(page, '#/week/2026-10-08');
-  await page.evaluate(() => localStorage.removeItem('sp5-last-year'));
+  await page.evaluate(() => {
+    localStorage.removeItem('sp5-last-year');
+    localStorage.removeItem('sp5-entry-open');
+  });
   await page.reload();
   await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
   const day = (d) => page.locator(`${sel('week-this')} ${sel('week-day', d)}`);
@@ -121,6 +128,36 @@ try {
   await chip('insp_wk2').first().click({ modifiers: ['Control'] });
   r.check((await page.locator(sel('event-picked', '1')).count()) >= 1, 'Ctrl = 여러 개 고르기');
   await page.keyboard.press('Escape');
+
+  r.section('끝낸 일정은 아래로 · 한 줄 목록 (P104)');
+  const mon = day('2026-10-05');
+  const monIds = () => mon.locator(sel('week-event')).evaluateAll((els) => els.map((e) => e.dataset.weekEvent).filter((id) => id.startsWith('insp_wkd')).join(','));
+  r.check(await waitFor(async () => (await monIds()) === 'insp_wkd2,insp_wkd1', 8000), `끝낸 일정(차례 앞)은 카드 아래로 (${await monIds()})`);
+  const long = chip('insp_wkd2');
+  const rowH = async () => (await long.boundingBox())?.height ?? 0;
+  const cut = () => long.locator(sel('week-event-text')).evaluate((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis');
+  const h1 = await rowH();
+  r.check((await long.getAttribute('data-week-event-open')) === '0' && (await cut()) && h1 < 34, `처음은 한 줄 - 긴 글은 끝이 … (줄 높이 ${Math.round(h1)})`);
+  await long.locator(sel('week-event-expand')).click();
+  r.check(await waitFor(async () => (await long.getAttribute('data-week-event-open')) === '1'), '▶ = 그 줄만 편다');
+  const h2 = await rowH();
+  r.check(h2 > h1 + 8 && !(await cut()), `편 줄은 글 전체 (높이 ${Math.round(h1)} → ${Math.round(h2)})`);
+  r.check((await page.locator(sel('event-panel')).count()) === 0, '▶는 일정 칸을 열지 않는다');
+  r.check((await chip('insp_wkd1').getAttribute('data-week-event-open')) === '0', '다른 줄은 그대로 한 줄');
+  await chip('insp_wkd1').locator(sel('week-event-chip', 'insp_wkd1')).click();
+  r.check((await serverUntil(() => read('insp_wkd1'), (d) => d?.done === false))?.done === false, '라벨 칩 = 완료 풀기 (서버)');
+  r.check(await waitFor(async () => (await monIds()) === 'insp_wkd1,insp_wkd2'), `완료를 풀면 원래 자리로 (${await monIds()})`);
+  await chip('insp_wkd1').locator(sel('week-event-chip', 'insp_wkd1')).click();
+  r.check((await serverUntil(() => read('insp_wkd1'), (d) => d?.done === true))?.done === true, '다시 끝냄 (서버)');
+  r.check(await waitFor(async () => (await monIds()) === 'insp_wkd2,insp_wkd1'), '끝내면 다시 아래로');
+  r.check((await read('insp_wkd1'))?.order === 'Zz1' && (await read('insp_wkd2'))?.order === 'Zz2', '서버 차례 값은 그대로 (보이는 자리만)');
+  dialogs.answer = true;
+  await page.reload();
+  dialogs.answer = false;
+  await page.locator(sel('session', 'signed-in')).waitFor({ timeout: 20000 });
+  r.check(await waitFor(async () => (await chip('insp_wkd2').getAttribute('data-week-event-open')) === '1', 8000), '편 줄은 이 기기에 남는다 (새로고침 뒤에도)');
+  await chip('insp_wkd2').locator(sel('week-event-expand')).click();
+  r.check(await waitFor(async () => (await chip('insp_wkd2').getAttribute('data-week-event-open')) === '0'), '▼ = 다시 한 줄로');
 
   r.section('📝 그날 기록');
   await day('2026-10-07').locator(sel('week-notes')).click();

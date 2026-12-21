@@ -395,6 +395,16 @@ html.dark:not(.hc) [data-period-tone='label'] [data-period-bar-chip] { backgroun
   grid-template-columns: repeat(var(--week-cols, 5), minmax(0, 1fr)) !important;
   gap: 2mm !important;
 }
+/* 주간 일정 줄은 화면에서 한 줄 목록(글 말줄임 - P104) - 종이에는 편 줄처럼 글 전체 */
+[data-print-paper] [data-week-event-line] {
+  display: block !important;
+  white-space: normal !important;
+  overflow-wrap: break-word;
+}
+[data-print-paper] [data-week-event-text] {
+  white-space: normal !important;
+  text-overflow: clip !important;
+}
 /* 년간 학사력: 가로는 넉 달씩, 세로는 석 달씩. 화면에서 접어 둔 목록 줄도 찍는다 */
 [data-print-paper] [data-year-sheet] {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;

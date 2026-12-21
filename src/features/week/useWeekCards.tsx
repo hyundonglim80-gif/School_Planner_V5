@@ -17,7 +17,7 @@ import { deleteEvent, setEventDone } from '../events/actions';
 import EventDeleteChooser from '../events/EventDeleteChooser';
 import { useEventDrop } from '../events/drag';
 import EventMoveChooser from '../events/EventMoveChooser';
-import { doneOnDay, isGrouped, orderAfter, type ItemDoc } from '../events/eventOps';
+import { doneLast, doneOnDay, isGrouped, orderAfter, type ItemDoc } from '../events/eventOps';
 import { useCarried } from '../events/forward';
 import { pickRange, togglePick, useMulti, type EventPick } from '../events/multi';
 import { openEventPanel } from '../events/open';
@@ -159,7 +159,8 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
   const sidOf = (ev: ItemDoc) => spaceOf(ev)?.sid ?? sid;
 
   // ─── 일정 ───
-  const visiblePicks = (shown: readonly string[]): EventPick[] => shown.flatMap((d) => eventsOf(d).map((ev) => ({ id: ev.id, day: d })));
+  // Shift 범위는 보이는 차례로 - 요일 칸은 끝낸 일정을 아래로 그린다 (P104 WeekDayCard)
+  const visiblePicks = (shown: readonly string[]): EventPick[] => shown.flatMap((d) => doneLast(eventsOf(d), d).map((ev) => ({ id: ev.id, day: d })));
   const eventClick = (ev: ItemDoc, day: string, shown: readonly string[], e: ReactMouseEvent) => {
     const p = { id: ev.id, day };
     const space = spaceOf(ev);
