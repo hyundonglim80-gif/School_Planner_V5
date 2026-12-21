@@ -37,7 +37,7 @@ import { reorderDragProps } from '../../ui/reorderDrag';
 import { deleteEvent, moveEventInList, setEventAlarm, setEventDone } from '../events/actions';
 import DueBadge from '../events/DueBadge';
 import EventDoneChip from '../events/EventDoneChip';
-import { doneOnDay, isGrouped, orderAfter, type ItemDoc } from '../events/eventOps';
+import { doneLast, doneOnDay, isGrouped, orderAfter, type ItemDoc } from '../events/eventOps';
 import { useCarried } from '../events/forward';
 import { pickRange, togglePick, useMulti, type EventPick } from '../events/multi';
 import DayPastEvents from './DayPastEvents';
@@ -78,9 +78,6 @@ const quiet = () => {
   /* 실패 안내는 저장 도우미가 이미 했다 */
 };
 const nothing = () => {};
-
-/** 끝내지 않은 것 먼저, 끝낸 것은 뒤로 (각 무리 안은 차례 그대로) */
-const doneLast = (list: readonly ItemDoc[], day: string): ItemDoc[] => [...list.filter((ev) => !doneOn(ev, day)), ...list.filter((ev) => doneOn(ev, day))];
 
 /** 겹쳐 보는 공간 하나의 구분 줄 '👥 그룹A 2 ----'(이름은 공간 색 배경 - 카드와 같은 색) + 그 공간 카드 (휴대폰 2열에서도 줄은 한 줄을 다 쓴다) */
 function OverlayGroup({ space, count, children }: { space: OverlaySpace; count: number; children: ReactNode }) {

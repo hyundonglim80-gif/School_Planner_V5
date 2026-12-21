@@ -17,6 +17,9 @@ export const isGrouped = (item: ItemDoc) => isPeriod(item) || !!item.seriesId;
 /** 그날 끝냈나 (기간 일정은 그날만 - doneDates) */
 export const doneOnDay = (item: ItemDoc, day: string) => (isPeriod(item) ? periodDoneOn(item, day) : !!item.done);
 
+/** 끝내지 않은 것 먼저, 그날 끝낸 것은 뒤로 - 각 무리 안은 차례 그대로 (하루 일정 칸 P98 · 주간·한눈에 요일 칸 P104 - 보이는 자리만, 차례 값은 그대로) */
+export const doneLast = (list: readonly ItemDoc[], day: string): ItemDoc[] => [...list.filter((ev) => !doneOnDay(ev, day)), ...list.filter((ev) => doneOnDay(ev, day))];
+
 /** 다 끝냈나 (기간 일정은 모든 날 - 월간 막대·년간 기간 줄의 라벨 칩) */
 export const doneAll = (item: ItemDoc) => (isPeriod(item) ? periodAllDone(item) : !!item.done);
 

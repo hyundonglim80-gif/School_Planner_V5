@@ -1,5 +1,6 @@
 // tools/inspect-print.mjs - 🖨️ 인쇄 창(10-23 사용자 요청 - features/print)을 실제 크롬에서 본다.
 //   1) 주간에서 Ctrl+P = 인쇄 창이 그 주·가로로, 미리보기 쪽에 그 주 일정, 단추(+ 등)는 쪽에 없다, 어두운 화면에서도 쪽은 흰 바탕
+//      화면의 한 줄 목록(P104 - 긴 글 …)은 쪽에 글 전체 · ▶ 펴기 단추는 쪽에 없다
 //   2) 화면 '하루' = 세로, 구간 끝을 달력에서 고르면 쪽이 늘고 🖨️ 인쇄 = 쪽마다 새 용지(.sp5-print-page)·A4 세로
 //   3) 한 장에 맞추기: 긴 날은 줄여 한 장(zoom) / 끄면 점선으로 여러 장
 //   4) 여백(단추·mm 칸 = @page 여백·쪽 폭)·정렬(가로·세로) - 이 기기에 남는다
@@ -25,6 +26,7 @@ try {
   };
   await put('insp_pr_ev', { kind: 'event', date: '2026-10-13', text: '인쇄점검 현장학습', order: 'a0', props: { calendar: true } });
   await put('insp_pr_note', { kind: 'note', date: '2026-10-12', text: '인쇄점검 메모', order: 'a0' });
+  await put('insp_pr_wide', { kind: 'event', date: '2026-10-13', text: '인쇄점검 아주 긴 일정 글 - 화면에서는 한 줄 목록이라 끝이 줄지만 종이에는 다 찍혀야 한다', order: 'a1' });
   // 긴 날 - 메모 서른 장 (한 장에 맞추기)
   for (let i = 0; i < 30; i++) await put(`insp_pr_long${i}`, { kind: 'note', date: '2026-10-14', text: `인쇄점검 긴 메모 ${i}\n둘째 줄\n셋째 줄\n넷째 줄`, order: `a${String(i).padStart(2, '0')}` });
 
@@ -49,6 +51,10 @@ try {
   r.check(await waitFor(paper.filter({ hasText: '인쇄점검 현장학습' }), 8000), '미리보기 쪽에 그 주 일정');
   r.check((await paper.locator('.sp5-print-title').first().textContent()).startsWith('2026년 10.12 ~ 10.1'), '쪽 제목 = 그 주');
   r.check(!(await paper.locator('[data-week-next]').count()) && !(await paper.locator(sel('last-year-toggle')).count()), '다음 주 줄·단추 줄은 쪽에 없다');
+  const wide = paper.locator(`${sel('week-event', 'insp_pr_wide')} ${sel('week-event-text')}`).first();
+  const wideOk = await wide.evaluate((e) => getComputedStyle(e).whiteSpace === 'normal' && e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height > 20);
+  r.check(wideOk, '화면의 한 줄 목록(긴 글 …)은 쪽에 글 전체 (P104)');
+  r.check(!(await paper.locator(sel('week-event-expand')).first().isVisible()), '▶ 펴기 단추는 쪽에 없다');
   r.check(await page.evaluate(() => document.documentElement.classList.contains('dark')), '어두운 화면');
   const bg = await paper.first().evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.querySelector('[data-week-day], .bg-white') ?? el).backgroundColor]);
   r.check(bg[0] === 'rgb(255, 255, 255)', `쪽 바탕은 흰색 (${bg[0]})`);
