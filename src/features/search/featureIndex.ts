@@ -27,7 +27,7 @@ export interface SettingsEntry {
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   // 보기
-  { tab: 'view', section: 'gcalOverlay', title: '📅 구글 캘린더 겹쳐 보기', words: '구글 캘린더 일정 함께 보기 캘린더 고르기' },
+  { tab: 'view', section: 'gcalOverlay', title: '📅 구글 캘린더 겹쳐 보기', words: '구글 캘린더 일정 함께 보기 캘린더 고르기 보이기 숨기기 끄기 켜기' },
   { tab: 'view', section: 'fontScale', title: '글자 크기', words: '글씨 크기 크게 작게 확대 축소 화면마다 퍼센트' },
   { tab: 'view', section: 'theme', title: '화면 밝기', words: '어둡게 밝게 다크 모드 어두운 화면 테마 기기 설정 따라' },
   { tab: 'view', section: 'palette', title: '🎨 색 테마', words: '색 색깔 강조색 테마 색' },

@@ -15,11 +15,18 @@ import { spaceHue } from '../../domain/spaceColor';
 import { undoCount } from '../../data/undo';
 import type { WriteOp } from '../../data/repo';
 import DayEvents from './DayEvents';
-import { useDayView, useEventDoneFold } from './dayView';
+import { useDayView, useEventDoneFold, useGcalFold } from './dayView';
+import { gcalShownList } from '../../domain/gcalShow';
 import { setCardCols } from '../../app/cardCols';
 import { useEntryOpen } from '../notes/entryOpen';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {} }));
+// 그날 구글 캘린더 일정 (P107 접기 시험만 채운다 - 받는 몫·IndexedDB 없이)
+const gcal = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock('../gcal/gcalView', async (orig) => {
+  const real = await orig<typeof import('../gcal/gcalView')>();
+  return { ...real, useGcalShown: () => gcal.list };
+});
 // 일정 칸 열기는 그대로 하되 무엇으로 열었는지 본다 (창 목록은 이 시험에 등록하지 않는다)
 const opened = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock('../events/open', async (orig) => {
@@ -86,6 +93,7 @@ beforeEach(() => {
   setPastRowOpen(false);
   written.batches = [];
   opened.calls = [];
+  gcal.list = [];
   useWindows.setState({ windows: [] });
   document.body.innerHTML = '';
   useSession.setState({ loading: false, user: { uid: 'me', email: '', displayName: '', photoURL: '' } });
@@ -363,12 +371,42 @@ describe('하루 일정 칸', () => {
     }
   });
 
-  it('▼ 접으면 카드와 + 추가를 숨긴다', () => {
+  it('머리 맨 앞 칸 접기 ▼는 없다 (P107 12-21 사용자 - 칸은 늘 펼친 채) · + 추가·☰는 늘', () => {
     seed();
     render(<DayEvents date={DAY} />);
-    fireEvent.click(q('[data-event-collapse]')!);
-    expect(cards()).toEqual([]);
-    expect(q('[data-event-add]')).toBeNull();
+    expect(q('[data-event-collapse]')).toBeNull();
+    expect(q('[data-event-add]')).not.toBeNull();
+    expect(q('[data-event-view-toggle]')).not.toBeNull();
+    expect(cards()).toEqual(['a', 'c', 'b']);
+  });
+
+  it("'▼ 📅 구글 캘린더 n' 줄을 누르면 구글 일정을 접고 편다 - 이 기기에 기억, 완료 줄과 따로 (P107)", async () => {
+    gcal.list = gcalShownList(
+      [{ id: 'g1', cal: 'c1', title: '학년 협의', allDay: false, start: '2026-10-08T15:00', end: '2026-10-08T16:00' }],
+      [{ id: 'c1', name: '학교', color: '#0b8043' }],
+    );
+    useGcalFold.setState({ folded: false });
+    useEventDoneFold.setState({ folded: false });
+    seed();
+    try {
+      render(<DayEvents date={DAY} />);
+      await waitFor(() => expect(q('[data-gcal-group]')).not.toBeNull());
+      expect(q('[data-gcal-group]')!.getAttribute('data-gcal-fold')).toBe('open');
+      expect(qa('[data-gcal-event]').length).toBe(1);
+      fireEvent.click(q('[data-gcal-group]')!);
+      expect(useGcalFold.getState().folded).toBe(true);
+      expect(qa('[data-gcal-event]').length).toBe(0);
+      // 줄과 수는 남는다 · 앱 일정·완료 줄은 그대로
+      expect(q('[data-gcal-group-count]')!.getAttribute('data-gcal-group-count')).toBe('1');
+      expect(useEventDoneFold.getState().folded).toBe(false);
+      expect(cards()).toEqual(['a', 'c', 'b']);
+      expect(localStorage.getItem('sp5-gcal-fold')).toContain('"folded":true');
+      fireEvent.click(q('[data-gcal-group]')!);
+      expect(qa('[data-gcal-event]').length).toBe(1);
+      expect(useGcalFold.getState().folded).toBe(false);
+    } finally {
+      useGcalFold.setState({ folded: false });
+    }
   });
 });
 

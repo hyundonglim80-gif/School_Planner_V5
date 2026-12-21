@@ -1,6 +1,7 @@
 // 하루 화면의 일정 칸 (V4 features/day/DayEvents.tsx).
 //
-// - 머리줄 `▼ 📅 일정 N [+ 추가] ……… ☰/▦` (기록 칸과 같은 배치 - V4 사용자 결정 · 끝 ⚙️ 라벨 설정은 P103 12-21 사용자 요청으로 걷었다 - ⋮ 라벨 관리).
+// - 머리줄 `📅 일정 N [+ 추가] ……… ☰/▦` (끝 ⚙️ 라벨 설정은 P103 12-21 사용자 요청으로 걷었다 - ⋮ 라벨 관리 ·
+//   맨 앞 칸 접기 ▼도 P107 12-21 사용자 '수업, 일정 왼쪽 상단의 접기 아이콘은 없어도 될 것 같아. 안 사용해'로 걷었다 - 칸은 늘 펼친 채).
 // - 카드: 휴대폰 2열, PC 1열. 라벨 칩(누르면 완료 - 끝내면 칩 앞에 ✓, 라벨이 없으면 회색 ○ 칩 - P10-1) · ⏰ 알림 · ⏳ 기한 · 글 · 🔗 링크 수 · 첨부.
 //   카드를 누르면 오른쪽 일정 칸(수정)이 열린다(카드 ✏️는 없다 - 11-24 메모 요청 #200, 누르기와 같은 일). 고치는 일정은 파란 테두리로 짚는다.
 //   PC(마우스)의 ▲▼는 수업 카드처럼 카드 왼쪽 테두리에 걸친 손잡이(ui/cardTools ORDER_ARROWS_EDGE - #200, 자리를 차지하지 않는다).
@@ -15,7 +16,8 @@
 // - 쓰기마다 문서 하나, 되돌리기는 Ctrl+Z(완료·순서는 안내 없이 - V4도 띄우지 않았다).
 // - 겹쳐 보기(P17-2 - 둘째 줄 공간 칩 Ctrl·길게 누르기): 주 공간 것 아래에 공간마다 구분 줄 '👥 그룹A n' + 그 공간 일정(그 공간 라벨 트리로, 카드 = 공간 색 배경).
 //   누르기 = 그 공간 칸 · 라벨 칩 = 그 공간에 완료. ▲▼·끌기·고르기·🗑️·이월은 없다(주 공간 것만). 머리 수(data-event-count)는 주 공간 것만.
-// - 구글 캘린더 겹쳐 보기(P36-4): 맨 뒤에 '📅 구글 캘린더 n' 구분 줄 + 읽기 전용 카드(점선 - 누르면 그 일정 창). 수에 넣지 않는다.
+// - 구글 캘린더 겹쳐 보기(P36-4): 맨 뒤에 '▼ 📅 구글 캘린더 n' 구분 줄 + 읽기 전용 카드(점선 - 누르면 그 일정 창). 수에 넣지 않는다.
+//   줄을 누르면 구글 일정을 접고 편다(P107 12-21 사용자 '완료된 일정을 접는 것과 같이' - 이 기기에 기억 dayView useGcalFold, 처음 펼침).
 // 새로 쓰고 고치는 칸은 여기 없다 - 오른쪽 일정 칸(EventPanel) 하나로 어느 화면에서나 같게 (V4 그대로).
 import { Suspense, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { lazyWithReload } from '../../app/lazyWithReload';
@@ -49,7 +51,7 @@ import { useGcalShown } from '../gcal/gcalView';
 import { pressKeys } from '../../ui/pressKeys';
 import { FLOAT_TOOLS, FLOAT_TOOLS_LIST, ORDER_ARROWS_EDGE } from '../../ui/cardTools';
 import { Glyph } from '../../ui/Icon';
-import { useDayViewOf, useEventDoneFold } from './dayView';
+import { useDayViewOf, useEventDoneFold, useGcalFold } from './dayView';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from './DayViewToggle';
@@ -129,7 +131,8 @@ export default function DayEvents({ date }: { date: YMD }) {
   const gcal = useGcalShown(date, date);
   const shownCount = count + overlayCount + gcal.length;
   const shownKey = useShownEventKey();
-  const [collapsed, setCollapsed] = useState(false);
+  // 구글 캘린더 줄 접기 (P107 - 완료 줄처럼, 이 기기에 기억)
+  const gcalFolded = useGcalFold((s) => s.folded);
   // 끝낸 일정은 아래로 (12-18 P98 사용자 요청 - 전에는 차례 그대로라 오늘 칸에서 끝낸 따라오던 일정이 위로 올라갔다):
   // 끝내지 않은 것(오늘 것 → ↪ 따라오는 것) 다음에 '▼ 완료 n' 줄, 그 아래 끝낸 것. 줄을 누르면 접는다(이 기기에 기억 - 겹친 공간의 끝낸 것도 함께)
   const undone = events.filter((ev) => !doneOn(ev, date));
@@ -144,11 +147,10 @@ export default function DayEvents({ date }: { date: YMD }) {
     setPeek(false);
     useEventDoneFold.setState({ folded: !doneFolded });
   };
-  // 검색 결과로 이 날 일정을 짚으러 오면 접힌 칸을 편다
+  // 검색 결과로 이 날 끝낸 일정을 짚으러 오면 접힌 완료 줄을 편다
   useFocusReveal(
     (t) => t.kind === 'event' && t.date === date,
     (t) => {
-      setCollapsed(false);
       if (doneList.some((ev) => ev.id === t.id)) setPeek(true);
     },
   );
@@ -216,21 +218,12 @@ export default function DayEvents({ date }: { date: YMD }) {
       data-day-events={date}
       data-event-view={view}
       {...reorderAttr}
-      className={`${DAY_PANEL} flex flex-col ${collapsed ? '' : 'h-full'}`}
+      className={`${DAY_PANEL} flex flex-col h-full`}
     >
-      {/* 머리줄: ▼ 📅 일정 8 [+ 추가] ……… ☰/▦ */}
+      {/* 머리줄: 📅 일정 8 [+ 추가] ……… ☰/▦ (맨 앞 칸 접기 ▼는 P107에 걷었다) */}
       {/* 좁은 칸(한눈에 화면 - P24)에서는 '+ 추가'가 제목 뒤에서 줄을 바꾼다 - 제목은 꺾이지 않는다('일/정') */}
-      <div className={`flex items-center justify-between gap-2 ${DAY_PANEL_HEAD} ${collapsed ? '' : 'mb-4 sm:mb-3'}`}>
+      <div className={`flex items-center justify-between gap-2 ${DAY_PANEL_HEAD} mb-4 sm:mb-3`}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
-          <button
-            type="button"
-            data-event-collapse
-            onClick={() => setCollapsed(!collapsed)}
-            className="tap-area text-slate-500 hover:text-slate-700 text-xs px-1 py-0.5 rounded hover:bg-slate-100 transition-colors"
-            title={collapsed ? '펼치기' : '접기'}
-          >
-            <Glyph e={collapsed ? '▶' : '▼'} />
-          </button>
           <span className="flex text-primary" aria-hidden>
             <Glyph e="📅" className="w-5 h-5" />
           </span>
@@ -238,132 +231,128 @@ export default function DayEvents({ date }: { date: YMD }) {
           <span data-event-count={count} className={COUNT_BADGE}>
             {count}
           </span>
-          {!collapsed && (
-            <button
-              type="button"
-              data-event-add
-              {...shortcutTarget('newEvent')}
-              onClick={openCreate}
-              aria-label="일정 추가"
-              title="일정 추가 (오른쪽 칸)"
-              className="tap-area px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors shrink-0"
-            >
-              + 추가
-            </button>
-          )}
+          <button
+            type="button"
+            data-event-add
+            {...shortcutTarget('newEvent')}
+            onClick={openCreate}
+            aria-label="일정 추가"
+            title="일정 추가 (오른쪽 칸)"
+            className="tap-area px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors shrink-0"
+          >
+            + 추가
+          </button>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {/* 휴대폰 카드 ▲▼ '⇅ 누를 때만'(P59-1)이면 ⇅ */}
-          {!collapsed && reorderButton}
+          {reorderButton}
           {/* 카드 / 목록 (#204 - 메모 화면 머리줄 ☰/▦와 같은 꼴) */}
-          {!collapsed && <DayViewToggle pane="events" />}
+          <DayViewToggle pane="events" />
           {/* 끝 ⚙️(일정 라벨)는 P103(12-21 사용자 '더보기 메뉴에 다 있는 기능')에 걷었다 - ⋮ 🏷️ 라벨 관리 */}
         </div>
       </div>
 
-      {!collapsed && (
-        // 카드. 휴대폰은 2열, PC(sm 이상)는 1열 - 환경설정 화면 배치 '카드 열'(#206)에서 1~5열을 고르면 어디서나 그 수
-        // PC 위 여백 12px(머리줄 아래 여백에서 옮김 - 합은 그대로): 카드 위 테두리에 걸쳐 뜨는 🗑️(ui/cardTools FLOAT_TOOLS)가 첫 카드에서 이 스크롤 칸에 잘리지 않게
-        // 마우스 화면 왼쪽 여백 12px(칸 여백 p-5에서 빌림 - 카드 자리는 그대로): 카드 왼쪽 테두리에 걸친 ▲▼ 손잡이(ORDER_ARROWS_EDGE)가 이 스크롤 칸에 잘리지 않게(#200)
-        // 목록(#204): 휴대폰도 1열·줄 사이 4px, 🗑️가 줄 안에 떠서 위 여백은 4px(손잡이가 첫 줄 위로 조금 나온다)
-        <div
-          ref={gridRef}
-          className={`flex-1 overflow-y-auto pr-1 ${asList ? 'sm:pt-1' : 'sm:pt-3'} pointer-fine:-ml-3 pointer-fine:pl-3 min-h-[110px] ${
-            shownCount > 0 ? `grid ${asList ? 'grid-cols-1' : cardCols ? GRID_COLS[cardCols] : 'grid-cols-2 sm:grid-cols-1'} ${asList ? 'gap-1' : 'gap-2 pointer-fine:gap-x-3'} content-start` : ''
-          }`}
-        >
-          {shownCount > 0 ? (
-            <>
-              {undone.map((ev, idx) => mainCard(ev, idx, undone, 'event'))}
-              {follow.map((ev, idx) => (
-                <EventCard
-                  key={ev.id}
-                  ev={ev}
-                  list={asList}
-                  day={date}
-                  labels={itemLabels(tree, ev.labelIds)}
-                  editing={shownId === ev.id}
-                  today={today}
-                  first={idx === 0}
-                  last={idx === follow.length - 1}
-                  dragProps={reorderDragProps(`event-follow:${date}`, idx, (f, t) => move(follow, f, t), !multi.on)}
-                  since={carriedSince(ev)}
-                  picked={pickedHere.has(ev.id)}
-                  onCardClick={(e) => cardClick(ev, e)}
-                  onLongPress={() => togglePick({ id: ev.id, day: date })}
-                  onOpenLinks={() => sid && openLinkViewer({ sid, id: ev.id })}
-                  onAlarm={() => setAlarmFor(ev)}
-                  onDelete={() => remove(ev)}
-                  onToggle={() => finishCarried(ev)}
-                  onUp={() => move(follow, idx, idx - 1)}
-                  onDown={() => move(follow, idx, idx + 1)}
-                />
-              ))}
-              {/* '▼ 완료 n ----' 줄 (P98) - 누르면 끝낸 일정을 접고 편다(휴대폰 2열에서도 줄은 한 줄을 다 쓴다) */}
-              {doneCount > 0 && (
-                <button
-                  type="button"
-                  data-event-done-fold={doneFolded ? 'closed' : 'open'}
-                  data-event-done-count={doneCount}
-                  aria-expanded={!doneFolded}
-                  onClick={toggleDoneFold}
-                  title={doneFolded ? '끝낸 일정 펼치기' : '끝낸 일정 접기 (이 기기에 기억)'}
-                  className="tap-area col-span-full flex items-center gap-1.5 pt-1.5 text-2xs font-bold text-slate-500 hover:text-slate-700 min-w-0 cursor-pointer select-none"
-                >
-                  <Glyph e={doneFolded ? '▶' : '▼'} />
-                  <span>완료</span>
-                  <span className="px-1.5 rounded-full bg-slate-100 text-slate-500 shrink-0">{doneCount}</span>
-                  <span className="flex-1 border-t border-dashed border-slate-200" />
-                </button>
-              )}
-              {!doneFolded && doneList.map((ev, idx) => mainCard(ev, idx, doneList, 'event-done'))}
-              {overlays.map(({ space, events: list }) => (
-                <OverlayGroup key={space.sid} space={space} count={list.length}>
-                  {/* 끝낸 것은 그 공간 줄의 아래로, 완료 줄을 접으면 숨긴다 */}
-                  {(doneFolded ? list.filter((ev) => !doneOn(ev, date)) : doneLast(list, date)).map((ev) => (
-                    <EventCard
-                      key={`${space.sid}/${ev.id}`}
-                      ev={ev}
-                      list={asList}
-                      day={date}
-                      labels={itemLabels(space.tree, ev.labelIds)}
-                      editing={shownKey === shownEventKey(space.sid, ev.id)}
-                      today={today}
-                      first
-                      last
-                      overlay={space}
-                      onCardClick={() => !multi.on && openOverlay(space, ev)}
-                      onLongPress={nothing}
-                      onOpenLinks={() => openLinkViewer({ sid: space.sid, id: ev.id })}
-                      // 알림 시각도 그 공간 칸에서
-                      onAlarm={() => openOverlay(space, ev)}
-                      onDelete={nothing}
-                      onToggle={() => toggleOverlayDone(space, ev)}
-                      onUp={nothing}
-                      onDown={nothing}
-                    />
-                  ))}
-                </OverlayGroup>
-              ))}
-              {gcal.length > 0 && (
-                <Suspense fallback={null}>
-                  <GcalDayList list={gcal} date={date} />
-                </Suspense>
-              )}
-            </>
-          ) : waiting ? (
-            <p data-event-waiting className={EMPTY_LINE}>
-              일정을 받는 중…
-            </p>
-          ) : (
-            <p data-event-empty className={EMPTY_LINE}>
-              이날 일정이 없습니다.
-            </p>
-          )}
-        </div>
-      )}
+      {/* 카드. 휴대폰은 2열, PC(sm 이상)는 1열 - 환경설정 화면 배치 '카드 열'(#206)에서 1~5열을 고르면 어디서나 그 수
+          PC 위 여백 12px(머리줄 아래 여백에서 옮김 - 합은 그대로): 카드 위 테두리에 걸쳐 뜨는 🗑️(ui/cardTools FLOAT_TOOLS)가 첫 카드에서 이 스크롤 칸에 잘리지 않게
+          마우스 화면 왼쪽 여백 12px(칸 여백 p-5에서 빌림 - 카드 자리는 그대로): 카드 왼쪽 테두리에 걸친 ▲▼ 손잡이(ORDER_ARROWS_EDGE)가 이 스크롤 칸에 잘리지 않게(#200)
+          목록(#204): 휴대폰도 1열·줄 사이 4px, 🗑️가 줄 안에 떠서 위 여백은 4px(손잡이가 첫 줄 위로 조금 나온다) */}
+      <div
+        ref={gridRef}
+        className={`flex-1 overflow-y-auto pr-1 ${asList ? 'sm:pt-1' : 'sm:pt-3'} pointer-fine:-ml-3 pointer-fine:pl-3 min-h-[110px] ${
+          shownCount > 0 ? `grid ${asList ? 'grid-cols-1' : cardCols ? GRID_COLS[cardCols] : 'grid-cols-2 sm:grid-cols-1'} ${asList ? 'gap-1' : 'gap-2 pointer-fine:gap-x-3'} content-start` : ''
+        }`}
+      >
+        {shownCount > 0 ? (
+          <>
+            {undone.map((ev, idx) => mainCard(ev, idx, undone, 'event'))}
+            {follow.map((ev, idx) => (
+              <EventCard
+                key={ev.id}
+                ev={ev}
+                list={asList}
+                day={date}
+                labels={itemLabels(tree, ev.labelIds)}
+                editing={shownId === ev.id}
+                today={today}
+                first={idx === 0}
+                last={idx === follow.length - 1}
+                dragProps={reorderDragProps(`event-follow:${date}`, idx, (f, t) => move(follow, f, t), !multi.on)}
+                since={carriedSince(ev)}
+                picked={pickedHere.has(ev.id)}
+                onCardClick={(e) => cardClick(ev, e)}
+                onLongPress={() => togglePick({ id: ev.id, day: date })}
+                onOpenLinks={() => sid && openLinkViewer({ sid, id: ev.id })}
+                onAlarm={() => setAlarmFor(ev)}
+                onDelete={() => remove(ev)}
+                onToggle={() => finishCarried(ev)}
+                onUp={() => move(follow, idx, idx - 1)}
+                onDown={() => move(follow, idx, idx + 1)}
+              />
+            ))}
+            {/* '▼ 완료 n ----' 줄 (P98) - 누르면 끝낸 일정을 접고 편다(휴대폰 2열에서도 줄은 한 줄을 다 쓴다) */}
+            {doneCount > 0 && (
+              <button
+                type="button"
+                data-event-done-fold={doneFolded ? 'closed' : 'open'}
+                data-event-done-count={doneCount}
+                aria-expanded={!doneFolded}
+                onClick={toggleDoneFold}
+                title={doneFolded ? '끝낸 일정 펼치기' : '끝낸 일정 접기 (이 기기에 기억)'}
+                className="tap-area col-span-full flex items-center gap-1.5 pt-1.5 text-2xs font-bold text-slate-500 hover:text-slate-700 min-w-0 cursor-pointer select-none"
+              >
+                <Glyph e={doneFolded ? '▶' : '▼'} />
+                <span>완료</span>
+                <span className="px-1.5 rounded-full bg-slate-100 text-slate-500 shrink-0">{doneCount}</span>
+                <span className="flex-1 border-t border-dashed border-slate-200" />
+              </button>
+            )}
+            {!doneFolded && doneList.map((ev, idx) => mainCard(ev, idx, doneList, 'event-done'))}
+            {overlays.map(({ space, events: list }) => (
+              <OverlayGroup key={space.sid} space={space} count={list.length}>
+                {/* 끝낸 것은 그 공간 줄의 아래로, 완료 줄을 접으면 숨긴다 */}
+                {(doneFolded ? list.filter((ev) => !doneOn(ev, date)) : doneLast(list, date)).map((ev) => (
+                  <EventCard
+                    key={`${space.sid}/${ev.id}`}
+                    ev={ev}
+                    list={asList}
+                    day={date}
+                    labels={itemLabels(space.tree, ev.labelIds)}
+                    editing={shownKey === shownEventKey(space.sid, ev.id)}
+                    today={today}
+                    first
+                    last
+                    overlay={space}
+                    onCardClick={() => !multi.on && openOverlay(space, ev)}
+                    onLongPress={nothing}
+                    onOpenLinks={() => openLinkViewer({ sid: space.sid, id: ev.id })}
+                    // 알림 시각도 그 공간 칸에서
+                    onAlarm={() => openOverlay(space, ev)}
+                    onDelete={nothing}
+                    onToggle={() => toggleOverlayDone(space, ev)}
+                    onUp={nothing}
+                    onDown={nothing}
+                  />
+                ))}
+              </OverlayGroup>
+            ))}
+            {gcal.length > 0 && (
+              <Suspense fallback={null}>
+                <GcalDayList list={gcal} date={date} folded={gcalFolded} onToggleFold={() => useGcalFold.setState({ folded: !gcalFolded })} />
+              </Suspense>
+            )}
+          </>
+        ) : waiting ? (
+          <p data-event-waiting className={EMPTY_LINE}>
+            일정을 받는 중…
+          </p>
+        ) : (
+          <p data-event-empty className={EMPTY_LINE}>
+            이날 일정이 없습니다.
+          </p>
+        )}
+      </div>
       {/* 오늘이면 아래에 '📥 지난 일정 N개 ▸' (있을 때만 - V4 '지난 일정 오늘로 가져오기' 창) */}
-      {!collapsed && sid && date === today && (
+      {sid && date === today && (
         <DayPastEvents sid={sid} today={today} stale={carried.stale} forwardDays={forwardDays} lastOrder={lastOrderOf(events)} />
       )}
       {scopeFor && sid && (

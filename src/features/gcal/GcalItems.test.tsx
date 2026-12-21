@@ -1,4 +1,4 @@
-// 겹쳐 그린 구글 캘린더 일정 (P36-4) - 누르면 그 일정 창(여러 개 고르는 동안은 아무 일 없음) · 시각·이름 칩 · 둘째 줄 '📅 구글' 토글(고른 캘린더가 있을 때만, 이 기기)
+// 겹쳐 그린 구글 캘린더 일정 (P36-4) - 누르면 그 일정 창(여러 개 고르는 동안은 아무 일 없음) · 시각·이름 칩 · 하루 칸 구분 줄 접기(P107 - 옛 둘째 줄 '📅 구글' 토글은 걷었다)
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { useCommonSettings } from '../../app/prefs';
@@ -6,7 +6,7 @@ import { gcalShownList } from '../../domain/gcalShow';
 import { useMulti } from '../events/multi';
 import { useGcalView } from './gcalView';
 import { GcalDayCard, GcalLine } from './GcalItems';
-import GcalToggle from './GcalToggle';
+import GcalDayList from './GcalDayList';
 
 vi.mock('../../data/firebase', () => ({ auth: { currentUser: null }, db: {}, GOOGLE_SCOPES: [] }));
 const w = vi.hoisted(() => ({ open: vi.fn() }));
@@ -67,16 +67,29 @@ describe('구글 일정 줄', () => {
   });
 });
 
-describe("둘째 줄 '📅 구글'", () => {
-  it('고른 캘린더가 없으면 없고, 있으면 누를 때마다 이 기기에서 끄고 켠다', () => {
-    const { container, rerender } = render(<GcalToggle />);
-    expect(q(container, '[data-gcal-toggle]')).toBeNull();
-    useCommonSettings.setState({ gcalOverlay: [{ id: 'c1', name: '학교', color: '#0b8043' }] });
-    rerender(<GcalToggle />);
-    const t = q(container, '[data-gcal-toggle]')!;
-    expect(t.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(t);
-    expect(useGcalView.getState().on).toBe(false);
-    expect(q(container, '[data-gcal-toggle]')!.getAttribute('aria-pressed')).toBe('false');
+describe("하루 칸 '▼ 📅 구글 캘린더 n' 줄 접기 (P107)", () => {
+  it('펼침이면 줄 + 카드, 접힘이면 줄과 수만 - 줄을 누르면 부르는 쪽에 알린다', () => {
+    const toggle = vi.fn();
+    const { container, rerender } = render(<GcalDayList list={[meeting]} date="2026-11-16" folded={false} onToggleFold={toggle} />);
+    const head = q(container, '[data-gcal-group]')!;
+    expect(head.tagName).toBe('BUTTON');
+    expect(head.getAttribute('data-gcal-fold')).toBe('open');
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(q(container, '[data-gcal-group-count]')!.getAttribute('data-gcal-group-count')).toBe('1');
+    expect(container.querySelectorAll('[data-gcal-event]').length).toBe(1);
+    fireEvent.click(head);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    // 줄 누르기는 일정 창을 열지 않는다
+    expect(w.open).not.toHaveBeenCalled();
+    rerender(<GcalDayList list={[meeting]} date="2026-11-16" folded onToggleFold={toggle} />);
+    expect(q(container, '[data-gcal-group]')!.getAttribute('data-gcal-fold')).toBe('closed');
+    expect(q(container, '[data-gcal-group]')!.getAttribute('aria-expanded')).toBe('false');
+    expect(q(container, '[data-gcal-group-count]')!.getAttribute('data-gcal-group-count')).toBe('1');
+    expect(container.querySelectorAll('[data-gcal-event]').length).toBe(0);
+  });
+
+  it('그날 구글 일정이 없으면 줄도 없다', () => {
+    const { container } = render(<GcalDayList list={[meeting]} date="2026-11-17" folded={false} onToggleFold={() => {}} />);
+    expect(q(container, '[data-gcal-group]')).toBeNull();
   });
 });

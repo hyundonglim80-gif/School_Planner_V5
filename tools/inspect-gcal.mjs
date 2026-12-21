@@ -9,7 +9,7 @@
 //   6) 라벨의 '구글 캘린더'를 끄면 그 라벨로 보낸 것을 지운다
 //   0) 받을 때만 받기(P55-1 첫 화면 JS): 보낼 것이 없으면 보내기·겹쳐 보기·오류 보고 모듈을 받지 않는다 · 라벨 없이 일정 칸에서 따로 켠 일정도 보낸다
 //
-//   7) 겹쳐 보기(P36-3 고르기·받아 담기) · 겹쳐 그리기(P36-4 하루·주간·월간 막대·년간·한눈에·창·끄고 켜기·인쇄에는 없다 - ONLY=draw면 이 묶음만)
+//   7) 겹쳐 보기(P36-3 고르기·받아 담기) · 겹쳐 그리기(P36-4 하루·주간·월간 막대·년간·한눈에·창·하루 칸 줄 접기(P107)·환경설정 끄고 켜기·인쇄에는 없다 - ONLY=draw면 이 묶음만)
 //   npm run emu · npm run dev:emu (켜 둔다) → npm run seed → TZ=Asia/Seoul node tools/inspect-gcal.mjs (흉내 일정이 +09:00 - 시각 글을 서울 시각으로 견준다, CI도 서울)
 // teacher 계정 - 점검 라벨·일정·큐는 끝에 지운다.
 import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -318,14 +318,38 @@ async function drawBundle() {
   await page.keyboard.press('Escape');
   await waitFor(async () => (await panel.count()) === 0, 5000);
 
-  r.section("겹쳐 그리기 - 둘째 줄 '📅 구글' (이 기기)");
-  const toggle = page.locator(sel('gcal-toggle'));
-  r.check((await toggle.getAttribute('aria-pressed')) === 'true', '고른 캘린더가 있으면 토글이 서고 켜져 있다');
-  await toggle.click();
+  // P107 (12-21 사용자 '일정 하단의 구글 캘린더 섹션의 항목을 완료된 일정을 접는 것과 같이 접을 수 있게')
+  r.section("겹쳐 그리기 - 하루 칸 '▼ 📅 구글 캘린더 n' 줄 접기 (P107 · 이 기기)");
+  r.check((await page.locator(sel('gcal-toggle')).count()) === 0, "둘째 줄 '📅 구글' 단추는 없다 (P107)");
+  const fold = page.locator(`${sel('day-events', DAY)} ${sel('gcal-group')}`);
+  r.check((await fold.getAttribute('data-gcal-fold')) === 'open' && (await fold.getAttribute('aria-expanded')) === 'true', '처음은 펼침');
+  await fold.click();
+  r.check(await waitFor(async () => (await at('day').count()) === 0, 5000), '줄을 누르면 구글 일정을 접는다');
+  r.check(
+    (await fold.getAttribute('data-gcal-fold')) === 'closed' && (await page.locator(sel('gcal-group-count')).getAttribute('data-gcal-group-count')) === '3',
+    '접혀도 줄과 수(3)는 남는다',
+  );
+  r.check((await page.locator(`${sel('day-events', DAY)} [data-event-card]`).count()) > 0, '앱 일정은 그대로');
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-gcal-fold')))?.includes('"folded":true'), '이 기기에 기억 (sp5-gcal-fold)');
+  await open(page, `#/day/${DAY}`);
+  r.check(await waitFor(async () => (await page.locator(`${sel('day-events', DAY)} ${sel('gcal-group')}`).getAttribute('data-gcal-fold').catch(() => '')) === 'closed', 10000), '다시 열어도 접힌 채');
+  r.check((await at('day').count()) === 0, '다시 열어도 구글 카드는 숨은 채');
+  await fold.click();
+  r.check(await waitFor(async () => (await at('day').count()) === 3, 5000), '한 번 더 누르면 편다');
+
+  r.section("겹쳐 그리기 - 환경설정 '이 기기에서 보이기' (P107 - 옛 둘째 줄 '📅 구글')");
+  await page.evaluate(() => window.sp5.openWindow('settings', { tab: 'view' }));
+  const showRow = page.locator(sel('settings-toggle', 'gcal-view'));
+  r.check(await waitFor(showRow, 8000), "고른 캘린더가 있으면 보기 탭 구글 캘린더 칸에 '이 기기에서 보이기'");
+  r.check(await showRow.isChecked(), '처음은 켜짐');
+  await showRow.click();
   r.check(await waitFor(async () => (await at('day').count()) === 0, 5000), '끄면 구글 일정이 사라진다');
+  r.check((await page.locator(sel('gcal-group')).count()) === 0, '줄도 없다');
   r.check((await page.evaluate(() => localStorage.getItem('sp5-gcal-view')))?.includes('"on":false'), '이 기기에 기억 (sp5-gcal-view)');
-  await toggle.click();
+  await showRow.click();
   r.check(await waitFor(async () => (await at('day').count()) === 3, 5000), '켜면 다시');
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await page.locator(sel('settings-window')).count()) === 0, 5000);
 
   r.section('겹쳐 그리기 - 주간·월간(막대)');
   await page.evaluate(() => (location.hash = '#/week/2027-05-04'));

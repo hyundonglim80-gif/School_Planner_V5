@@ -2,7 +2,6 @@
 import MiniCalendarPicker from '../ui/MiniCalendarPicker';
 import { useShortcutTitle } from './keys';
 import SpaceChips from './SpaceChips';
-import GcalToggle from '../features/gcal/GcalToggle';
 import { useSpacePickerShown } from '../data/session';
 import { dateLabel, goToday, setDate, setScope, setSemesterFilter, setToggle, stepDate, useNav, type SemesterFilter } from './nav';
 import { useScreenPrefs } from './screenPrefs';
@@ -38,7 +37,8 @@ function DateLabelText({ label, day }: { label: string; day: boolean }) {
 }
 
 /**
- * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(일정·수업 + 고른 구글 캘린더가 있으면 📅 구글 - P36-4) · ◀ 날짜(누르면 오늘) 📅 · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
+ * 둘째 줄 (메모·학급 화면에는 없다) - V4 그대로: 년간 학기 칩 · 토글(일정·수업) · ◀ 날짜(누르면 오늘) 📅 · ▶ · 공간 칩(든 그룹이 있을 때 - P17-1)
+ * (구글 캘린더 겹쳐 보기 토글 '📅 구글'(P36-4)은 P107 12-21 사용자 '상단 두번째 줄 왼쪽에 있는 구글 버튼은 없어도 될 것 같고'로 걷었다 - 환경설정 보기 탭에서 끄고 켠다)
  * ⚠️ 좁은 화면에서는 줄을 바꾼다. 한 줄에 밀어 넣었더니 년간의 '2학기' 칩 위에 '◀'가 올라앉아 2학기를 누르면 이전 학년도로 넘어갔다(V4).
  *    아랫줄 = 학기 칩 · 공간 칩 한 줄(넓은 화면은 그 묶음을 풀어(contents) 학기 칩은 맨 앞, 공간 칩은 맨 뒤).
  */
@@ -109,8 +109,6 @@ export default function SecondRow() {
             </button>
           );
         })}
-        {/* 구글 캘린더 겹쳐 보기 (P36-4 - 고른 캘린더가 있을 때만, 이 기기) */}
-        <GcalToggle />
         {/* 휴대폰 월간 → 년간 (P93-7 - 아래 탭바에서 년간을 뺐다. 옆으로 밀기로도 간다). PC는 머리줄 화면 탭 */}
         {nav.scope === 'month' && (
           <button

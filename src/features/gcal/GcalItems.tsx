@@ -213,15 +213,27 @@ export function GcalBar({ bar, compact, isCurrentMonth, style, instead }: { bar:
   );
 }
 
-/** 하루 화면 구분 줄 '📅 구글 캘린더 n ----' (겹친 공간 구분 줄과 같은 꼴 - 휴대폰 2열에서도 한 줄을 다 쓴다) */
-export function GcalGroupHeader({ count }: { count: number }) {
+/**
+ * 하루 화면 구분 줄 '▼ 📅 구글 캘린더 n ----' (겹친 공간 구분 줄과 같은 꼴 - 휴대폰 2열에서도 한 줄을 다 쓴다).
+ * 누르면 구글 일정을 접고 편다(12-21 P107 사용자 '완료된 일정을 접는 것과 같이' - 완료 줄 '▼ 완료 n'과 같은 꼴, 값은 부르는 쪽이 이 기기에).
+ */
+export function GcalGroupHeader({ count, folded, onToggle }: { count: number; folded: boolean; onToggle: () => void }) {
   return (
-    <div data-gcal-group title="구글 캘린더 일정 - 보기만 합니다 (둘째 줄 '📅 구글'로 끄고 켭니다)" className="col-span-full flex items-center gap-1.5 pt-1.5 text-2xs font-bold text-slate-500 min-w-0">
+    <button
+      type="button"
+      data-gcal-group
+      data-gcal-fold={folded ? 'closed' : 'open'}
+      aria-expanded={!folded}
+      onClick={onToggle}
+      title={folded ? '구글 캘린더 일정 펼치기' : '구글 캘린더 일정 접기 (이 기기에 기억) - 보기만 합니다'}
+      className="tap-area col-span-full flex items-center gap-1.5 pt-1.5 text-2xs font-bold text-slate-500 hover:text-slate-700 min-w-0 cursor-pointer select-none"
+    >
+      <Glyph e={folded ? '▶' : '▼'} />
       <span className="truncate px-1.5 py-0.5 rounded-lg border border-dashed border-slate-300 bg-white text-slate-600"><Glyph e="📅" /> 구글 캘린더</span>
       <span data-gcal-group-count={count} className="px-1.5 rounded-full bg-slate-100 text-slate-500 shrink-0">
         {count}
       </span>
       <span className="flex-1 border-t border-dashed border-slate-200" />
-    </div>
+    </button>
   );
 }

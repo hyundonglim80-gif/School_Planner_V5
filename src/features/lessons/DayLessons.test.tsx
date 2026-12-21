@@ -71,12 +71,13 @@ describe('하루 수업 칸 - 받는 중 (P32-2)', () => {
     expect(q('[data-lesson-card="1"]')?.textContent).toContain('과목 미등록');
   });
 
-  it('접으면 받는 중도 숨긴다', () => {
+  it('머리 맨 앞 칸 접기 ▼는 없다 (P107 12-21 사용자 - 칸은 늘 펼친 채) · 받는 중이면 그 안내', () => {
     seed('timetables', 'loading');
     seed('lessonDays', 'loading');
     render(<DayLessons date={DAY} />);
-    q('[data-lessons-collapse]')!.click();
-    return Promise.resolve().then(() => expect(q('[data-lessons-loading]')).toBeNull());
+    expect(q('[data-lessons-collapse]')).toBeNull();
+    expect(q('[data-lessons-loading]')).not.toBeNull();
+    expect(q('[data-lessons-view-toggle]')).not.toBeNull();
   });
 });
 

@@ -25,6 +25,7 @@ import { useShortcutOverrides } from './keys';
 import { SCREEN_DEFAULTS, setScreenPref, setSpaceOverlayOn, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type WeekLessons, type MonthLessons } from './screenPrefs';
 import { setCardCols, useCardCols } from './cardCols';
 import { CARD_COLS_VALUES, isCardCols, type CardCols, type CardColsKey } from '../domain/cardCols';
+import { setGcalShown, useGcalView } from '../features/gcal/gcalViewStore';
 
 type Value = string | number;
 export interface OptionChoice<T extends Value = Value> {
@@ -136,6 +137,8 @@ const OPTIONS: Record<string, OptionDef> = {
   contrast: { kind: 'toggle', title: '고대비', get: readContrast, set: setContrast },
   cvd: { kind: 'toggle', title: '색약 배려', get: () => useCommonSettings.getState().cvd, set: setCvd },
   dim: { kind: 'toggle', title: '어둡게를 부드럽게', get: readDim, set: setDim },
+  // 구글 캘린더 겹쳐 보기 (P107 - 옛 둘째 줄 '📅 구글' 단추를 걷고 환경설정 보기 탭 줄로, 이 기기에)
+  gcalView: { kind: 'toggle', title: '구글 캘린더 일정 보이기', get: () => useGcalView.getState().on, set: setGcalShown },
   enableScrollNav: { kind: 'toggle', title: '스크롤로 페이지 이동', get: () => useNav.getState().enableScrollNav, set: setEnableScrollNav },
   popupStyle: {
     kind: 'choice',
