@@ -536,7 +536,7 @@ async function checkBuiltOpen(origin) {
   r.check(violations.length === 0, `보안 규칙 위반 0 (${violations.join(' / ') || '없음'})`);
   const outside = C.outside.filter((u) => !u.startsWith('https://accounts.google.com/gsi/client'));
   r.check(C.lite.length === 0 && outside.length === 0, `서버 부름·밖으로 나간 요청 0 (${[...C.lite, ...outside].slice(0, 5).join(' / ') || '없음'})`);
-  const other = asked.filter((u) => !u.endsWith('/documents/sharedConfig/appSwitches'));
+  const other = asked.filter((u) => !u.endsWith('/documents:batchGet'));
   r.check(asked.length > 0 && other.length === 0, `서버에 묻는 것은 SPL5 켜기·끄기 하나 (${asked.length}번 · 그 밖 ${other.slice(0, 3).join(' / ') || '없음'})`);
   r.check(C.errors.length === 0, `처리하지 않은 오류 0 (${C.errors.join(' / ').slice(0, 300) || '없음'})`);
   await ctx.close();

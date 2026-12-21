@@ -23,8 +23,8 @@ const SERVER_MARKS = [
   'cloudfunctions.net',
 ];
 
-// 공용 설정 문서 읽기 주소 (src/app/spl5Switch SWITCH_URL과 같은 글자)
-const ALLOWED_READ = 'https://firestore.googleapis.com/v1/projects/schoolplannerv3/databases/(default)/documents/sharedConfig/';
+// 공용 설정 문서 읽기 주소 (src/app/spl5Switch SWITCH_URL과 같은 글자 - batchGet 하나)
+const ALLOWED_READ = 'https://firestore.googleapis.com/v1/projects/schoolplannerv3/databases/(default)/documents:batchGet';
 
 let files;
 try {

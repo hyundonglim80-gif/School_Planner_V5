@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_ROUTE_KEY, applySpl5, leaveLiteRoute, liteClosedHere, LITE_ON_SITE, LITE_PATH, openLite, SP5_LOGIN_PATH, syncAppRoute } from './appRoute';
 import { LITE_WELCOME_KEY } from './liteWelcome';
-import { refreshSpl5, spl5On, SPL5_KEY } from './spl5Switch';
+import { readSwitchReply, refreshSpl5, spl5On, SPL5_KEY } from './spl5Switch';
 import { SPL5_DEFAULT } from '../domain/appSwitches';
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), name), 'utf8').replace(/\r\n/g, '\n');
@@ -171,9 +171,10 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
     localStorage.clear();
     vi.unstubAllGlobals();
   });
-  /** Firestore REST 흉내 - 문서 글(없으면 404) */
+  /** Firestore REST batchGet 흉내 - 문서가 있으면 found, 없으면 missing(200) · status가 200이 아니면 오류 글 */
   const fakeServer = (doc: unknown, status = 200) => {
-    const fetch = vi.fn(async () => (status === 200 ? new Response(JSON.stringify(doc), { status }) : new Response('{}', { status })));
+    const reply = doc ? [{ found: doc, readTime: 't' }] : [{ missing: 'projects/p/databases/(default)/documents/sharedConfig/appSwitches', readTime: 't' }];
+    const fetch = vi.fn(async (..._: unknown[]) => (status === 200 ? new Response(JSON.stringify(reply), { status }) : new Response('{}', { status })));
     vi.stubGlobal('fetch', fetch);
     return fetch;
   };
@@ -183,7 +184,11 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
     const f = fakeServer(doc(true));
     localStorage.setItem(APP_ROUTE_KEY, 'lite');
     expect(await refreshSpl5(true)).toBe(true);
-    expect(String((f.mock.calls[0] as unknown as [string])[0])).toContain('/documents/sharedConfig/appSwitches');
+    // 문서 하나 GET이 아니라 batchGet - 고르기 전에도 404(콘솔 빨간 줄)가 아니다
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/documents:batchGet$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body)).documents).toEqual(['projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches']);
     expect(localStorage.getItem(SPL5_KEY)).toBe('1');
     expect(spl5On()).toBe(true);
     await syncAppRoute();
@@ -199,8 +204,8 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
     expect(localStorage.getItem(APP_ROUTE_KEY)).toBe('sp5');
   });
 
-  it('문서가 없으면(아직 고른 적 없음) 기본값', async () => {
-    fakeServer(null, 404);
+  it('문서가 없으면(아직 고른 적 없음 - missing) 기본값', async () => {
+    fakeServer(null);
     expect(await refreshSpl5(true)).toBe(SPL5_DEFAULT);
     expect(localStorage.getItem(SPL5_KEY)).toBe(SPL5_DEFAULT ? '1' : '0');
   });
@@ -214,6 +219,13 @@ describe('SPL5 켜기·끄기 서버 설정 읽기 (P105 app/spl5Switch · syncA
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     expect(await refreshSpl5(true)).toBeNull();
     expect(localStorage.getItem(SPL5_KEY)).toBe('1');
+  });
+
+  it('모양이 다른 응답은 null (이 기기 값 그대로)', () => {
+    expect(readSwitchReply({ fields: {} })).toBeNull();
+    expect(readSwitchReply([{ readTime: 't' }])).toBeNull();
+    expect(readSwitchReply([{ found: { fields: {} } }])).toBe(SPL5_DEFAULT);
+    expect(readSwitchReply([{ found: doc(true) }])).toBe(true);
   });
 
   it('한 번 연 동안 한 번만 묻는다 (again이면 다시)', async () => {

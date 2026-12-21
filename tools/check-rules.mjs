@@ -715,9 +715,20 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   });
   // P105: SPL5 켜기·끄기(sharedConfig/appSwitches) - 누구나 읽고(로그인 전 SPL5도 주소 하나로 읽는다) 슈퍼만 정한 모양으로 쓴다, 지우기는 없다
   const switchDoc = (c) => doc(c.db, 'sharedConfig', 'appSwitches');
-  const SWITCH_REST = 'http://127.0.0.1:8080/v1/projects/schoolplannerv3/databases/(default)/documents/sharedConfig/appSwitches';
+  // 앱이 읽는 길 그대로 = batchGet(app/spl5Switch - 문서가 없어도 200 + missing)
+  const batchRead = (id) =>
+    fetch('http://127.0.0.1:8080/v1/projects/schoolplannerv3/databases/(default)/documents:batchGet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documents: [`projects/schoolplannerv3/databases/(default)/documents/sharedConfig/${id}`] }),
+    });
   const switchOf = (spl5On, by = 'admin.schoolplanner@gmail.com', extra = {}) => ({ spl5On, by, at: serverTimestamp(), ...extra });
   await ownerDelete('sharedConfig/appSwitches');
+  await must('고르기 전(문서 없음)도 로그인 없이 읽으면 200 + missing (콘솔 404 없음)', async () => {
+    const res = await batchRead('appSwitches');
+    if (!res.ok) throw new Error(`읽기 ${res.status}`);
+    if (!(await res.json())?.[0]?.missing) throw new Error('missing이 아니다');
+  });
   await mustNot('더한 관리자가 SPL5 켜기·끄기를 쓴다', () => setDoc(switchDoc(E), switchOf(true, 'rc-admin@example.com')));
   await mustNot('일반 계정이 SPL5 켜기·끄기를 쓴다', () => setDoc(switchDoc(X), switchOf(true, 'x@example.com')));
   await mustNot('슈퍼: 모르는 칸', () => setDoc(switchDoc(D), switchOf(true, undefined, { note: 'x' })));
@@ -727,16 +738,16 @@ async function runV5({ A, B, X, D, aUid, bUid, xUid }) {
   await mustNot('슈퍼: 칸이 빠졌다', () => setDoc(switchDoc(D), { spl5On: true, at: serverTimestamp() }));
   await must('슈퍼가 SPL5를 켠다', () => setDoc(switchDoc(D), switchOf(true)));
   await must('로그인 없이 주소 하나로 읽는다 (SPL5·로그인 화면)', async () => {
-    const res = await fetch(SWITCH_REST);
+    const res = await batchRead('appSwitches');
     if (!res.ok) throw new Error(`읽기 ${res.status}`);
-    if ((await res.json())?.fields?.spl5On?.booleanValue !== true) throw new Error('켜짐이 아니다');
+    if ((await res.json())?.[0]?.found?.fields?.spl5On?.booleanValue !== true) throw new Error('켜짐이 아니다');
   });
   await must('일반 계정도 읽는다', () => getDoc(switchDoc(X)));
   await must('슈퍼가 SPL5를 끈다', () => setDoc(switchDoc(D), switchOf(false)));
   await mustNot('슈퍼도 지우지 못한다 (고른 값이 사라지면 기본값으로 돌아간다)', () => deleteDoc(switchDoc(D)));
   await mustNot('더한 관리자가 지운다', () => deleteDoc(switchDoc(E)));
   await mustNot('로그인 없이 다른 공용 설정(나이스 키 자리)은 읽지 못한다', async () => {
-    const res = await fetch(SWITCH_REST.replace('appSwitches', 'neis'));
+    const res = await batchRead('neis');
     if (!res.ok) throw Object.assign(new Error(`읽기 ${res.status}`), { code: res.status === 403 ? 'permission-denied' : String(res.status) });
   });
   await ownerDelete('sharedConfig/appSwitches');
