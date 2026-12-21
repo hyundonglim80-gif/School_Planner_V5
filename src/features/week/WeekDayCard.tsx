@@ -5,6 +5,8 @@
 //   일정 줄 = 한 줄 목록(P104 12-21 사용자 '한 줄 목록으로 보여지는 것을 기본으로 하고 펼칠 수 있게' - 글은 말줄임 …), 줄 맨 앞 ▶/▼ = 그 줄만 펴서 글 전체.
 //     누른 것만 이 기기에 기억(하루 일정 칸 목록 줄 ▶/▼와 같은 곳 - notes/entryOpen, 일정 id) · 종이(인쇄)에는 글 전체.
 //   차례(P104 - '완료된 일정은 하루 페이지와 같이 하단에'): 끝내지 않은 것(그날 것 → ↪ 따라오는 것 → 겹친 공간 것) 다음 끝낸 것(그날 것 → 겹친 공간 것) - 보이는 자리만, 차례 값은 그대로.
+//   접기(P106 12-21 사용자 '하루 페이지에서 완료 일정 접을 수 있는 것과 같이 다른 페이지에서도'): 끝낸 것 앞 '▼ 완료 n' 줄 - 누르면 모든 요일 칸의 끝낸 일정을 접고 편다.
+//     하루 일정 칸과 같은 값(day/dayView useEventDoneFold - 이 기기에): 한 곳에서 접으면 하루·주간·한눈에가 함께 접힌다.
 //   겹쳐 보기(P17-2): 겹친 공간 일정은 이월 뒤에 공간 색 배경으로(끌기·✕·고르기 없음 - 누르기·완료는 부르는 쪽이 그 공간으로).
 //   구글 캘린더 겹쳐 보기(P36-4): 겹친 공간 것 뒤에 읽기 전용 줄(점선 - 누르면 그 일정 창, 수에 넣지 않는다).
 //   카드 빈 곳 = 그날 하루 화면(한눈에는 그날 고르기 - P24-2, 고른 날은 outline). + = 그날 새 일정. 일정을 끌어 다른 요일 카드에 놓으면 옮긴다(P5-3 - 마우스 화면만).
@@ -29,6 +31,7 @@ import { GcalLine } from '../gcal/GcalItems';
 import { Glyph } from '../../ui/Icon';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
+import { useEventDoneFold } from '../day/dayView';
 
 export interface WeekDayCardProps {
   date: string;
@@ -236,13 +239,44 @@ export default function WeekDayCard(props: WeekDayCardProps) {
   const isDone = (ev: ItemDoc) => doneOnDay(ev, date);
   const mine = (list: readonly ItemDoc[], isCarried = false) => list.map((ev) => ({ ev, isCarried, space: undefined }));
   const others = (list: readonly ItemDoc[]) => list.map((ev) => ({ ev, isCarried: false, space: props.spaceOf?.(ev) ?? null }));
-  const rows = [
-    ...mine(events.filter((ev) => !isDone(ev))),
-    ...mine(carried, true),
-    ...others(overlay.filter((ev) => !isDone(ev))),
-    ...mine(events.filter(isDone)),
-    ...others(overlay.filter(isDone)),
-  ];
+  const undoneRows = [...mine(events.filter((ev) => !isDone(ev))), ...mine(carried, true), ...others(overlay.filter((ev) => !isDone(ev)))];
+  const doneRows = [...mine(events.filter(isDone)), ...others(overlay.filter(isDone))];
+  // '▼ 완료 n' 줄 접기 (P106 - 하루 일정 칸과 같은 값, 이 기기에)
+  const doneFolded = useEventDoneFold((s) => s.folded);
+  const row = ({ ev, isCarried, space }: { ev: ItemDoc; isCarried: boolean; space: OverlaySpace | null | undefined }) =>
+    space === undefined ? (
+      <EventChip
+        key={ev.id}
+        ev={ev}
+        day={date}
+        today={today}
+        labels={props.labelsOf(ev)}
+        picked={props.pickedIds.has(ev.id)}
+        multiOn={props.multiOn}
+        carried={isCarried}
+        onClick={(e) => props.onEventClick(ev, e)}
+        onToggle={() => props.onToggleDone(ev, isCarried)}
+        onDelete={() => props.onDelete(ev)}
+        onLinks={() => props.onOpenLinks(ev)}
+        drag={props.drop ? { enabled: props.drop.dragEnabled, onEnd: props.drop.onDragEnd } : undefined}
+      />
+    ) : (
+      <EventChip
+        key={`${space?.sid ?? ''}/${ev.id}`}
+        ev={ev}
+        space={space ?? undefined}
+        day={date}
+        today={today}
+        labels={props.labelsOf(ev)}
+        picked={false}
+        multiOn={props.multiOn}
+        carried={false}
+        onClick={(e) => props.onEventClick(ev, e)}
+        onToggle={() => props.onToggleDone(ev, false)}
+        onDelete={() => {}}
+        onLinks={() => props.onOpenLinks(ev)}
+      />
+    );
 
   return (
     <div
@@ -323,41 +357,29 @@ export default function WeekDayCard(props: WeekDayCardProps) {
           </div>
           {count + overlay.length + gcal.length > 0 ? (
             <div className="space-y-1">
-              {rows.map(({ ev, isCarried, space }) =>
-                space === undefined ? (
-                  <EventChip
-                    key={ev.id}
-                    ev={ev}
-                    day={date}
-                    today={today}
-                    labels={props.labelsOf(ev)}
-                    picked={props.pickedIds.has(ev.id)}
-                    multiOn={props.multiOn}
-                    carried={isCarried}
-                    onClick={(e) => props.onEventClick(ev, e)}
-                    onToggle={() => props.onToggleDone(ev, isCarried)}
-                    onDelete={() => props.onDelete(ev)}
-                    onLinks={() => props.onOpenLinks(ev)}
-                    drag={props.drop ? { enabled: props.drop.dragEnabled, onEnd: props.drop.onDragEnd } : undefined}
-                  />
-                ) : (
-                  <EventChip
-                    key={`${space?.sid ?? ''}/${ev.id}`}
-                    ev={ev}
-                    space={space ?? undefined}
-                    day={date}
-                    today={today}
-                    labels={props.labelsOf(ev)}
-                    picked={false}
-                    multiOn={props.multiOn}
-                    carried={false}
-                    onClick={(e) => props.onEventClick(ev, e)}
-                    onToggle={() => props.onToggleDone(ev, false)}
-                    onDelete={() => {}}
-                    onLinks={() => props.onOpenLinks(ev)}
-                  />
-                ),
+              {undoneRows.map(row)}
+              {/* '▼ 완료 n ----' 줄 (P106 - 하루 일정 칸 P98과 같은 꼴) - 누르면 끝낸 일정을 접고 편다. 값은 날짜(칸마다 있는 단추 - 단추 대신 누르기 키는 걸 수 없다) */}
+              {doneRows.length > 0 && (
+                <button
+                  type="button"
+                  data-week-done-fold={date}
+                  data-week-done-folded={doneFolded ? '1' : '0'}
+                  data-week-done-count={doneRows.length}
+                  aria-expanded={!doneFolded}
+                  onClick={(e) => {
+                    stop(e);
+                    useEventDoneFold.setState({ folded: !doneFolded });
+                  }}
+                  title={doneFolded ? '끝낸 일정 펼치기' : '끝낸 일정 접기 (모든 요일·하루 화면 함께 - 이 기기에 기억)'}
+                  className="tap-area w-full flex items-center gap-1 pt-1 text-2xs font-bold text-slate-500 hover:text-slate-700 min-w-0 cursor-pointer select-none"
+                >
+                  <Glyph e={doneFolded ? '▶' : '▼'} />
+                  <span>완료</span>
+                  <span className="px-1.5 rounded-full bg-slate-100 text-slate-500 shrink-0">{doneRows.length}</span>
+                  <span className="flex-1 border-t border-dashed border-slate-200" />
+                </button>
               )}
+              {!doneFolded && doneRows.map(row)}
               {gcal.map((g) => (
                 <GcalLine key={gcalKey(g)} s={g} date={date} at="week" />
               ))}
