@@ -293,7 +293,7 @@ export default function DayLessons({ date }: { date: string }) {
               data-lessons-tool="classroom"
               {...shortcutTarget('classroom')}
               onClick={openClassroom}
-              title="교실 화면 - 교실 TV·전자칠판에 띄우는 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만)"
+              title="교실 화면 - 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만) · PC는 새 창으로 열려 다른 모니터(교실 TV)로 옮길 수 있습니다"
               aria-label="교실 화면"
               className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
             >

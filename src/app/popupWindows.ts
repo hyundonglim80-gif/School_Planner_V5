@@ -92,10 +92,27 @@ function readRects(): Record<string, Rect> {
 const okRect = (r: Rect | undefined): r is Rect =>
   !!r && [r.x, r.y, r.w, r.h].every((n) => typeof n === 'number' && Number.isFinite(n)) && r.w >= 200 && r.h >= 200;
 
-/** 새 팝업창 자리 - 남겨 둔 자리, 없으면 큰 창 오른쪽에 오른쪽 칸 폭으로(여럿이면 조금씩 비켜) */
-export function popupFeatures(id: string): string {
+/** 처음 여는 큰 팝업창의 크기 (📺 교실 화면 - 오른쪽 칸 폭으로는 판이 좁다) */
+export interface PopupSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * 새 팝업창 자리 - 남겨 둔 자리, 없으면 큰 창 오른쪽에 오른쪽 칸 폭으로(여럿이면 조금씩 비켜).
+ * size를 주면 남겨 둔 자리가 없을 때 그 크기로 큰 창 가운데에(화면보다 크면 화면만큼).
+ */
+export function popupFeatures(id: string, size?: PopupSize): string {
   const saved = readRects()[id];
   if (okRect(saved)) return `popup=yes,width=${Math.round(saved.w)},height=${Math.round(saved.h)},left=${Math.round(saved.x)},top=${Math.round(saved.y)}`;
+  if (size) {
+    const scr = window.screen as Screen & { availLeft?: number; availTop?: number };
+    const w = Math.round(Math.min(size.width, scr.availWidth || size.width));
+    const h = Math.round(Math.min(size.height, scr.availHeight || size.height));
+    const left = Math.max(scr.availLeft ?? 0, Math.round(window.screenX + ((window.outerWidth || w) - w) / 2));
+    const top = Math.max(scr.availTop ?? 0, Math.round(window.screenY + ((window.outerHeight || h) - h) / 2));
+    return `popup=yes,width=${w},height=${h},left=${left},top=${top}`;
+  }
   const shift = 28 * (opened.filter((p) => !p.win.closed).length % 8);
   const width = 528;
   const height = Math.max(480, (window.outerHeight || 800) - 80);
@@ -146,8 +163,9 @@ function post(win: Window | null | undefined, msg: BridgeMessage) {
 /**
  * 창을 팝업창으로 연다. 띄웠으면(이미 열린 팝업창을 앞으로 가져왔으면) true. 못 띄웠으면 false - 부르는 쪽이 이 창 안에 띄운다.
  * same = 창 목록의 '같은 창인가'(그 창 id의 sameAs). 누른 일(click·키) 안에서 불러야 브라우저가 막지 않는다.
+ * size = 처음(남겨 둔 자리가 없을 때) 여는 크기 - 주지 않으면 오른쪽 칸 폭(popupFeatures).
  */
-export function openPopupWindow(id: string, params: unknown, same: (p: unknown) => boolean): boolean {
+export function openPopupWindow(id: string, params: unknown, same: (p: unknown) => boolean, size?: PopupSize): boolean {
   for (let i = opened.length - 1; i >= 0; i--) if (opened[i].win.closed) opened.splice(i, 1);
   const live = opened.find((p) => p.id === id && same(p.params));
   if (live) {
@@ -160,7 +178,7 @@ export function openPopupWindow(id: string, params: unknown, same: (p: unknown) 
   if (act && !act.isActive) return false;
   let win: Window | null = null;
   try {
-    win = window.open('', popupName(id, params), popupFeatures(id));
+    win = window.open('', popupName(id, params), popupFeatures(id, size));
   } catch {
     win = null;
   }
