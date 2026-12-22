@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Timestamp } from 'firebase/firestore';
 import { resetHistoryForTest } from '../../app/history';
 import { setPopupStyle } from '../../app/layoutPrefs';
-import { anyWindowUnsaved } from '../../app/windows';
+import { anyWindowUnsaved, registerWindow, useWindows } from '../../app/windows';
 import { applyBase, resetMirrorStore, setStatus, trackColl } from '../../data/mirror/store';
 import { readDraft, resetDraftsForTest, wipeDrafts, writeDraft } from '../../data/drafts';
 import { useSession } from '../../data/session';
@@ -96,6 +96,9 @@ function Host({ initial, view }: { initial: NotePanelParams; view?: boolean }) {
 }
 
 const type = (text: string) => fireEvent.change(textInput(), { target: { value: text } });
+/** 이 칸이 연 창 (링크 추가 칸·연결 창 - 그리지는 않는다) */
+const openedWindows = () => useWindows.getState().windows.map((w) => ({ id: w.id, params: w.params }));
+for (const id of ['note', 'linker']) registerWindow({ id, title: id, icon: '', kind: 'side', load: async () => ({ default: () => null }) });
 const save = () => act(async () => fireEvent.click(q('[data-note-save]')));
 
 beforeEach(async () => {
@@ -107,6 +110,7 @@ beforeEach(async () => {
   setPopupStyle('side');
   written.batches = [];
   written.hold = null;
+  useWindows.setState({ windows: [] });
   close.mockReset();
   document.body.innerHTML = '';
   useSession.setState({ loading: false, user: { uid: 'me', email: 'me@x', displayName: '', photoURL: '' } });
@@ -462,12 +466,39 @@ describe('고치기', () => {
     expect(q('[data-note-panel]').getAttribute('data-note-panel')).toBe('new');
     expect(q('[data-toast]').textContent).toContain('메모 내용을 먼저 적어 주세요');
     expect(document.activeElement).toBe(textInput());
-    // 글을 적으면 먼저 저장하고(수정 칸이 된다) 연결 창으로
+    // 글을 적으면 먼저 저장하고(수정 칸이 된다) 그 메모에 이을 새 메모 칸으로 (P110)
     type('링크 걸 메모');
     await act(async () => fireEvent.click(q('[data-note-link-add]')));
     expect(close).not.toHaveBeenCalled();
     expect(written.batches.length).toBe(before + 1);
     expect(shown.params?.id).toBeTruthy();
+    expect(openedWindows()).toEqual([{ id: 'note', params: { sid: SID, date: null, linkTo: { sid: SID, id: shown.params!.id } } }]);
+  });
+
+  it('🔗 링크 추가로 연 새 메모 칸(P110) - 위 띠, 저장 = 메모 만들고 곧바로 잇기, 저장한 뒤에는 띠 없음', async () => {
+    seed();
+    render(<Host initial={{ sid: SID, date: null, linkTo: { sid: SID, id: 'n1' } }} />);
+    expect(q('[data-note-link-to]').dataset.noteLinkTo).toBe('n1');
+    expect(q('[data-note-link-to-name]').textContent).toContain('회의 기록');
+    type('이을 메모');
+    await save();
+    await act(async () => {});
+    const made = shown.params!.id!;
+    expect(lastOps().map((o) => o.at.id)).toEqual(['n1', made]);
+    expect(shown.params?.linkTo).toBeUndefined();
+    expect(document.querySelector('[data-note-link-to]')).toBeNull();
+  });
+
+  it('기존 것 고르기 📌 · 📝 · 🏫 = 연결 창을 그 탭으로 - 빈 칸은 닫고, 적은 것이 있으면 남긴다 (P110)', async () => {
+    seed();
+    render(<Host initial={{ sid: SID, date: null, linkTo: { sid: SID, id: 'n1' } }} />);
+    type('적던 글');
+    fireEvent.click(q('[data-note-link-pick="lesson"]'));
+    expect(close).not.toHaveBeenCalled();
+    type('');
+    fireEvent.click(q('[data-note-link-pick="event"]'));
+    expect(close).toHaveBeenCalled();
+    expect(openedWindows()).toEqual([{ id: 'linker', params: { sid: SID, id: 'n1', tab: 'event' } }]);
   });
 
   it('삭제 = 지운 표시, 지운 항목이면 안내만', async () => {

@@ -78,8 +78,12 @@ try {
   r.section('새 창 안에서 연 창 = 오른쪽 분할 칸 (P43)');
   // (이 창은 크기 흉내라 새 창을 넓히지 못한다 - 넓히기는 맨 끝 묶음 4)
   await popup.locator(sel('note-link-add')).click();
+  const splitNote = popup.locator(`#side-column ${sel('note-link-to')}`);
+  r.check(await waitFor(splitNote), '새 창에서 🔗 링크 추가 = 이을 새 메모 칸이 오른쪽 분할 칸에 (P110)');
+  await splitNote.locator(sel('note-link-pick', 'note')).click();
   const splitLinker = popup.locator(`#side-column ${sel('linker')}`);
-  r.check(await waitFor(splitLinker), '새 창에서 🔗 링크 추가 = 연결 창이 오른쪽 분할 칸에');
+  r.check(await waitFor(splitLinker), '기존 것 고르기 📝 = 연결 창이 분할 칸에');
+  r.check(await waitFor(async () => (await splitNote.count()) === 0), '빈 새 메모 칸은 닫혔다');
   r.check((await popup.locator(sel('popup-frame', 'center')).count()) === 0, '가운데 창이 아니다 (처음 칸을 가리지 않는다)');
   await popup.waitForTimeout(300);
   const fillBox = await popup.locator(sel('panel-frame', 'window')).boundingBox();
@@ -104,7 +108,7 @@ try {
 
   r.section('새 창 ESC = 분할 칸만 → 한 번 더 = 모두');
   await popup.locator(sel('note-link-add')).click();
-  r.check(await waitFor(splitLinker), '다시 🔗 = 분할 칸');
+  r.check(await waitFor(splitNote), '다시 🔗 = 분할 칸');
   await popup.keyboard.press('Escape');
   r.check(await waitFor(async () => (await popup.locator('#side-column > *').count()) === 0), 'ESC = 분할 칸만 닫힌다');
   r.check(!popup.isClosed() && (await popup.locator(sel('note-panel')).count()) === 1, '메모 칸 새 창은 남는다');
@@ -186,7 +190,11 @@ try {
   r.check(((await m.page.locator(sel('toast')).allTextContents()).join(' ')).includes('메모 내용을 먼저'), "'메모 내용을 먼저 적어 주세요' 안내");
   await m.page.locator(sel('note-text-input')).fill('점검모바일링크 메모');
   await m.page.locator(sel('note-link-add')).tap();
-  r.check(await waitFor(m.page.locator(sel('linker')), 8000), '적은 뒤 🔗 = 연결 창이 뜬다');
+  r.check(await waitFor(m.page.locator(sel('note-link-to')), 8000), '적은 뒤 🔗 = 이을 새 메모 칸이 뜬다 (P110)');
+  await m.page.locator(sel('note-link-pick', 'event')).tap();
+  r.check(await waitFor(m.page.locator(sel('linker')), 8000), '기존 것 고르기 📌 = 연결 창이 뜬다');
+  await m.page.waitForTimeout(700);
+  r.check((await m.page.locator(sel('linker')).count()) === 1, '빈 새 메모 칸이 닫히며 온 뒤로가기가 연결 창을 닫지 않는다');
   r.check((await m.page.locator(sel('note-panel', 'edit')).count()) === 1, '메모 칸은 저장되어 수정 칸으로 뒤에 남는다');
   const mSaved = await serverUntil(madeHere, (docs) => docs.some((d) => d.data().text === '점검모바일링크 메모'));
   r.check(mSaved.some((d) => d.data().text === '점검모바일링크 메모'), '서버에 저장');
@@ -216,7 +224,7 @@ try {
     r.check(await waitFor(async () => (await at()).w === 540, 3000), `새 창 540 · 1300 (${JSON.stringify(await at())})`);
     const before = await at();
     await rp.locator(sel('note-link-add')).click();
-    r.check(await waitFor(rp.locator(`#side-column ${sel('linker')}`)), '🔗 = 분할 칸');
+    r.check(await waitFor(rp.locator(`#side-column ${sel('note-link-to')}`)), '🔗 = 분할 칸');
     r.check(await waitFor(async () => (await at()).w === 1080, 5000), `새 창이 두 배로 넓어진다 (${before.w} → ${(await at()).w})`);
     r.check((await at()).x === 840, `오른쪽이 화면(1920)을 넘어 왼쪽으로 옮긴다 (1300 → ${(await at()).x})`);
     await rp.waitForTimeout(300);
@@ -236,7 +244,7 @@ try {
     const cb2 = await rp.locator('#side-column').boundingBox();
     r.check(cb2 && cb2.width > cb.width + 80, `경계선 끌기 = 분할 칸 폭 (${Math.round(cb.width)} → ${Math.round(cb2?.width)})`);
     r.check((await R.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--right-column-w'))) === bigW, '큰 창 오른쪽 칸 폭은 그대로');
-    await rp.locator(`#side-column ${sel('linker')}`).locator('xpath=ancestor::*[@data-side-slot]').locator(sel('close')).first().click();
+    await rp.locator(`#side-column ${sel('note-link-to')}`).locator('xpath=ancestor::*[@data-side-slot]').locator(sel('close')).first().click();
     r.check(await waitFor(async () => (await rp.locator('#side-column > *').count()) === 0), '분할 칸 ✕ = 분할 칸이 닫힌다');
     r.check(await waitFor(async () => (await at()).w === 540, 5000), `새 창은 처음 폭으로 (${(await at()).w})`);
     r.check((await at()).x === 1300, `제자리로 (${(await at()).x})`);

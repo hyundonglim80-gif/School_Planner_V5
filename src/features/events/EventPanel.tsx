@@ -51,7 +51,8 @@ import { editChanges, effectiveAttrs, eventTextClash, formOf, minutesBefore, new
 import { isGrouped, orderAfter } from './eventOps';
 import type { EventPanelParams } from './open';
 import { deliverLinkPick } from '../links/actions';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import QuickInputChips, { type QuickChip } from './QuickInputChips';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
@@ -313,14 +314,17 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   /** 저장한다. 저장했거나 저장할 것이 없으면 true */
   /** 처음 저장해 만든 일정 (🔗 링크 추가가 새 일정을 먼저 저장한 뒤 그 일정에 잇는다) */
   const savedId = useRef<string | null>(null);
-  /** 🔗 링크 추가 - 고치던 일정은 곧바로 연결 창, 새 일정은 먼저 저장하고(그 일정의 수정 칸이 된다) 연결 창 */
+  /**
+   * 🔗 링크 추가 - 고치던 일정은 곧바로 그 일정에 이을 새 메모 칸(P110 links/linkAdd - 칸 위 '기존 것 고르기' = 연결 창),
+   * 새 일정은 먼저 저장하고(그 일정의 수정 칸이 된다) 새 메모 칸
+   */
   const addLink = async () => {
     if (isEditing && params.id) {
-      openLinker({ sid, id: params.id });
+      openLinkAdd({ sid, id: params.id });
       return;
     }
     if (await save()) {
-      if (savedId.current) openLinker({ sid, id: savedId.current });
+      if (savedId.current) openLinkAdd({ sid, id: savedId.current });
     }
   };
 

@@ -70,6 +70,7 @@ const WINDOWS = [
   ['event-edit', ['event', { sid, date: DAY, id: 'insp_ax_e2' }]],
   ['note-view', ['note', { sid, date: DAY, id: 'insp_ax_n2' }]],
   ['note-edit', ['note', { sid, date: DAY, id: 'insp_ax_n2', edit: true }]],
+  ['note-link', ['note', { sid, date: DAY, linkTo: { sid, id: 'insp_ax_e2' } }]], // 🔗 링크 추가 = 이을 새 메모 칸 (P110)
   ['lesson', ['lesson', { sid, date: DAY, n: 2 }]],
   ['settings-view', ['settings', { tab: 'view' }]],
   ['settings-layout', ['settings', { tab: 'layout' }]],

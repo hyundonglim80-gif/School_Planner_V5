@@ -7,7 +7,8 @@ import { isCardCollapsed } from '../../domain/entryCollapse';
 import { labelPath } from '../../domain/labelTree';
 import { itemLabels, useLabelTree } from '../../data/select';
 import ModalShell, { ModalCloseButton } from '../../ui/ModalShell';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { useProgressNoteLinks } from '../links/useProgressLinks';
 import { reorderDragProps } from '../../ui/reorderDrag';
 import { deleteNote, moveNoteByDrag, moveNoteInList, setNoteDone, setNoteFavorite, toggleNoteCheckLine } from './actions';
@@ -89,7 +90,7 @@ export default function DayNotesWindow({ params, close, raise }: WindowProps<Day
                 onOpen={() => openNotePanel({ sid, date, id: item.id })}
                 onOpenLinks={() => openLinkViewer({ sid, id: item.id })}
                 moreLinks={progressLinks.get(item.id)?.length}
-                onAddLink={() => openLinker({ sid, id: item.id })}
+                onAddLink={() => openLinkAdd({ sid, id: item.id })}
                 onToggleDone={() => void setNoteDone(sid, item, !item.done).catch(quiet)}
                 onToggleFavorite={() => void setNoteFavorite(sid, item, !item.favorite).catch(quiet)}
                 onDelete={() => void deleteNote(sid, item).catch(quiet)}

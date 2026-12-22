@@ -19,8 +19,8 @@
 // - 쓰던 글은 2초 뒤 이 기기에 남긴다(data/drafts) - 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'.
 // - 🧑‍🎓 학생(P7-1 - studentIds '{classId}/{sid}'): 글 칸에서 '@이름'(초성·번호도) → 목록 → 고르면 '@김지'가 이름으로 바뀌고 학생 칩이 붙는다.
 //   '+ 학생 고르기'로도, 칩 ✕로 뺀다. 글에 적은 '@26040305'(학생 번호 - #219에 V4 '#'에서 바꿈)는 저장할 때 명렬표의 그 학생을 더한다(글은 그대로).
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { useUnsavedCheck, type WindowProps } from '../../app/windows';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { IN_POPUP, useUnsavedCheck, type WindowProps } from '../../app/windows';
 import { showErrorToast, showErrorToastOnce, showToast } from '../../app/toast';
 import { useShortcutTitle } from '../../app/keys';
 import { fileIcon, formatFileSize, isImageAttachment } from '../../domain/attachments';
@@ -46,6 +46,7 @@ import LinkPreviewCards from '../../ui/LinkPreviewCards';
 import PopoutButton from '../../ui/PopoutButton';
 import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
+import { WindowSlotContext } from '../../ui/popout';
 import LabelPicker from '../labels/LabelPicker';
 import { orderAfter } from '../events/eventOps';
 import { memoOrderBefore } from './noteOps';
@@ -55,8 +56,10 @@ import EventDoneChip from '../events/EventDoneChip';
 import { extractImageFiles, pastedTable, tablePastedText, uploadAttachments } from './attach';
 import TableEditor from './TableEditor';
 import { newEmptyTable } from '../../domain/tableEdit';
-import { deliverLinkPick } from '../links/actions';
-import { openLinker, openLinkViewer } from '../links/open';
+import { deliverLinkPick, deliverLinkTo } from '../links/actions';
+import { openLinker, openLinkViewer, type LinkerTab } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
+import LinkToBar from '../links/LinkToBar';
 import { hasContent, isKnownLabel, newNoteForm, noteEditedKeys, noteFormAfterSave, noteFormOf, noteTextClash, sameNoteForm, savePlanOf, type NoteForm } from './noteForm';
 import { EntryStudents, StudentMentionList, StudentTagRow } from './StudentTags';
 import CheckLinesOverlay, { CHECK_TEXT_CLASS } from './CheckLinesOverlay';
@@ -127,9 +130,9 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   const dayNotes = useItemsOn(anchorDate, 'note', sid);
   // 메모 화면 맨 앞 차례를 셀 때 메모 화면에서 옮긴 날짜 링크 메모도 본다 (#140)
   const memoList = useAllNotes(sid);
-  // 쓰던 글 보관 (이 기기 - data/drafts). 새 칸은 공간·자리, 고치는 칸은 항목마다. 고치던 항목의 완료·즐겨찾기는 칸의 것이 아니라 빼고 둔다
+  // 쓰던 글 보관 (이 기기 - data/drafts). 새 칸은 공간·자리(🔗 링크 추가 칸은 잇는 항목마다 - P110), 고치는 칸은 항목마다. 고치던 항목의 완료·즐겨찾기는 칸의 것이 아니라 빼고 둔다
   const draft = useDraft<NoteForm>(
-    `note:${sid}:${params.id ?? `new:${params.date || 'memo'}`}`,
+    `note:${sid}:${params.id ?? (params.linkTo ? `new:link:${params.linkTo.id}` : `new:${params.date || 'memo'}`)}`,
     isEditing ? { ...form, done: false, favorite: false } : form,
     !untouched,
   );
@@ -400,10 +403,13 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   // ─── 링크 (links/) ───
   /** 처음 저장해 만든 항목 (🔗 링크 추가가 새 항목을 먼저 저장한 뒤 그 항목에 잇는다) */
   const savedId = useRef<string | null>(null);
-  /** 🔗 링크 추가 - 고치던 항목은 곧바로 연결 창, 새 항목은 먼저 저장하고(그 항목의 수정 칸이 된다) 연결 창 */
+  /**
+   * 🔗 링크 추가 - 고치던 항목은 곧바로 그 항목에 이을 새 메모 칸(P110 links/linkAdd - 칸 위 '기존 것 고르기' = 연결 창),
+   * 새 항목은 먼저 저장하고(그 항목의 수정 칸이 된다) 새 메모 칸
+   */
   const addLink = async () => {
     if (isEditing && params.id) {
-      openLinker({ sid, id: params.id });
+      openLinkAdd({ sid, id: params.id });
       return;
     }
     // 빈 새 칸은 저장하면 닫힌다(만들 것이 없다) - 연결 창도 칸도 사라졌다(10-28 휴대폰 사용자 보고). 글부터 적게 한다
@@ -413,8 +419,19 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
       return;
     }
     if (await save()) {
-      if (savedId.current) openLinker({ sid, id: savedId.current });
+      if (savedId.current) openLinkAdd({ sid, id: savedId.current });
     }
+  };
+  /** 🔗 링크 추가 칸 위 기존 것 고르기 📌 일정 · 📝 메모 · 🏫 수업 - 그 항목의 연결 창을 그 탭으로. 아무것도 적지 않은 새 칸은 닫고 그 자리에 연결 창(P110) */
+  //   새 창(↗·창 위치 '팝업창')을 가득 채운 칸은 닫으면 그 새 창이 함께 닫힌다 - 연결 창이 또 다른 팝업창으로 열렸을 때만 닫는다(분할 칸에 섰으면 남긴다)
+  const fillsWindow = useContext(WindowSlotContext)?.fill ?? false;
+  const pickExisting = (tab: LinkerTab) => {
+    const at = params.linkTo;
+    if (!at) return;
+    const empty = !hasContent(form) && !penDirty && !uploading;
+    if (empty && !fillsWindow) close();
+    const opened = openLinker({ sid: at.sid, id: at.id, tab });
+    if (empty && fillsWindow && opened === IN_POPUP) close();
   };
 
   // ─── 저장 ───
@@ -458,7 +475,8 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
         const saved = await createNote(sid, toSave, tree, order, memoOrder);
         // 저장한 뒤에도 적은 것이 남고 그 항목의 수정 칸이 된다 (V4 사용자 결정). '#라벨#' 줄은 떼고 칩으로
         settleSaved(form, { ...toSave, text: saved.text, labelIds: saved.labelIds, newLabels: [] });
-        void deliverLinkPick(params.pickFor, saved.id);
+        // 🔗 링크 추가 칸(linkTo - P110)·연결 창 '+ 새 메모 만들어 연결'(쪽지) - 처음 저장하면 곧바로 잇는다
+        void (params.linkTo ? deliverLinkTo(params.linkTo, saved.id) : deliverLinkPick(params.pickFor, saved.id));
         savedId.current = saved.id;
         setParams({ sid, date: params.date, id: saved.id, edit: true });
       } else {
@@ -725,6 +743,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-6" data-scroll-lock>
+            {!isEditing && params.linkTo && <LinkToBar at={params.linkTo} onPickExisting={pickExisting} />}
             {draft.offer && <DraftOffer savedAt={draft.offer.savedAt} onRestore={restoreDraft} onDiscard={draft.discard} />}
             {sharedFiles.length > 0 && (
               <div data-note-shared-files={sharedFiles.length} className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">

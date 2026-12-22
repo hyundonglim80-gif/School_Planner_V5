@@ -1,29 +1,36 @@
 // 링크 창 열기 (V4 LinkerModal·LinkViewerModal 여는 길). 창 목록의 'linker'(🔗 링크 연결)·'links'(📑 연결된 항목).
-//   openLinker({ sid, id })        - 일정·기록·메모 칸의 '🔗 링크 추가' (그 항목에 잇는다)
+//   openLinker({ sid, id, tab })   - 🔗 링크 추가 새 메모 칸 위 📌 일정 · 📝 메모 · 🏫 수업 (그 항목에 잇는다 - 🔗 링크 추가 자체는 linkAdd.openLinkAdd, P110)
 //   openLinkViewer({ sid, id })    - 카드의 '🔗 n' (그 항목에 이은 것을 본다 - 같은 항목이면 그 탭)
 // '+ 새 00 만들어 연결': 연결 창이 쓰는 칸을 열 때 pickFor(쪽지)를 넘기고, 그 칸이 처음 저장하면 deliverLinkPick으로
 // 만든 항목 id를 연결 창에 돌려준다 - 연결 창은 그것을 담아 둔다(V4 handleCreated).
 import { getWindowDef, openWindow } from '../../app/windows';
 import { showToast } from '../../app/toast';
+import type { LinkKind } from './linkOps';
 
 export const LINKER = 'linker';
 export const LINK_VIEWER = 'links';
+
+/** 연결 창 탭 - 📌 일정 · 📝 메모 · 🏫 수업 · 📘 진도표 */
+export type LinkerTab = LinkKind | 'lesson' | 'progress';
 
 export interface LinkWindowParams {
   /** 항목이 있는 공간 */
   sid: string;
   /** 링크를 더하거나 볼 항목 */
   id: string;
+  /** 연결 창을 이 탭으로 연다 (🔗 링크 추가 새 메모 칸 위 📌 일정 · 📝 메모 · 🏫 수업 단추 - P110, 이미 열려 있어도 그 탭으로) */
+  tab?: LinkerTab;
 }
 
 export const sameLinkWindow = (a: LinkWindowParams, b: LinkWindowParams) => a.sid === b.sid && a.id === b.id;
 
-function openIf(id: string, params: LinkWindowParams) {
+/** 연 창의 key (팝업창으로 열었으면 IN_POPUP, 못 열었으면 undefined) */
+function openIf(id: string, params: LinkWindowParams): number | undefined {
   if (!getWindowDef(id)) {
     showToast('🚧 아직 V5로 옮기지 않은 기능입니다.');
-    return;
+    return undefined;
   }
-  openWindow(id, params);
+  return openWindow(id, params);
 }
 
 export const openLinker = (params: LinkWindowParams) => openIf(LINKER, params);

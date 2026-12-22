@@ -10,7 +10,8 @@ import { useDocs } from '../../data/select';
 import { usePersonalSpaceId } from '../../data/session';
 import { setProgressBump } from './actions';
 import { progressLinkId } from '../links/linkOps';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { openProgress } from './open';
 import { Glyph } from '../../ui/Icon';
 import { FLOAT_LINE } from '../../ui/cardTools';
@@ -150,7 +151,7 @@ export default function ProgressMarkLine({ mark, date, period, alwaysShowAction 
                 data-progress-link-add
                 onClick={(e) => {
                   e.stopPropagation();
-                  openLinker({ sid, id: progressLinkId(mark.planId, mark.row!) });
+                  openLinkAdd({ sid, id: progressLinkId(mark.planId, mark.row!) });
                 }}
                 className="shrink-0 px-1 py-0.5 rounded text-slate-500 hover:text-yellow-700 hover:bg-yellow-50"
                 title="이 차시에 메모 잇기 - 이 차시를 하는 모든 수업 칸과 그날 메모 칸에 보입니다"

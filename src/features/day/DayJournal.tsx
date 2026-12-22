@@ -25,7 +25,8 @@ import { reorderDragProps } from '../../ui/reorderDrag';
 import { deleteNote, moveNoteByDrag, moveNoteInList, setNoteDone, setNoteFavorite, toggleNoteCheckLine } from '../notes/actions';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import EntryCard from '../notes/EntryCard';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { useProgressNoteLinks } from '../links/useProgressLinks';
 import LabelFilterChips, { FILTER_HELP, FilterChip, FilterHint } from '../notes/LabelFilterChips';
 import { setJournalFilter, setJournalFilterOpen, useLabelFilters } from '../notes/labelFilter';
@@ -223,7 +224,7 @@ export default function DayJournal({ date, edgeRoom = false }: { date: YMD; /** 
                       onOpen={() => openView(item)}
                       onOpenLinks={() => sid && openLinkViewer({ sid, id: item.id })}
                       moreLinks={progressLinks.get(item.id)?.length}
-                      onAddLink={() => sid && openLinker({ sid, id: item.id })}
+                      onAddLink={() => sid && openLinkAdd({ sid, id: item.id })}
                       onToggleDone={() => sid && void setNoteDone(sid, item, !item.done).catch(quiet)}
                       onToggleFavorite={() => sid && void setNoteFavorite(sid, item, !item.favorite).catch(quiet)}
                       onDelete={() => sid && void deleteNote(sid, item).catch(quiet)}
