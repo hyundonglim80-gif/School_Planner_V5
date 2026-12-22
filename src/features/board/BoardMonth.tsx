@@ -6,8 +6,9 @@
 //   아래 목록 = 보는 달의 '달력' 일정(monthList - 하루짜리 + 걸친 기간, 날짜 차례). 줄을 누르면 그날 고르기 + 그 일정 칸, 라벨 칩 = 완료(기간은 전체 - 월간 막대와 같다).
 //   줄 바탕(P35): **오늘 일정 = 노랑**, **보는 주(요일 칸 일곱)의 일정 = 옅은 파랑**(달력의 보는 주 줄과 같은 빛깔), 고른 날의 일정 = 진한 테(바탕은 주·오늘에 쓴다 - monthList rowMark).
 //   구글 캘린더 일정(P36-4)도 날짜 차례로 섞는다(같은 날은 앱 것 먼저 - 점선 읽기 전용 줄, 누르면 그날 고르기 + 그 일정 창). 날 점에도 센다.
+//   줄이 많아 목록이 스크롤하면 오늘 일정이 목록 가운데쯤 오게 저절로 스크롤(P109 12-22 사용자 요청 - useCenterDay, 다른 달은 고른 날·없으면 맨 위, 목록을 만지면 그 달 동안은 그대로).
 //   겹친 공간 것은 공간 색 배경(P17-2) - 오늘·보는 주 줄이면 바탕은 그 표시, 공간은 테 색으로 남는다. 그 공간 칸에서 열고 그 공간에 완료. 둘째 줄 '일정'을 끄면 목록·점이 없다.
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { setDate, useNav } from '../../app/nav';
 import { useHolidayName } from '../../data/holidays';
 import { itemLabels, useDocs, useFirstLoading, useLabelTree, useOverlaySpaces } from '../../data/select';
@@ -23,7 +24,8 @@ import { doneAll, doneOnDay, type ItemDoc } from '../events/eventOps';
 import { useMulti } from '../events/multi';
 import { openEventPanel } from '../events/open';
 import { calendarEvents } from '../month/calendarEvents';
-import { gcalRowDateLabel, gcalRowMark, mergeMonthList, monthCalendarList, monthGcalList, rowDateLabel, rowMark, type MonthListRow } from './monthList';
+import { gcalRowDateLabel, gcalRowMark, listAnchorDay, mergeMonthList, monthCalendarList, monthGcalList, rowDateLabel, rowMark, type MonthListRow } from './monthList';
+import { useCenterDay } from './useCenterDay';
 import { useGcalShown } from '../gcal/gcalView';
 import { GcalBoardRow } from '../gcal/GcalItems';
 import { gcalKey } from '../../domain/gcalShow';
@@ -85,6 +87,9 @@ export default function BoardMonth({ date, week, fit, ym, onStep }: Props) {
   }, [dates, cal]);
   const rows = useMemo(() => monthCalendarList(cal, `${ym}-01`, monthEnd(y, m)), [cal, ym, y, m]);
   const entries = useMemo(() => mergeMonthList(rows, monthGcalList(cal, `${ym}-01`, monthEnd(y, m))), [rows, cal, ym, y, m]);
+  // 줄이 많아도 오늘 일정이 목록 가운데쯤 (P109) - 다른 달은 고른 날, 목록을 만지면 그 달 동안은 그대로
+  const listRef = useRef<HTMLDivElement>(null);
+  useCenterDay(listRef, fit && showEvents, listAnchorDay(ym, today, date), `${ym}|${today}|${showEvents}`, entries);
 
   // 겹친 일정은 그 공간에서 열고 끝낸다 (라벨도 그 공간 트리)
   const spaceOf = (ev: ItemDoc) => cal.spaceOf.get(ev);
@@ -168,7 +173,7 @@ export default function BoardMonth({ date, week, fit, ym, onStep }: Props) {
         />
       </div>
       {showEvents && (
-        <div data-board-month-list={rows.length} className={`border-t border-slate-100 pt-1.5 ${fit ? 'flex-1 min-h-16 overflow-y-auto overscroll-contain' : ''}`}>
+        <div ref={listRef} data-board-month-list={rows.length} className={`border-t border-slate-100 pt-1.5 ${fit ? 'flex-1 min-h-16 overflow-y-auto overscroll-contain' : ''}`}>
           {entries.length > 0 ? (
             <ul className="flex flex-col gap-1">
               {entries.map((entry) => {
@@ -177,7 +182,7 @@ export default function BoardMonth({ date, week, fit, ym, onStep }: Props) {
                   const gMark = gcalRowMark(gr, week, today);
                   const gHere = gr.endDate ? gr.g.first <= date && date <= gr.endDate : gr.day === date;
                   return (
-                    <li key={`gcal/${gcalKey(gr.g)}`}>
+                    <li key={`gcal/${gcalKey(gr.g)}`} data-board-month-day={gr.day}>
                       <GcalBoardRow s={gr.g} day={gr.day} dateLabel={gcalRowDateLabel(gr)} mark={gMark ? MARK_CLASS[gMark] : ''} selected={gHere} onPick={() => setDate(gr.day)} />
                     </li>
                   );
@@ -190,7 +195,7 @@ export default function BoardMonth({ date, week, fit, ym, onStep }: Props) {
                 const here = row.endDate ? row.ev.date! <= date && date <= row.endDate : row.day === date;
                 const mark = rowMark(row, week, today);
                 return (
-                  <li key={space ? `${space.sid}/${ev.id}` : ev.id}>
+                  <li key={space ? `${space.sid}/${ev.id}` : ev.id} data-board-month-day={row.day}>
                     <button
                       type="button"
                       data-board-month-item={ev.id}
