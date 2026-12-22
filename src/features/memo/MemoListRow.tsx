@@ -130,7 +130,7 @@ export default function MemoListRow(props: Props) {
         >
           {item.favorite ? '★' : '☆'}
         </button>
-        <span data-memo-row-text className={`flex-1 min-w-0 ${expanded ? 'break-words' : 'truncate'} text-sm ${done ? 'line-through text-slate-500' : 'text-slate-800'}`}>
+        <span data-memo-row-text className={`flex-1 min-w-0 ${expanded ? 'break-words' : 'truncate'} text-sm ${done ? 'text-slate-500' : 'text-slate-800'}`}>
           {/* 제목 = 첫 줄 굵게 (P35 - 첫 줄이 체크 줄이면 보통 글씨로 그 줄). ▶로 펴면 자르지 않는다 - 본문은 그 아래 줄부터라 긴 첫 줄이 숨지 않게 */}
           {heading.title ? (
             <strong data-memo-row-title className="font-extrabold">

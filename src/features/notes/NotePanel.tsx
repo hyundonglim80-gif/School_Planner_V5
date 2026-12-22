@@ -696,7 +696,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
               />
             )}
             {heading.title && (
-              <h4 data-note-view-title className={`text-base font-extrabold break-words ${done ? 'line-through text-slate-500' : 'text-slate-900'}`}>
+              <h4 data-note-view-title className={`text-base font-extrabold break-words ${done ? 'text-slate-500' : 'text-slate-900'}`}>
                 {heading.title}
               </h4>
             )}
