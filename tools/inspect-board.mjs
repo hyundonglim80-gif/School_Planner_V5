@@ -5,6 +5,7 @@
 //       작은 달력(월요일부터·보는 주·점) 날짜 누르기 · 달력 ◀▶ = 한 달씩(고른 날 그대로) · 그 달 '달력' 일정 목록(날짜 차례·기간 m/d~m/d·줄 누르기 = 그날 + 그 일정 칸·칩 = 완료) ·
 //       다음 달 일정은 없다 · 빈 달 · 주말 감추기 = 토·일 칸만 빈다
 //   1c) 목록 바탕(P35): 오늘(시계를 10/7로) 일정 = 'today' · 보는 주 = 'week' · 그 밖 = 없음, 바탕 셋이 다르다 · 고른 날 = 테 · ▶ 한 주 = 주 표시가 따라간다
+//   1d) 줄이 많으면 오늘 일정이 목록 가운데쯤(P109 - 시계를 10/20으로) · 휠·칩 누르기 뒤에는 튀지 않는다 · 다른 달 = 맨 위 · 돌아오면 다시 가운데
 //   2) 경계선 셋 끌기(왼쪽|오른쪽 · 수업|일정 · 위/메모) → 크기가 바뀌고 이 기기에 남는다 · 다시 열어도 그대로 · 두 번 누르면 기본
 //   3) 수정 칸을 열면 비율 그대로 접힌다(수업/일정 위아래) · ◀▶ 한 주
 //   4) '스크롤로 페이지 이동'을 켜도 칸 안 휠은 날짜를 넘기지 않는다
@@ -267,6 +268,62 @@ try {
     r.check(await waitFor(async () => (await markOf('insp_bd_period')) === 'week'), '▶ 한 주 = 그 주에 든 기간이 보는 주');
     r.check((await markOf('insp_bd_event')) === null && (await markOf('insp_bd_today')) === 'today', '지난 주 일정은 표시 없음 · 오늘 일정은 그대로 오늘');
     if (SHOTS) await T.page.screenshot({ path: `${SHOTS}/board-marks.png` });
+    r.check(T.errors.length === 0, `화면 오류 없음 ${T.errors.join(' | ')}`);
+    await T.page.close();
+  }
+
+  r.section('달력 일정 목록 - 줄이 많으면 오늘 일정이 목록 가운데쯤 (P109 12-22 사용자 요청)');
+  {
+    // 10월 날마다 하나 - 목록이 칸보다 길다. 오늘을 10/20으로
+    for (let d = 1; d <= 31; d++) {
+      const id = `insp_bd_many${d}`;
+      await setDoc(itemRef(id), { ...stamp, kind: 'event', date: `2026-10-${String(d).padStart(2, '0')}`, text: `점검한눈 많이 ${d}`, order: 'Zz5', carrying: true });
+      undo.add(() => deleteDoc(itemRef(id)));
+    }
+    const T = await newPage(browser);
+    await T.page.clock.setFixedTime(new Date('2026-10-20T10:00:00'));
+    await open(T.page, '#/board/2026-10-20');
+    const list = T.page.locator(`${sel('board-month', '2026-10')} ${sel('board-month-list')}`);
+    const todayRow = T.page.locator(sel('board-month-item', 'insp_bd_many20'));
+    r.check(await waitFor(todayRow, 10000), '오늘(10/20) 일정이 목록에');
+    // 오늘 줄 가운데가 목록 보이는 높이의 몇 % 자리인가 + 목록 scrollTop·길이
+    const where = () =>
+      T.page.evaluate(() => {
+        const l = document.querySelector('[data-board-month="2026-10"] [data-board-month-list]');
+        const e = document.querySelector('[data-board-month-item="insp_bd_many20"]');
+        if (!l || !e) return null;
+        const a = l.getBoundingClientRect();
+        const b = e.getBoundingClientRect();
+        return { at: Math.round(((b.top + b.bottom) / 2 - a.top) / a.height * 100), top: Math.round(l.scrollTop), scroll: l.scrollHeight, view: l.clientHeight };
+      });
+    const mid = (w) => !!w && w.at >= 30 && w.at <= 70;
+    r.check(await waitFor(async () => mid(await where()), 8000), `오늘 일정이 목록 가운데쯤 (${JSON.stringify(await where())})`);
+    const w1 = await where();
+    r.check(w1 && w1.scroll > w1.view + 100 && w1.top > 0, `목록이 칸보다 길고 저절로 내려가 있다 (${JSON.stringify(w1)})`);
+    if (SHOTS) await T.page.screenshot({ path: `${SHOTS}/board-list-today.png` });
+
+    // 만지면 그대로 - 휠로 맨 위로 올리고 맨 위 줄 칩(완료)을 눌러 줄이 바뀌어도 튀지 않는다
+    const lb = await list.boundingBox();
+    await T.page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+    await T.page.mouse.wheel(0, -3000);
+    r.check(await waitFor(async () => (await where())?.top === 0), `휠로 맨 위 (${JSON.stringify(await where())})`);
+    const chip = T.page.locator(sel('board-month-item-chip', 'insp_bd_many1'));
+    const doneOf = () => T.page.locator(sel('board-month-item', 'insp_bd_many1')).getAttribute('data-board-month-item-done');
+    await chip.click();
+    r.check(await waitFor(async () => (await doneOf()) === '1'), '맨 위 줄 칩 = 완료');
+    await T.page.waitForTimeout(800);
+    r.check((await where())?.top === 0, `줄이 바뀌어도 보던 자리 그대로 (${JSON.stringify(await where())})`);
+    await chip.click();
+    r.check(await waitFor(async () => (await doneOf()) === '0'), '다시 누르면 완료 풀림');
+
+    // 다른 달(고른 날이 그 달에 없다) = 맨 위 · 오늘이 든 달로 돌아오면 다시 가운데
+    await T.page.locator(sel('board-cal-prev')).click();
+    r.check(await waitFor(T.page.locator(sel('board-month', '2026-09'))), '◀ = 9월');
+    const top9 = () => T.page.evaluate(() => document.querySelector('[data-board-month="2026-09"] [data-board-month-list]')?.scrollTop ?? -1);
+    r.check((await top9()) === 0, `9월 목록은 맨 위 (${await top9()})`);
+    await T.page.locator(sel('board-cal-next')).click();
+    r.check(await waitFor(T.page.locator(sel('board-month', '2026-10'))), '▶ = 10월');
+    r.check(await waitFor(async () => mid(await where()), 5000), `10월로 돌아오면 다시 오늘이 가운데 (${JSON.stringify(await where())})`);
     r.check(T.errors.length === 0, `화면 오류 없음 ${T.errors.join(' | ')}`);
     await T.page.close();
   }

@@ -89,6 +89,44 @@ export function shiftMonth(ym: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * 목록을 맞출 날 (P109 12-22 사용자 요청 - 줄이 많으면 오늘 일정이 아래로 넘어가 안 보였다):
+ * 그 달에 오늘이 들면 오늘, 아니면 고른 날이 그 달이면 고른 날, 둘 다 아니면 없음(목록 맨 위).
+ */
+export function listAnchorDay(ym: string, today: string, date: string): string | null {
+  if (today.startsWith(`${ym}-`)) return today;
+  if (date.startsWith(`${ym}-`)) return date;
+  return null;
+}
+
+/** 목록 줄 자리 - day = 목록 자리 날(기간은 그 달 안 첫날), top·bottom = 목록 안 좌표(스크롤 0 기준) */
+export interface ListRowBox {
+  day: string;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * 맞출 날의 줄 묶음이 목록 가운데쯤 오는 scrollTop (P109). 그날 줄이 없으면 그날이 들 자리(다음 날 첫 줄 위 / 마지막 줄 아래)를 가운데.
+ * 묶음이 보이는 높이보다 크면 묶음 첫 줄을 맨 위에. 음수는 0 - 넘는 값은 브라우저가 끝으로 맞춘다.
+ */
+export function centerScrollTop(rows: readonly ListRowBox[], anchor: string, view: number): number {
+  if (!rows.length) return 0;
+  const first = rows.findIndex((r) => r.day >= anchor);
+  let at: number;
+  if (first < 0) at = rows[rows.length - 1].bottom;
+  else if (rows[first].day !== anchor) at = rows[first].top;
+  else {
+    let last = first;
+    while (last + 1 < rows.length && rows[last + 1].day === anchor) last++;
+    const top = rows[first].top;
+    const bottom = rows[last].bottom;
+    if (bottom - top >= view) return Math.max(0, Math.round(top));
+    at = (top + bottom) / 2;
+  }
+  return Math.max(0, Math.round(at - view / 2));
+}
+
 /** 'm/d' 또는 기간 'm/d~m/d' */
 export function rowDateLabel(row: MonthListRow): string {
   const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;

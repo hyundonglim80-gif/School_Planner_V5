@@ -5,7 +5,7 @@ import { labelTreeOf, type Docs } from '../../data/select';
 import { spaceTone } from '../../domain/spaceColor';
 import { calendarEvents } from '../month/calendarEvents';
 import { gcalShownList } from '../../domain/gcalShow';
-import { gcalRowDateLabel, gcalRowMark, mergeMonthList, monthCalendarList, monthGcalList, rowDateLabel, rowMark, shiftMonth } from './monthList';
+import { centerScrollTop, gcalRowDateLabel, gcalRowMark, listAnchorDay, mergeMonthList, monthCalendarList, monthGcalList, rowDateLabel, rowMark, shiftMonth } from './monthList';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {} }));
 
@@ -128,5 +128,43 @@ describe('구글 캘린더 일정 줄 (P36-4)', () => {
     expect(gcalRowMark(talk, week, '2026-11-20')).toBe('week');
     expect(gcalRowMark(trip, week, '2026-10-31')).toBe('today');
     expect(gcalRowMark(trip, week, '2026-11-20')).toBeNull();
+  });
+});
+
+describe('오늘 일정이 목록 가운데쯤 (P109)', () => {
+  it('맞출 날 - 그 달에 오늘이 들면 오늘, 아니면 고른 날이 그 달이면 고른 날, 둘 다 아니면 없음', () => {
+    expect(listAnchorDay('2026-12', '2026-12-22', '2026-12-05')).toBe('2026-12-22');
+    expect(listAnchorDay('2027-01', '2026-12-22', '2027-01-15')).toBe('2027-01-15');
+    expect(listAnchorDay('2027-02', '2026-12-22', '2027-01-15')).toBeNull();
+    // 'YYYY-MM'이 같은 앞글자여도 다른 달은 아니다
+    expect(listAnchorDay('2026-1', '2026-12-22', '2026-12-22')).toBeNull();
+  });
+
+  // 줄 하나 = 30px, 틈 없이 - 날짜를 차례로
+  const boxes = (days: string[]) => days.map((day, i) => ({ day, top: i * 30, bottom: i * 30 + 30 }));
+  const days = ['2026-12-01', '2026-12-03', '2026-12-08', '2026-12-10', '2026-12-15', '2026-12-22', '2026-12-22', '2026-12-24', '2026-12-28', '2026-12-30'];
+
+  it('그날 줄 묶음의 가운데를 목록 가운데에', () => {
+    // 12/22 두 줄 = 150~210, 가운데 180 - 보이는 높이 120이면 120
+    expect(centerScrollTop(boxes(days), '2026-12-22', 120)).toBe(120);
+  });
+
+  it('위쪽이면 0보다 작게 가지 않는다', () => {
+    expect(centerScrollTop(boxes(days), '2026-12-01', 120)).toBe(0);
+  });
+
+  it('그날 줄이 없으면 그날이 들 자리(다음 날 첫 줄 위)를 가운데에', () => {
+    // 12/20 → 12/22 첫 줄 위 150
+    expect(centerScrollTop(boxes(days), '2026-12-20', 100)).toBe(100);
+    // 끝보다 뒤 → 마지막 줄 아래 300
+    expect(centerScrollTop(boxes(days), '2026-12-31', 100)).toBe(250);
+  });
+
+  it('그날 줄이 보이는 높이보다 많으면 그날 첫 줄을 맨 위에', () => {
+    expect(centerScrollTop(boxes(days), '2026-12-22', 50)).toBe(150);
+  });
+
+  it('줄이 없으면 0', () => {
+    expect(centerScrollTop([], '2026-12-22', 100)).toBe(0);
   });
 });
