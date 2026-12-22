@@ -36,7 +36,8 @@ import { useCurrentSpaceId, usePersonalSpaceId } from '../../data/session';
 import { useClock } from '../../ui/useClock';
 import { useToday } from '../../ui/useToday';
 import { lessonLinkId } from '../links/linkOps';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { useClassBell } from '../bell/bell';
 import DayMeals from '../school/DayMeals';
 import ProgressMarkLine from '../progress/ProgressMarkLine';
@@ -401,7 +402,7 @@ export default function DayLessons({ date }: { date: string }) {
               ...(sid && !evalCount ? [['evaluation', '📊', '+ 새 조사표', openEval] as const] : []),
               ...(lessonClass && pastEvalCount > 0 ? [['pastEvals', '📊', `작성한 조사표 ${pastEvalCount}`, openPastEvals] as const] : []),
               ...(lessonClass ? [['photos', '📷', '학생 사진', openPhotos] as const] : []),
-              ['link', '🔗', '링크', () => sid && openLinker({ sid, id })] as const,
+              ['link', '🔗', '링크', () => sid && openLinkAdd({ sid, id })] as const,
             ];
 
             const isNow = nowState?.kind === 'during' && nowState.period === n;
@@ -681,7 +682,7 @@ export default function DayLessons({ date }: { date: string }) {
                           data-lesson-link={n}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (sid) openLinker({ sid, id });
+                            if (sid) openLinkAdd({ sid, id });
                           }}
                           className={TOOL_BTN}
                           title="링크 추가"

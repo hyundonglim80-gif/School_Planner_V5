@@ -684,9 +684,12 @@ try {
     await q(sel('event-card', 'insp_man_e1')).locator(sel('event-text')).click();
     await has(sel('event-panel', 'edit'));
     await q(sel('event-link-add')).click();
-    r.check(await has(sel('linker')), '🔗 링크 추가 → 새 데이터 연결하기');
+    r.check(await has(sel('note-link-to', 'insp_man_e1')), '🔗 링크 추가 → 이을 새 메모 칸 (저장하면 이어집니다)');
+    r.check((await count(sel('note-link-pick'))) === 3, '기존 것 고르기 - 일정·메모·수업');
+    await q(sel('note-link-pick', 'note')).click();
+    r.check(await has(sel('linker')), '📝 메모 → 새 데이터 연결하기');
     r.check((await count(sel('linker-tab'))) === 3 && (await count(sel('linker-tab', 'note'))) === 1 && (await count(sel('linker-save'))) === 1, '탭(일정·메모·수업)·연결 저장');
-    r.check((await q(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '일정에서 열면 📝 메모 탭이 먼저 (#90)');
+    r.check((await q(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '누른 단추의 탭(📝 메모)으로');
   });
 
   await topic('link-viewer', async () => {

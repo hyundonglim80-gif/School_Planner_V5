@@ -21,7 +21,7 @@ import {
   type LessonEnd,
   type ProgressEnd,
 } from './linkOps';
-import { linkPickOf } from './open';
+import { linkPickOf, type LinkPickListener, type LinkWindowParams } from './open';
 
 /**
  * '+ 새 00 만들어 연결'로 연 쓰는 칸이 처음 저장했다 - 쪽지의 잇는 쪽(항목·수업·진도 차시)과 곧바로 잇는다(P28-1 사용자 요청 -
@@ -31,7 +31,18 @@ import { linkPickOf } from './open';
 export async function deliverLinkPick(token: string | undefined, madeId: string): Promise<boolean> {
   const pick = linkPickOf(token);
   if (!pick) return false;
-  const { sid, id } = pick;
+  // 연결 창이 그새 닫혔으면 onPick은 비어 있다 - 부를 때 읽는다
+  return deliverLinkTo(pick, madeId, (made, ok) => pick.onPick?.(made, ok));
+}
+
+/**
+ * 새로 만든 항목(madeId)을 잇는 쪽(at - 항목·수업 'lesson:날짜:교시'·진도 차시 'progress:진도:행')에 곧바로 잇는다.
+ * 🔗 링크 추가로 연 새 메모 칸(P110 links/linkAdd - notes/open linkTo)과 위 쪽지가 함께 쓴다. 던지지 않는다(새 항목은 이미 저장됐다).
+ * onPick = 연결 창에 알리기(쪽지만)
+ */
+export async function deliverLinkTo(at: LinkWindowParams | undefined, madeId: string, onPick?: LinkPickListener): Promise<boolean> {
+  if (!at) return false;
+  const { sid, id } = at;
   const items = docsNow('items', sid);
   // 방금 만든 항목은 이 기기 사본에 이미 있다(저장 도우미가 먼저 적는다). 없으면 id만으로 - 링크 칸은 비어 있다
   const made: ItemDoc = items[madeId] ?? ({ id: madeId } as ItemDoc);
@@ -41,18 +52,18 @@ export async function deliverLinkPick(token: string | undefined, madeId: string)
   const ops = lesson ? lessonLinkOps(sid, lesson, [made]) : progress ? progressLinkOps(sid, progress, [made]) : source ? linkOps(sid, source, [made]) : null;
   if (!ops) {
     showErrorToast('연결할 항목을 찾지 못했습니다. 그 사이 지워졌을 수 있습니다. 새 항목은 저장됐습니다.');
-    pick.onPick?.(madeId, false);
+    onPick?.(madeId, false);
     return false;
   }
   try {
     const undo = ops.length > 0 ? await batch(ops, { fail: '연결을 저장하지 못했습니다. 새 항목은 저장됐습니다.' }) : null;
-    const more = pick.onPick?.(madeId, true) ?? '';
+    const more = onPick?.(madeId, true) ?? '';
     const what = made.kind && linkKindOf(made) === 'event' ? `${LINK_KIND_NAME.event}을` : `${LINK_KIND_NAME.note}를`;
     if (undo) recordUndo(sid, `🔗 새 ${what} 저장하고 연결했습니다.${more}`, undo, { what: '링크 연결' });
     return true;
   } catch {
     // 안내는 저장 도우미가 했다 - 연결 창이 있으면 담아 둔다('연결 저장'으로 다시)
-    pick.onPick?.(madeId, false);
+    onPick?.(madeId, false);
     return false;
   }
 }

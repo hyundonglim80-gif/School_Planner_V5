@@ -180,10 +180,15 @@ try {
   r.section('차시에 메모 잇기 (P10-4)');
   await setDoc(A.ref('items', 'insp_pgn'), { kind: 'note', date: null, text: '점검진도 비유 활동지', labelIds: [], order: 'Zz9', authorId: uid, ...tracked });
   undo.add(() => deleteDoc(A.ref('items', 'insp_pgn')));
-  // 행을 지운 채(고치던 것) 🔗 = 먼저 저장 → 그 차시의 연결 창 (2행 = 2차시 '비유 표현')
+  // 행을 지운 채(고치던 것) 🔗 = 먼저 저장 → 그 차시에 이을 새 메모 칸(P110) → 기존 것 고르기 📝 = 연결 창 (2행 = 2차시 '비유 표현')
   await page.locator(sel('progress-row-link', 1)).click();
+  const linkTo = page.locator(sel('note-link-to', `progress:${planId}:1`));
+  r.check(await waitFor(linkTo, 8000), '🔗 = 그 차시에 이을 새 메모 칸');
+  r.check((await linkTo.textContent()).includes('비유 표현'), '무엇에 잇는지 = 그 차시');
+  r.check((await linkTo.locator(sel('note-link-pick')).evaluateAll((els) => els.map((e) => e.dataset.noteLinkPick).join(','))) === 'note', '기존 것 고르기 = 메모만');
+  await linkTo.locator(sel('note-link-pick', 'note')).click();
   const linker = page.locator(sel('linker', `progress:${planId}:1`));
-  r.check(await waitFor(linker, 8000), '🔗 = 그 차시의 연결 창');
+  r.check(await waitFor(linker, 8000), '📝 메모 = 그 차시의 연결 창');
   r.check((await serverUntil(() => read(A.ref('progress', planId)), (d) => d?.lessons?.length === 3))?.lessons?.length === 3, '고치던 것(행 지우기)은 먼저 저장');
   r.check((await linker.locator(sel('linker-tab')).evaluateAll((els) => els.map((e) => e.dataset.linkerTab).join(','))) === 'note', '차시에서 열면 메모 탭만');
   await linker.locator(sel('linker-keyword')).fill('점검진도');

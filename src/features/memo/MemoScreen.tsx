@@ -33,7 +33,8 @@ import { resetPaneWidthOf } from '../../app/resetTargets';
 import WidthHandle from '../../ui/WidthHandle';
 import { useMemoView } from './memoView';
 import type { MemoSortKey } from './memoSort';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { useProgressNoteLinks } from '../links/useProgressLinks';
 import LabelFilterChips, { FILTER_HELP, FilterChip, FilterHint } from '../notes/LabelFilterChips';
 import { setMemoFilter, useLabelFilters, type MemoFilter } from '../notes/labelFilter';
@@ -271,7 +272,7 @@ export default function MemoScreen() {
                   onOpen={() => sid && openNotePanel({ sid, date: dates[0] ?? null, id: m.id })}
                   onOpenLinks={() => sid && openLinkViewer({ sid, id: m.id })}
                   moreLinks={progressLinks.get(m.id)?.length}
-                  onAddLink={() => sid && openLinker({ sid, id: m.id })}
+                  onAddLink={() => sid && openLinkAdd({ sid, id: m.id })}
                   onToggleDone={() => sid && void setNoteDone(sid, m, !m.done).catch(quiet)}
                   onToggleFavorite={() => sid && void setNoteFavorite(sid, m, !m.favorite).catch(quiet)}
                   onDelete={() => sid && void deleteNote(sid, m).catch(quiet)}

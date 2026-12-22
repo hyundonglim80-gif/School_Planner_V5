@@ -69,7 +69,8 @@ import {
 } from './progressDraft';
 import { useProgressPlans } from './useProgress';
 import { progressLinkId } from '../links/linkOps';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
 import { BTN_MAIN, BTN_SUB, PICK_ON } from '../../ui/buttons';
@@ -482,7 +483,7 @@ export default function ProgressWindow({ params, close, raise }: WindowProps<Pro
     const lessonsEdited = !savedDoc || !base || editedParts(base, draft).has('lessons');
     const index = !lessonsEdited && row._from !== undefined ? row._from : draft.lessons.slice(0, r).filter(hasText).length;
     if ((dirty || !savedDoc) && !(await handleSave())) return;
-    openLinker({ sid, id: progressLinkId(draft.id, index) });
+    openLinkAdd({ sid, id: progressLinkId(draft.id, index) });
   };
 
   const handleDelete = async () => {

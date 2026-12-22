@@ -68,6 +68,7 @@ const WINDOWS = [
   ['note-view', ['note', { sid, date: DAY, id: 'insp_ov_n2' }]],
   ['note-edit', ['note', { sid, date: DAY, id: 'insp_ov_n2', edit: true }]],
   ['note-new', ['note', { sid, date: DAY }]],
+  ['note-link', ['note', { sid, date: DAY, linkTo: { sid, id: 'insp_ov_e2' } }]], // 🔗 링크 추가 = 이을 새 메모 칸 (P110)
   ['lesson', ['lesson', { sid, date: DAY, n: 2 }]],
   ['dayNotes', ['dayNotes', { sid, date: DAY }]],
   ['links', ['links', { sid, id: 'insp_ov_n1' }]],
@@ -467,7 +468,7 @@ const EXTRA = {
     let [w, h] = await pop.evaluate(() => [innerWidth, innerHeight]);
     await measure(pop, `${set.name}/popout(${w}×${h})`, { width: w, height: h, mobile: false });
     await pop.locator(sel('note-link-add')).click();
-    await waitFor(pop.locator(`#side-column ${sel('linker')}`), 8000);
+    await waitFor(pop.locator(`#side-column ${sel('note-link-to')}`), 8000);
     await pop.waitForTimeout(800);
     [w, h] = await pop.evaluate(() => [innerWidth, innerHeight]);
     await measure(pop, `${name}(${w}×${h})`, { width: w, height: h, mobile: false });

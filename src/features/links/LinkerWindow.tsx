@@ -1,4 +1,5 @@
 // 🔗 링크 연결 창 (V4 components/LinkerModal.tsx). 창 'linker' = { sid, id } - 그 항목(또는 수업 'lesson:날짜:교시', 진도 차시 'progress:진도:행')에 잇는다.
+//   🔗 링크 추가는 이을 새 메모 칸이 먼저이고(P110 links/linkAdd), 이 창은 그 칸 위 📌 일정 · 📝 메모 · 🏫 수업 단추가 그 탭(params.tab)으로 연다.
 //   진도 차시에서 열면 📝 메모 탭만 - 진도 쪽 그 행에만 적는다(P10-4 ■2).
 //   - 탭 📌 일정 · 📝 메모 · 🏫 수업(P6-1 - 계산한 수업 칸 가운데 과목·비고가 있는 것, 항목에서 열 때만) · 📘 진도표(P11-1 - 메모에서 열 때만,
 //     조회 범위 = 그 차시를 하는 날(수업 칸에 겹친 진도를 뒤집어 계산), 라벨 칩 대신 진도 칩. 저장은 진도 쪽 그 행에만 - 진도 창에서 메모를 잇는 것과 같다).
@@ -35,14 +36,12 @@ import {
   progressEndOf,
   progressLinksByNote,
   type LessonEnd,
-  type LinkKind,
   type ProgressEnd,
 } from './linkOps';
-import { listenLinkPick, type LinkWindowParams } from './open';
+import { listenLinkPick, type LinkerTab, type LinkWindowParams } from './open';
 import { Glyph } from '../../ui/Icon';
 import { BTN_MAIN, BTN_SUB, PICK_ON } from '../../ui/buttons';
 
-type LinkerTab = LinkKind | 'lesson' | 'progress';
 const ITEM_TABS: LinkerTab[] = ['event', 'note'];
 const PER_PAGE = 6;
 
@@ -65,8 +64,10 @@ export default function LinkerWindow({ params, close, raise }: WindowProps<LinkW
   const fromNote = !!source && linkKindOf(source) === 'note';
   const tabs: LinkerTab[] = fromProgress ? ['note'] : lessonEnd ? ITEM_TABS : [...ITEM_TABS, 'lesson', ...(fromNote ? (['progress'] as const) : [])];
 
-  // 일정·수업·진도에서 열면 📝 메모 탭이 먼저(#90 · P91-2 - 수업 비고 칸을 없애 준비물·할 것은 이은 메모로 적는다)
-  const [tab, setTab] = useState<LinkerTab>(fromProgress || lessonEnd || (source && !fromNote) ? 'note' : 'event');
+  // 일정·수업·진도에서 열면 📝 메모 탭이 먼저(#90 · P91-2 - 수업 비고 칸을 없애 준비물·할 것은 이은 메모로 적는다).
+  //   params.tab = 🔗 링크 추가 새 메모 칸 위 📌 일정 · 📝 메모 · 🏫 수업 단추가 고른 탭(P110) - 이미 열린 창이면 다시 열 때 그 탭으로
+  const firstTab: LinkerTab = params.tab && tabs.includes(params.tab) ? params.tab : fromProgress || lessonEnd || (source && !fromNote) ? 'note' : 'event';
+  const [tab, setTab] = useState<LinkerTab>(firstTab);
   const [rangeKey, setRangeKey] = useState<RangeKey>('1week');
   const [custom, setCustom] = useState({ start: center, end: center });
   const [labelIds, setLabelIds] = useState<string[]>([]);
@@ -75,6 +76,16 @@ export default function LinkerWindow({ params, close, raise }: WindowProps<LinkW
   /** 🛒 담은 것 (항목 id, 담은 차례) */
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // 다시 연 창이 다른 탭을 고르면 그 탭으로 (그리는 중에 맞춘다 - effect로 미루지 않는다)
+  const [seenParams, setSeenParams] = useState(params);
+  if (seenParams !== params) {
+    setSeenParams(params);
+    if (params.tab && tabs.includes(params.tab) && params.tab !== tab) {
+      setTab(params.tab);
+      setPage(1);
+      setLabelIds([]);
+    }
+  }
 
   // '+ 새 00 만들어 연결' - 쓰는 칸이 처음 저장하면 곧바로 잇고(links/actions deliverLinkPick) 여기에 알린다 (쪽지 = pickToken, P28-1).
   //   🛒에 담아 둔 다른 것이 없으면 할 일이 끝났다 - 창을 닫는다(연결 저장과 같다). 있으면 그대로 두고 안내에 붙인다.

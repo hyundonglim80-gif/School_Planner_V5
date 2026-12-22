@@ -25,7 +25,8 @@ import PopoutButton from '../../ui/PopoutButton';
 import WindowHelpButton from '../../ui/WindowHelpButton';
 import SidePanelFrame from '../../ui/SidePanelFrame';
 import { lessonLinkId } from '../links/linkOps';
-import { openLinker, openLinkViewer } from '../links/open';
+import { openLinkViewer } from '../links/open';
+import { openLinkAdd } from '../links/linkAdd';
 import ProgressMarkLine, { ProgressCreateButton } from '../progress/ProgressMarkLine';
 import { useProgressMarks } from '../progress/useProgress';
 import { clearLesson, saveLesson } from './actions';
@@ -168,7 +169,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4" data-scroll-lock>
           <div className="flex flex-wrap gap-2 pb-4 border-b border-slate-100">
-            <button type="button" data-lesson-panel-link onClick={() => openLinker({ sid, id })} className={toolClass}>
+            <button type="button" data-lesson-panel-link onClick={() => openLinkAdd({ sid, id })} className={toolClass}>
               <Glyph e="🔗" /> 링크 추가
             </button>
             {linkCount > 0 && (

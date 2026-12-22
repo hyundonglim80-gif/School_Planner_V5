@@ -423,10 +423,15 @@ try {
   await go('#/day/2026-10-12');
   await lessonCard(1).hover();
   await page.locator(sel('lesson-link', 1)).click();
-  r.check(await waitFor(page.locator(sel('linker', 'lesson:2026-10-12:1'))), '🔗 = 링크 연결 창 (수업에서)');
+  const lessonLinkTo = page.locator(sel('note-link-to', 'lesson:2026-10-12:1'));
+  r.check(await waitFor(lessonLinkTo, 8000), '🔗 = 그 수업에 이을 새 메모 칸 (P110)');
+  r.check((await page.locator(sel('note-panel', 'new')).getAttribute('data-note-dates')) === '2026-10-12', '새 메모에 그 수업 날짜');
+  r.check((await lessonLinkTo.textContent()).includes('1교시 도덕'), '무엇에 잇는지 = 그 교시 과목');
+  r.check((await lessonLinkTo.locator(sel('note-link-pick')).evaluateAll((els) => els.map((e) => e.dataset.noteLinkPick).join(','))) === 'event,note', '기존 것 고르기 = 일정·메모 (수업은 없다)');
+  await lessonLinkTo.locator(sel('note-link-pick', 'event')).click();
+  r.check(await waitFor(page.locator(sel('linker', 'lesson:2026-10-12:1'))), '📌 일정 = 링크 연결 창 (수업에서)');
   r.check(!(await page.locator(sel('linker-tab', 'lesson')).count()), '수업에서 열면 수업 탭은 없다');
-  r.check((await page.locator(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '수업에서 열면 📝 메모 탭이 먼저 (P91-2)');
-  await page.locator(sel('linker-tab', 'event')).click();
+  r.check((await page.locator(sel('linker-tab', 'event')).getAttribute('aria-pressed')) === 'true', '누른 단추의 탭(일정)으로');
   await page.locator(sel('linker-item', 'insp_le1')).click();
   await page.locator(sel('linker-save')).click();
   const linkedDay = await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['1']?.linkIds?.includes('insp_le1'));
@@ -448,9 +453,9 @@ try {
   // 일정 글을 누르면 수정 칸 (카드 ✏️는 #200에 뺐다)
   await page.locator(`${sel('event-card', 'insp_le1')} ${sel('event-text')}`).click();
   await page.locator(sel('event-link-add')).click({ timeout: 5000 }).catch(() => {});
+  await page.locator(sel('note-link-pick', 'lesson')).click({ timeout: 8000 }).catch(() => {});
   const linkerOpen = await waitFor(page.locator(sel('linker', 'insp_le1')), 3000);
   if (linkerOpen) {
-    await page.locator(sel('linker-tab', 'lesson')).click();
     r.check(await waitFor(page.locator(sel('linker-item', 'lesson:2026-10-12:2'))), '🏫 수업 탭 = 계산한 수업 칸 (10/12 2교시)');
     await page.locator(sel('linker-item', 'lesson:2026-10-12:2')).click();
     await page.locator(sel('linker-save')).click();
@@ -564,15 +569,11 @@ try {
   const d3 = await serverUntil(() => read(B.ref('lessonDays', '2026-10-12')), (d) => d?.periods?.['3']?.subject === '5-2 과학');
   r.check(d3?.periods?.['3']?.subject === '5-2 과학', "저장 = 칸 글자 하나 '5-2 과학'");
   await ed3.locator(sel('lesson-panel-close')).click();
-  // 수업에 메모 잇기 (P91-2 - 비고 대신): 🔗 → 📝 메모 탭이 먼저 → + 새 메모 만들어 연결 → 처음 저장하면 곧바로 양쪽에
+  // 수업에 메모 잇기 (P91-2 - 비고 대신): 🔗 = 그 수업에 이을 새 메모 칸(P110) → 처음 저장하면 곧바로 양쪽에
   await card3(3).hover();
   await p3.locator(sel('lesson-link', 3)).click();
-  const lk3 = p3.locator(sel('linker', 'lesson:2026-10-12:3'));
-  r.check(await waitFor(lk3, 8000), '🔗 = 링크 연결 창 (수업에서)');
-  r.check((await lk3.locator(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '📝 메모 탭이 먼저');
-  await lk3.locator(sel('linker-new', 'note')).click();
   const np3 = p3.locator(sel('note-panel', 'new'));
-  r.check(await waitFor(np3, 8000), '+ 새 메모 만들어 연결 = 새 메모 칸');
+  r.check(await waitFor(np3.locator(sel('note-link-to', 'lesson:2026-10-12:3')), 8000), '🔗 = 그 수업에 이을 새 메모 칸');
   await waitFor(() => np3.locator(sel('note-text-input')).evaluate((el) => el === document.activeElement));
   await p3.keyboard.type('실험 못 끝냄');
   await p3.keyboard.press('Enter');
