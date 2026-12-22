@@ -33,3 +33,13 @@ describe('EntryBody 제목 줄 빼기 (P35)', () => {
     expect(container.querySelectorAll('[data-check-line]')).toHaveLength(2);
   });
 });
+
+describe('끝낸 메모 글 (12-21 사용자 - 줄긋기 걷음)', () => {
+  it('흐린 글만 - 줄을 긋지 않는다', () => {
+    const item = { ...note('회의 준비\n자료 복사'), done: true } as ItemDoc;
+    const { container } = render(<EntryBody item={item} onToggleCheckLine={vi.fn()} skipLine={0} />);
+    const cls = container.querySelector('[data-entry-text]')?.className ?? '';
+    expect(cls).toContain('text-slate-500');
+    expect(cls).not.toContain('line-through');
+  });
+});

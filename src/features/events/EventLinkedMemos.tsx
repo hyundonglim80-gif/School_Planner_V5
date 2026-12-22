@@ -82,7 +82,7 @@ function MemoCard({ sid, item }: { sid: string; item: Stored<'items'> }) {
         className="w-full text-left flex items-start gap-1.5 text-sm font-bold text-slate-800 hover:text-primary transition-colors cursor-pointer"
       >
         <Glyph e="📝" className="shrink-0 mt-0.5" />
-        <span className={`min-w-0 flex-1 break-words ${item.done ? 'line-through' : ''}`}>{head.title || '메모'}</span>
+        <span className="min-w-0 flex-1 break-words">{head.title || '메모'}</span>
       </button>
       {body.trim() && (
         <div

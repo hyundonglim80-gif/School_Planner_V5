@@ -79,6 +79,8 @@ try {
   r.check(await waitFor(async () => (await card('insp_nt1').getAttribute('data-entry-done')) === '1', 2000), '라벨 칩 누르면 곧바로 완료로 보인다');
   const done = await serverUntil(() => read('insp_nt1'), (d) => d?.done === true);
   r.check(done?.done === true && typeof done.doneAt === 'number', '서버: done·doneAt');
+  const doneDeco = await card('insp_nt1').locator(sel('entry-title')).evaluate((el) => getComputedStyle(el).textDecorationLine);
+  r.check(doneDeco === 'none', `끝낸 메모 제목에 줄긋기 없음 - 흐린 글만 (12-21) (${doneDeco})`);
   let after = await serverUntil(stamps, (s) => changed(before, s).length > 0);
   r.check(JSON.stringify(changed(before, after)) === JSON.stringify(['insp_nt1']), `바뀐 문서는 그 기록 하나 (${changed(before, after).join(',')})`);
   await card('insp_nt1').locator(sel('entry-favorite-toggle')).click();
