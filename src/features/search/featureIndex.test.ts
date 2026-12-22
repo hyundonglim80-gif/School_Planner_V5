@@ -19,6 +19,7 @@ const FILE_TAB: Record<string, string> = {
   DevHolidaysSection: 'dev',
   Sp5AccessSection: 'dev',
   Spl5SwitchSection: 'dev',
+  UsersSection: 'dev',
 };
 
 /** 파일에 적힌 구역 id (<Section … id="…"> · data-settings-section="…") */

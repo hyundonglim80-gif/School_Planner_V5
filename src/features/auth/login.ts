@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth';
 import type { UserCredential } from 'firebase/auth';
 import { auth, googleProvider } from '../../data/firebase';
-import { showErrorToast } from '../../app/toast';
+import { showErrorToast, showToast } from '../../app/toast';
 import { stopPrefsSync } from '../../app/prefs';
 import { wipeDeviceStores } from '../../data/deviceWipe';
 import { GRANTED_SCOPES_PARAM } from '../../data/google/scopes';
@@ -59,6 +59,11 @@ export function useGoogleLogin() {
       const code = errorCode(error);
       // 사용자가 스스로 창을 닫은 것은 오류가 아니다.
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      // 관리자가 막은 계정(P111 관리자 탭 '사용자' 차단 - 로그인 계정 꺼짐). 앱 오류가 아니라 오류 보고는 하지 않는다
+      if (code === 'auth/user-disabled') {
+        showToast('🚫 이 계정은 관리자가 사용을 막았습니다. 다른 구글 계정으로 로그인하거나 관리자에게 문의해 주세요.', 8000, 'error');
+        return;
+      }
       if (popupUnusable(code)) {
         // 팝업을 못 쓰는 브라우저·설정이면 리디렉션으로. 페이지를 통째로 옮기므로 여기서 끝난다.
         try {

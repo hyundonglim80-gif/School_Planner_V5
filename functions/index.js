@@ -7,6 +7,8 @@
 //   8) v5Sp5RequestPush - 🙋 SP5 사용 신청(sp5Access/{메일})이 새로 '신청'이 되면 관리자(슈퍼 + admin/admins) 기기에 '새 SP5 사용 신청 · 기다리는 n건'(P89-8 - sp5Plan.js).
 //                         이름·메일·남긴 말은 싣지 않는다 · 같은 신청에 두 번 보내지 않는다(v5sp5Push/{메일} = 보낸 신청 시각 - 함수만).
 //                         승인된 사람을 빼면(승인 → 뺌·거절) 그 사람 기기에 '⛔ SP5 사용 승인이 거절되었습니다'(P90 - 같은 트리거, 표시 칸 revokedAtMs = 정한 때).
+//   9) v5AdminUsers     - 👥 관리자 탭 '사용자'(P111): 관리자만. 로그인 계정 목록(메일·이름·가입·마지막 로그인·최근 접속·V5 자료 있음·막힘) ·
+//                         차단(로그인 계정 끄기 + 로그인 유지 표 거두기) / 풀기. 막은 기록은 v5UserBlocks/{uid}(함수만 - 규칙에 자리가 없어 앱은 못 읽고 못 쓴다).
 //   (메모로 Claude 요청 v5ClaudeRequest는 12-16 P93-4에 걷었다 - 합치면 자동 내보내기가 운영에서 지운다. 옛 요청 칸 v5claude는 탈퇴가 지운다)
 //   (쪽지 푸시 v5MailPush는 P41-3 11-17에 쪽지와 함께 걷었다 - 운영에서도 지웠다)
 //   (💬 대화 푸시 v5ChatPush·v5DmPush(5·6번)는 12-17 P96에 대화와 함께 걷었다 - 합치면 자동 내보내기가 운영에서 지운다.
@@ -29,6 +31,7 @@ import { ALARM_WINDOW_MS, eachSettled, isDeadTokenError, planItemAlarm, pushData
 import { chunks, isDeadPushToken } from './pushPlan.js';
 import { isSuperEmail, ownStorageObjects, recentLoginProblem, roomCleanup } from './accountPlan.js';
 import { isNewSp5Request, isSp5Revoke, requestAtMs, sp5AdminRecipients, sp5RequestPushData, sp5RevokedPushData } from './sp5Plan.js';
+import { BLOCK_PROBLEM_TEXT, MAX_USERS, blockProblem, isAdminToken, listedAdmins, readUsersRequest, roleOf, sortUserRows, userRow } from './userAdminPlan.js';
 
 // Firestore 위치와 같은 지역 (V4와 같다)
 const REGION = 'asia-northeast3';
@@ -371,4 +374,64 @@ export const v5DeleteAccount = onCall({ cors: APP_ORIGINS, timeoutSeconds: 300, 
     });
   logger.info('탈퇴', { uid, ...counts });
   return { ok: true, counts };
+});
+
+// ───────────────────────── 👥 관리자 탭 '사용자' (P111 - PLAN 5장 'P111 정한 것') ─────────────────────────
+// 앱이 부르는 함수(onCall). 관리자(슈퍼 + admin/admins 목록, 메일 확인)만 - 셈은 userAdminPlan.js.
+//   { action: 'list' } → { users: [한 줄…], truncated } · { action: 'block', uid, block } → { ok, disabled }
+// 차단: 로그인 계정을 끄고(다시 로그인 못 함) 로그인 유지 표를 거둔다(열린 기기는 지금 쓰는 표가 끝나면 - 한 시간 안 - 끊긴다).
+//   서버 자료는 그대로 · 막은 사람·때는 v5UserBlocks/{uid}(풀면 지운다). 시험: tools/users-hand-run.mjs.
+const BLOCKS = 'v5UserBlocks';
+
+/** V5 개인 공간이 있는 uid (같은 Firebase 프로젝트라 옛 V3·V4 계정도 로그인 목록에 있다) */
+async function v5Uids(uids) {
+  const has = new Set();
+  for (const part of chunks(uids, 300)) {
+    const snaps = await db.getAll(...part.map((uid) => db.collection('spaces').doc(`u_${uid}`)), { fieldMask: ['kind'] });
+    snaps.forEach((s, i) => s.exists && has.add(part[i]));
+  }
+  return has;
+}
+
+async function listUserRows(listed) {
+  const users = [];
+  let pageToken;
+  do {
+    const page = await getAuth().listUsers(1000, pageToken);
+    users.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken && users.length < MAX_USERS);
+  const v5 = users.length ? await v5Uids(users.map((u) => u.uid)) : new Set();
+  const blocks = new Map((await db.collection(BLOCKS).get()).docs.map((d) => [d.id, d.data()]));
+  return { users: sortUserRows(users.map((u) => userRow(u, { v5: v5.has(u.uid), block: blocks.get(u.uid), role: roleOf(u.email, listed) }))), truncated: !!pageToken };
+}
+
+export const v5AdminUsers = onCall({ cors: APP_ORIGINS, timeoutSeconds: 120, memory: '512MiB', maxInstances: 2 }, async (request) => {
+  const uid = request.auth?.uid;
+  const token = request.auth?.token ?? {};
+  if (!uid) throw new HttpsError('unauthenticated', '로그인한 뒤 다시 해 주세요.');
+  const listed = listedAdmins((await db.collection('admin').doc('admins').get()).data());
+  if (!isAdminToken(token, listed)) throw new HttpsError('permission-denied', '관리자만 볼 수 있습니다.', { reason: 'not-admin' });
+  const req = readUsersRequest(request.data);
+  if (!req) throw new HttpsError('invalid-argument', '요청 모양이 틀렸습니다.');
+  if (req.action === 'list') return listUserRows(listed);
+
+  const target = await getAuth()
+    .getUser(req.uid)
+    .catch((err) => {
+      if (err?.code === 'auth/user-not-found') throw new HttpsError('not-found', '그 계정이 없습니다(탈퇴했을 수 있습니다).', { reason: 'not-found' });
+      throw err;
+    });
+  const problem = blockProblem({ callerUid: uid, callerEmail: token.email, targetUid: target.uid, targetEmail: target.email, listed });
+  if (problem) throw new HttpsError('permission-denied', BLOCK_PROBLEM_TEXT[problem], { reason: problem });
+  await getAuth().updateUser(target.uid, { disabled: req.block });
+  const blockRef = db.collection(BLOCKS).doc(target.uid);
+  if (req.block) {
+    await getAuth().revokeRefreshTokens(target.uid);
+    await blockRef.set({ email: String(target.email ?? '').toLowerCase(), by: String(token.email ?? '').toLowerCase(), at: FieldValue.serverTimestamp() });
+  } else {
+    await blockRef.delete();
+  }
+  logger.info(req.block ? '사용자 차단' : '사용자 차단 풀기', { by: uid, target: target.uid });
+  return { ok: true, disabled: req.block };
 });
