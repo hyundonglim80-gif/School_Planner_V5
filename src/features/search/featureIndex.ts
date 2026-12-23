@@ -60,6 +60,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   // 관리자 (관리자 계정만)
   { tab: 'dev', section: 'spl5-switch', title: '🌱 SPL5 (라이트)', words: 'SPL5 라이트 켜기 끄기 쉬기 활성 비활성', admin: true, super: true },
   { tab: 'dev', section: 'sp5-access', title: '🙋 SP5 사용 권한', words: '사용 신청 승인 거절 SP5 권한', admin: true },
+  { tab: 'dev', section: 'users', title: '👥 사용자', words: '사용자 계정 목록 아이디 최근 접속 로그인 가입 차단 막기 풀기', admin: true },
   { tab: 'dev', section: 'admins', title: '관리자 계정', words: '관리자 더하기 빼기 슈퍼 관리자', admin: true },
   { tab: 'dev', section: 'dev-holidays', title: '공휴일', words: '공휴일 받기 설 추석 대체 공휴일 특일정보', admin: true },
   { tab: 'dev', section: 'dev-errors', title: '오류 기록', words: '오류 기록 에러', admin: true },

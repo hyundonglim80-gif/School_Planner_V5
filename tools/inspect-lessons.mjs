@@ -587,6 +587,8 @@ try {
   r.check(linked3[0]?.periods?.['3']?.linkIds?.includes(madeId3) && linked3[1]?.linkIds?.[0] === 'lesson:2026-10-12:3', "서버: '연결 저장' 없이 수업·메모 양쪽에");
   r.check(linked3[1]?.date === '2026-10-12', '수업에서 만든 메모 = 그 수업 날짜');
   await p3.keyboard.press('Escape');
+  // 칸이 닫히고 뒤로가기 표지판이 걷힐 때까지 (PROBES.md - 늦게 온 history.back()이 아래 주소 옮기기를 10/12로 되돌려 ⏪ 줄을 못 찾았다, 12-22 자동 검사)
+  await waitFor(async () => (await p3.locator(sel('side-tab')).count()) === 0 && (await p3.evaluate(() => !window.history.state?.sp5Sign)), 5000);
   // 지난 시간 - 10/14(수) 1교시 5-2 과학의 바로 앞 = 10/12 3교시 (같은 날 늦은 교시가 더 가깝다)
   await p3.goto(p3.url().replace(/#.*$/, '#/day/2026-10-14'));
   const prev = p3.locator(`${sel('lesson-card', 1)} ${sel('lesson-prev')}`);
