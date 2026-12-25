@@ -149,6 +149,9 @@ export interface LessonDayView {
  * '그날 바꾼 과목'으로 그대로 옮겼다 - 방학인데 옛 시간표 과목이 보였다(운영 업무 계정 여름 15일·겨울 34일).
  * 그래서 수업 없는 날이면 V4에서 가져온 날 문서의 과목은 옛 시간표로 본다. V5에서 그날 적은 과목(토요 보강·방학 보충)은 보인다.
  */
+/** 시간표도 그날 적은 것도 없는 날 (P93-7 하루 수업 칸 한 줄 안내 · P112 주간·한눈에 요일 칸도) - 쉬는 날인지는 보지 않는다 */
+export const isBlankLessonDay = (v: LessonDayView): boolean => !v.timetable && v.cells.every((c) => !c.subject && !c.linkIds.length && !c.attachments.length);
+
 export const hidesOldSubjects = (off: ClassOffReason | null, day: LessonDayLike | undefined): boolean => !!off && day?.src?.from === 'v4';
 
 const EMPTY: readonly never[] = [];

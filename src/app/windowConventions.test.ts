@@ -83,7 +83,7 @@ describe('그림만 있는 단추에는 설명이 붙어 있다', () => {
 // 창 목록이 MENU.md 자리를 지킨다 (MENU.md 5장 - V4 inspect-more-menu 대신).
 // 창이 들어오는 세션마다 이 표(moreMenu.ts)에 맞춰 등록한다.
 const MENU_SPEC: Record<string, string[]> = Object.fromEntries(MORE_MENU.map((s) => [s.section, s.items.map((i) => i.id)]));
-const CLASS_TOOLS = ['attendance', 'notices', 'subjectAttendance', 'seating', 'drawStudent', 'studentRecord', 'evalOverview', 'roster'];
+const CLASS_TOOLS = ['attendance', 'notices', 'subjectAttendance', 'seating', 'drawStudent', 'classroom', 'studentRecord', 'evalOverview', 'roster'];
 
 describe('창 목록 = MENU.md', () => {
   const real = listWindows().filter((w) => !w.dev);
@@ -96,8 +96,8 @@ describe('창 목록 = MENU.md', () => {
     }
   });
 
-  it('학급 도구 카드는 여덟 가운데서만 (MENU.md 3-3)', () => {
-    expect(CLASS_TOOLS).toHaveLength(8);
+  it('학급 도구 카드는 아홉 가운데서만 (MENU.md 3-3 - P112 📺 교실 화면)', () => {
+    expect(CLASS_TOOLS).toHaveLength(9);
     for (const w of real.filter((x) => x.classTool)) expect(CLASS_TOOLS).toContain(w.id);
   });
 

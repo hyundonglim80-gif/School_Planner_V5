@@ -10,7 +10,8 @@
 //     머리줄 맨 앞 칸 접기 ▼도 P107(12-21 사용자 '수업, 일정 왼쪽 상단의 접기 아이콘은 없어도 될 것 같아. 안 사용해')에 걷었다 - 칸은 늘 펼친 채.
 //     카드 ✏️는 없다(11-24 메모 요청 #200 - 교시를 누르면 곧바로 수정 칸이라 같은 일을 하는 단추가 둘이었다).
 //   - 📘 진도 줄(features/progress - P6-2): 진도를 넣은 과목이면 그 교시의 차시·준비물, 수정 칸에서 진도가 없으면 '📘 진도 만들기'(개인 공간만).
-//   - 🔔 종(features/bell - P6-3): '수업' 옆 단추로 수업 종 설정을 펼친다.
+//   - 🔔 종(features/bell - P6-3): '수업' 옆 단추로 수업 종 설정을 펼친다. 교시 시각이 하나도 없으면 숨긴다(P112 - 시각이 없으면 울 종이 없다, 오늘 칸은 '⏰ 교시 시각 넣기').
+//   - 학급(명렬표)이 하나도 없으면 📋 출석부·📢 알림장·🎯 뽑기를 숨긴다(P112 - 새로 시작한 선생님에게는 빈 창 셋, 학급은 시작 준비 카드·학급 화면에서).
 //   - 🍚 급식·📚 학사(features/school - P6-3): 카드 아래, 환경설정 '우리 학교'를 골랐을 때만.
 // 교과 모드 칸의 🙋 = 그 반·그 교시 교과 출결(P7-2 - 개인 공간에서, 칸의 반이 그 학년도 명렬표에 있을 때). 교시 카드의 반 도구 = 🪑 자리표·🎯 뽑기(P7-3 - 그 반으로 연다).
 // 교시마다 📊n = 그 교시 조사표(P7-4). 반 도구·🙋·📊는 적힌 것(출결·조사표 수)이 없으면 마우스를 올려야 보인다(P10-2), 수정 칸에도 같은 단추 줄.
@@ -27,7 +28,7 @@ import { listWindows, openWindow } from '../../app/windows';
 import { academicYearOf, addDays, shortDateLabel } from '../../domain/dateUtils';
 import { classLabelOf } from '../../domain/roster';
 import { periodSummary, readSubjectPeriods, subjectAttendanceDocId } from '../../domain/subjectAttendance';
-import { lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
+import { isBlankLessonDay, lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
 import { periodLabel, periodRangeLabel, periodStateAt, timesOf, validPeriods } from '../../domain/periodTimes';
 import { normalizeSlotText, parseSlot, previousSlotOf } from '../../domain/teachingSlot';
 import { useHolidayName } from '../../data/holidays';
@@ -47,6 +48,8 @@ import { useClasses } from '../class/classes';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { openSeating } from '../seating/open';
 import { openClassroom } from '../classroom/open';
+import { ATTENDANCE_PANEL } from '../attendance/open';
+import { NOTICE_PANEL } from '../notices/open';
 import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
 import { reorderDragProps } from '../../ui/reorderDrag';
@@ -101,6 +104,8 @@ const CARD_LOOK = {
 } as const;
 /** 수업 머리 단추 글 - 좁은 칸(휴대폰 · 37.5rem 아래)은 그림만 한 줄 (P93-7 - 다섯 단추가 두 줄을 차지해 첫 화면에 수업 카드가 덜 보였다. 이름은 title·aria-label) */
 const NARROW_HIDE = 'hidden @min-[37.5rem]:inline';
+/** 학급(명렬표)이 있어야 쓸 수 있는 머리줄 창 (P112) */
+const NEEDS_CLASS = new Set<string>([ATTENDANCE_PANEL, NOTICE_PANEL]);
 /** 지난 시간을 거슬러 찾는 날 수 */
 const PREV_LOOKBACK_DAYS = 60;
 
@@ -176,10 +181,14 @@ export default function DayLessons({ date }: { date: string }) {
   const schoolYear = academicYearOf(date);
   // 🎯 뽑기(담임)의 학급: 교과 + 담임은 담임반, 담임은 학급 화면에서 고른 학급(자리표가 고른다)
   const homeroomClass = preset === 'subjectHomeroom' ? classes.find((k) => k.year === schoolYear && classLabelOf(k) === normalizeSlotText(mode.homeroomClass)) : undefined;
+  // 학급이 하나라도 있나 (P112 - 없으면 출석부·알림장·뽑기를 숨긴다)
+  const hasClass = classes.length > 0;
+  // 🔔 종 - 교시 시각이 있을 때만(P112). 켜 두었거나 펼친 동안은 끌 수 있게 그대로
+  const showBell = validPeriods(times).length > 0 || bell.enabled || bellOpen;
 
   const cellOf = (n: number) => view.cells.find((c) => c.n === n);
   // 시간표가 없는 날 (P93-7 - '과목 미등록' 여섯 줄 대신 한 줄 안내): 쉬는 날이 아니고, 그날 시간표가 없고, 어느 교시에도 적은 것이 없다
-  const noTimetable = !view.off && !view.timetable && view.cells.every((c) => !c.subject && !c.linkIds.length && !c.attachments.length);
+  const noTimetable = !view.off && isBlankLessonDay(view);
   const showBellHint = isToday && !loading && !bellHintOff && !view.off && !noTimetable && validPeriods(times).length === 0;
   const [blankShownFor, setBlankShownFor] = useState<string | null>(null);
   const blankFolded = noTimetable && blankShownFor !== date;
@@ -213,7 +222,9 @@ export default function DayLessons({ date }: { date: string }) {
 
   const offText = view.off ? (view.off === 'holiday' ? `🎌 ${holidayName(date) ?? OFF_REASON_LABEL.holiday}` : view.off === 'vacation' ? '🏖️ 방학' : `🚫 ${OFF_REASON_LABEL.skip}`) : '';
   // 하루 수업 머리줄 단추 (창 목록의 lessonHeader - 알림장·출석부·진도·뽑기는 그 기능을 옮기는 세션이 등록한다)
-  const headerWindows = listWindows().filter((d) => d.lessonHeader && (d.show?.({ homeroom: showHomeroomTools, classUnit: isClassUnit }) ?? true));
+  const headerWindows = listWindows().filter(
+    (d) => d.lessonHeader && (d.show?.({ homeroom: showHomeroomTools, classUnit: isClassUnit }) ?? true) && (hasClass || !NEEDS_CLASS.has(d.id)),
+  );
 
   return (
     <section data-day-lessons={date} data-lessons-view={look} {...reorderAttr} className={DAY_PANEL}>
@@ -231,19 +242,21 @@ export default function DayLessons({ date }: { date: string }) {
             </span>
             <h3 className="text-base font-extrabold text-slate-800">수업</h3>
           </div>
-          <button
-            type="button"
-            data-day-bell
-            aria-expanded={bellOpen}
-            onClick={() => setBellOpen((v) => !v)}
-            className={`tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-              bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
-            }`}
-            title="수업 종 - 교시 시작·끝 시각에 종을 울립니다"
-            aria-label="수업 종"
-          >
-            <Glyph e={bell.enabled ? '🔔' : '🔕'} /> <span className={NARROW_HIDE}>종</span>
-          </button>
+          {showBell && (
+            <button
+              type="button"
+              data-day-bell
+              aria-expanded={bellOpen}
+              onClick={() => setBellOpen((v) => !v)}
+              className={`tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
+              }`}
+              title="수업 종 - 교시 시작·끝 시각에 종을 울립니다"
+              aria-label="수업 종"
+            >
+              <Glyph e={bell.enabled ? '🔔' : '🔕'} /> <span className={NARROW_HIDE}>종</span>
+            </button>
+          )}
           {offText && (
             <span data-lessons-off={view.off} className="whitespace-nowrap text-2xs font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100" title="이날은 시간표 수업이 없습니다 (그날 따로 적은 과목은 보입니다)">
               {leadGlyph(offText)}
@@ -263,7 +276,7 @@ export default function DayLessons({ date }: { date: string }) {
               <Glyph e={d.icon} /> <span className={NARROW_HIDE}>{d.title}</span>
             </button>
           ))}
-          {showHomeroomTools && inPersonal && (
+          {showHomeroomTools && inPersonal && hasClass && (
             <button
               type="button"
               data-lessons-tool="drawStudent"

@@ -1,6 +1,7 @@
 // 주간 화면 (V4 features/week/WeekScreen.tsx·WeekGrid.tsx). 한 주를 요일 카드로 - 날짜·◀▶는 둘째 줄(SecondRow).
 //   - 본문 폭이 1200px 이상이면 요일이 한 줄로 서고 아래에 다음 주도 한 줄. 읽는 범위는 늘 두 주 - 기기 사본에서 고르므로 폭이 바뀌어도 다시 읽지 않는다.
 //   - 🕰️ 작년 이맘때: 이번 주 줄의 카드 아래에 작년 학년도 같은 주 같은 요일(domain/lastYearWeek), 골라서 📥 올해로 가져오기.
+//     단추는 작년 학년도에 일정·메모가 하나라도 있을 때만(P112 - 새로 시작한 선생님에게는 빈 단추) · 켜 둔 동안은 끌 수 있게 늘.
 //   - 겹쳐 보기(P17-2): 요일 카드마다 주 공간 것(이월 포함) 뒤에 겹친 공간 그날 일정(그 공간 라벨 트리·색 점) - 누르면 그 공간 칸, 칩 = 그 공간에 완료. 끌기·✕·고르기는 주 공간 것만.
 //   - 📰 주간학습안내(담임 - features/weeklyGuide)는 P6-3. 인쇄(⋮·Ctrl+P)는 인쇄 창(features/print)이 printAt으로 그 주만 그린다(단추 줄·다음 주·작년 없이). 수업 줄은 P6-1(features/lessons/WeekLessonRows - 요일끼리 교시 줄 수가 같다), 끌어 옮기기·공휴일은 P5-3.
 //   - 요일 카드 줄(셈·고르기·끌기·지우기)은 useWeekCards(P24-2 - 한눈에 화면과 함께 쓴다). 여기에는 주간만의 것 - 다음 주 줄·작년 이맘때·주간학습안내.
@@ -9,8 +10,8 @@ import { useMemo, useState } from 'react';
 import { useNav } from '../../app/nav';
 import { openWindow } from '../../app/windows';
 import { addDays, weekDates } from '../../domain/dateUtils';
-import { lastYearWeekOf } from '../../domain/lastYearWeek';
-import { itemLabels, itemsOn, useDocs, useLabelTree } from '../../data/select';
+import { lastYearWeekOf, schoolWeekOf } from '../../domain/lastYearWeek';
+import { itemLabels, itemsBetween, itemsOn, useDocs, useLabelTree } from '../../data/select';
 import { useCurrentSpaceId } from '../../data/session';
 import { useMainWidth } from '../../ui/useMainWidth';
 import { useTeaching } from '../lessons/teaching';
@@ -47,6 +48,11 @@ export default function WeekScreen({ printAt }: { printAt?: string }) {
 
   // 작년 이맘때 (이번 주 줄에만)
   const lastYear = useMemo(() => lastYearWeekOf(thisWeek), [thisWeek]);
+  // 보는 주의 작년 학년도(3월 ~ 이듬해 2월)에 일정·메모가 있나 - 없으면 단추를 숨긴다(P112)
+  const hasLastYear = useMemo(() => {
+    const sy = schoolWeekOf(thisWeek[0]).schoolYear;
+    return itemsBetween(items, `${sy - 1}-03-01`, addDays(`${sy}-03-01`, -1)).length > 0;
+  }, [items, thisWeek]);
   // 고른 작년 항목 - 주·공간이 바뀌거나 끄면 풀린다
   const pickScope = `${lastYear?.label}|${sid}|${showLastYear}`;
   const [pickState, setPickState] = useState<{ scope: string; picks: Record<string, LastYearPick> }>({ scope: '', picks: {} });
@@ -170,19 +176,21 @@ export default function WeekScreen({ printAt }: { printAt?: string }) {
             <Glyph e="📰" /> 주간학습안내
           </button>
         )}
-        <button
-          type="button"
-          data-last-year-toggle
-          {...shortcutTarget('lastYear')}
-          aria-pressed={showLastYear}
-          onClick={toggleLastYear}
-          title={showLastYear ? '작년 이맘때 숨기기' : '작년 학년도 같은 주의 일정·메모를 요일 카드 아래에 흐리게 보기'}
-          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all whitespace-nowrap cursor-pointer ${
-            showLastYear ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-xs' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
-          }`}
-        >
-          <Glyph e="🕰" /> 작년 이맘때
-        </button>
+        {(hasLastYear || showLastYear) && (
+          <button
+            type="button"
+            data-last-year-toggle
+            {...shortcutTarget('lastYear')}
+            aria-pressed={showLastYear}
+            onClick={toggleLastYear}
+            title={showLastYear ? '작년 이맘때 숨기기' : '작년 학년도 같은 주의 일정·메모를 요일 카드 아래에 흐리게 보기'}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all whitespace-nowrap cursor-pointer ${
+              showLastYear ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-xs' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700'
+            }`}
+          >
+            <Glyph e="🕰" /> 작년 이맘때
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-4">

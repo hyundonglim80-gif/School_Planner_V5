@@ -1,10 +1,11 @@
 // '👣 시작 준비 n/5' 카드 (12-14 P89-5 - PLAN 5장 'P89 정한 것' ⓕ). 하루 화면 맨 위, 옛 띠 둘(👩‍🏫 교사 유형 TeachingBanner · 👣 다음 FirstStepsBanner)을 하나로.
-//   단계 = 👩‍🏫 교사 유형 → ⏰ 시간표 넣기 → 🏫 학급 만들기 → 📱 앱으로 설치(설치할 수 있는 브라우저만) → 💾 드라이브 백업(SPL5만 - 자료가 이 기기에만).
+//   단계 = 👩‍🏫 교사 유형 → ⏰ 시간표 넣기 → 🕘 교시 시각 → 🏫 학급 만들기 → 🍚 우리 학교 → 📱 앱으로 설치(설치할 수 있는 브라우저만) → 💾 드라이브 백업(SPL5만 - 자료가 이 기기에만).
+//   교시 시각·우리 학교(P112)는 설치·백업처럼 카드 안의 단계일 뿐 카드를 세우지 않는다(서는 때는 startSteps 그대로).
 //   한 것은 ✓(눌러서 다시 고칠 수 있다) · 지금 할 것 하나만 꽉 찬 색 · 교사 유형이 지금이면 그 아래 고르기 단추(옛 띠 그대로 - 누르면 곧바로 저장).
 //   서는 때·쉬게 하는 띠는 startSteps · '닫기' = 계정 common.firstStepsDone(다른 기기에서도) - 교사 유형을 아직 안 골랐으면 '나중에'처럼 (초등) 담임으로 둔다.
 //   '처음이면 따라 하기' = 설명서 👣 따라 하기(P70 chapters/tour) 첫 항목.
 //   단추·자리의 data-* 이름은 옛 띠 그대로(data-first-step·data-banner-preset·data-first-steps-close …) - 점검과 사용자 단축키가 그 이름으로 찾는다.
-import { setCommonSetting } from '../../app/prefs';
+import { setCommonSetting, useCommonSettings } from '../../app/prefs';
 import { setScope } from '../../app/nav';
 import { showToast } from '../../app/toast';
 import { openWindow } from '../../app/windows';
@@ -12,6 +13,7 @@ import { installApp, installWay, useInstall } from '../../app/install';
 import { LITE } from '../../data/lite';
 import { useHasLive } from '../../data/select';
 import { usePersonalSpaceId } from '../../data/session';
+import { timesOf, validPeriods } from '../../domain/periodTimes';
 import { presetPatch, TEACHER_PRESETS, type TeacherPreset } from '../../domain/teachingMode';
 import { useBackupLog, useBackupLogWatch } from '../backup/auto';
 import { openBackup } from '../backup/open';
@@ -21,7 +23,7 @@ import { glyphText } from '../../ui/glyphText';
 import { useHasAppliedTimetable } from './startSteps';
 import { updateTeaching, useTeaching } from './teaching';
 
-type StepId = 'teacher' | 'timetable' | 'class' | 'install' | 'backup';
+type StepId = 'teacher' | 'timetable' | 'periods' | 'class' | 'school' | 'install' | 'backup';
 interface Step {
   id: StepId;
   label: string;
@@ -39,6 +41,9 @@ export default function StartCard() {
   const hasClass = useHasLive(['classes'], sid) === true;
   const { canPrompt, standalone, installed } = useInstall();
   const backedUp = useBackupLog((s) => !!s.log.lastAt);
+  // 교시 시각이 하나라도 있나 · 우리 학교를 골랐나 (P112)
+  const hasPeriodTimes = useCommonSettings((s) => validPeriods(timesOf(s.periods)).length > 0);
+  const hasSchool = useCommonSettings((s) => !!s.school);
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   const way = installWay({ canPrompt, standalone }, ua, typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints);
   // 설치는 설치할 수 있는 브라우저(크롬·엣지 설치 창 · 아이폰 홈 화면에 추가)이거나 이미 설치했을 때만 단계로 센다
@@ -54,6 +59,13 @@ export default function StartCard() {
     },
     { id: 'timetable', label: '⏰ 시간표 넣기', done: hasTimetable, hint: '시간표를 넣으면 하루 화면 수업 칸이 채워집니다.', run: () => openWindow('timetable') },
     {
+      id: 'periods',
+      label: '🕘 교시 시각',
+      done: hasPeriodTimes,
+      hint: '교시 시각을 넣으면 지금 몇 교시인지·남은 시간·수업 종·교실 화면 시계가 맞춰집니다.',
+      run: () => openWindow('timetable', { tab: 'periods' }),
+    },
+    {
       id: 'class',
       label: '🏫 학급 만들기',
       done: hasClass,
@@ -62,6 +74,13 @@ export default function StartCard() {
         setClassView('hub');
         setScope('class');
       },
+    },
+    {
+      id: 'school',
+      label: '🍚 우리 학교',
+      done: hasSchool,
+      hint: '학교를 고르면 급식과 학사일정(방학식·재량휴업일 …)이 화면에 보입니다.',
+      run: () => openWindow('settings', { tab: 'school', section: 'school' }),
     },
   ];
   if (installable) {
@@ -100,7 +119,7 @@ export default function StartCard() {
   const dismiss = () => {
     if (!chosen) updateTeaching(presetPatch('homeroom'));
     setCommonSetting('firstStepsDone', true);
-    showToast('시작 준비를 닫았습니다. 시간표는 ⋮ › ⏰ 시간표, 학급은 맨 위 학급 탭, 앱 설치·백업은 ⋮ › ⚙️ 환경설정에서 합니다.', 6000);
+    showToast('시작 준비를 닫았습니다. 시간표·교시 시각은 ⋮ › ⏰ 시간표, 학급은 맨 위 학급 탭, 우리 학교·앱 설치·백업은 ⋮ › ⚙️ 환경설정에서 합니다.', 6000);
   };
 
   return (

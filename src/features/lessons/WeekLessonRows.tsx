@@ -1,8 +1,10 @@
 // 주간 요일 카드의 수업 줄 (V4 features/week/WeekGrid.tsx 수업 부분). 모든 요일에 같은 수의 교시 줄 - 같은 교시가 옆 요일과 나란히 선다.
 //   빈 교시도 같은 높이(h-7)의 자리. 교시를 누르면 'N교시 수정' 칸(features/lessons/LessonPanel). 🔗 n = 연결된 것.
 //   교과 모드는 반을 반 색 칩으로('5-2'), 과목은 작게. 오늘 카드는 지금 교시를 짚는다. 진도가 있으면 'k/n'(민 교시는 '밀림') 배지(P6-2).
+//   그 주에 시간표도 적은 것도 없으면(blank) 교시 줄 대신 '⏰ 시간표 넣기' 한 줄 (P112 - 요일마다 '1교시 -' 여섯 줄이 섰다).
 //   비고는 없다(P91-2 - 수업에 이은 메모는 🔗 n · 옛 P10-2 '과목 뒤 비고 첫 줄').
 //   '바뀜' = 그날만 바꾼 과목(10-16 ✎에서 글자로) - 과목이 보이는 줄만(비운 칸은 title에 '이날만 비움', P11-1 - 빈 칸에 표시가 남았다).
+import { openWindow } from '../../app/windows';
 import type { LessonDayView } from '../../domain/lessons';
 import { slotId, type ProgressMark } from '../../domain/progress';
 import { parseSlot, type ClassColorClasses } from '../../domain/teachingSlot';
@@ -28,11 +30,31 @@ interface Props {
   loading?: boolean;
   /** 과목 칩으로 (P59-2 - 환경설정 화면 배치 주간 수업) */
   chips?: boolean;
+  /** 그 주(수업 줄이 서는 날 모두)에 시간표도 적은 것도 없다 - 교시 줄 대신 한 줄 (P112) */
+  blank?: boolean;
 }
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-export default function WeekLessonRows({ date, view, rows, nowPeriod, isClassUnit, classColorOf, marks, onOpen, onLinks, loading = false, chips = false }: Props) {
+export default function WeekLessonRows({ date, view, rows, nowPeriod, isClassUnit, classColorOf, marks, onOpen, onLinks, loading = false, chips = false, blank = false }: Props) {
+  if (blank && !loading)
+    return (
+      <div className="mb-4" data-week-lessons={date} data-week-lessons-blank>
+        <div className="text-xs font-extrabold text-slate-500 mb-2">수업</div>
+        <button
+          type="button"
+          data-week-add-timetable
+          onClick={(e) => {
+            stop(e);
+            openWindow('timetable');
+          }}
+          title="이 주는 시간표가 없습니다 - 눌러서 시간표 넣기 (이날만 적을 과목은 하루 화면 수업 칸에서)"
+          className="tap-area w-full h-7 flex items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 text-xs text-slate-500 hover:bg-slate-50 hover:text-primary cursor-pointer"
+        >
+          <Glyph e="⏰" /> <span className="truncate">시간표 넣기</span>
+        </button>
+      </div>
+    );
   // 과목 칩 (P59-2 - 환경설정 화면 배치 '주간 수업: 과목 칩'): 든 교시만 번호와 함께 줄바꿈(월간 그날 목록과 같은 꼴) - 빈 교시·진도·링크·비고는 수업 칸에서
   if (chips)
     return (

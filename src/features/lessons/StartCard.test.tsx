@@ -39,6 +39,9 @@ const t = new Timestamp(1, 0);
 const base = { deletedAt: null, updatedAt: t, v: 1, createdAt: 0, authorId: 'me' };
 const q = (s: string) => document.querySelector<HTMLElement>(s);
 const step = (id: string) => q(`[data-first-step="${id}"]`);
+/** 교시 시각이 든 교시 (P112 - 시작 준비 🕘 교시 시각 단계) */
+const PERIODS = [{ n: 1, name: '1교시', start: '09:00', end: '09:40' }];
+const DEFAULT_PERIODS_FOR_TEST = [{ n: 1, name: '1교시', start: '', end: '' }];
 const APPLIED = { ...base, name: '1학기', from: '2026-03-01', to: '2027-02-28', grid: {}, saveId: 's' };
 
 function seed(coll: 'timetables' | 'classes', docs: Record<string, Record<string, unknown>>, status: 'live' | 'loading' | 'copy' = 'live') {
@@ -61,7 +64,7 @@ beforeEach(() => {
   document.body.innerHTML = '';
   useSession.setState({ loading: false, user: { uid: 'me', email: '', displayName: '', photoURL: '' } });
   useCommonLoaded.setState({ loaded: true });
-  useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: false });
+  useCommonSettings.setState({ teaching: DEFAULT_TEACHING_MODE, firstStepsDone: false, periods: DEFAULT_PERIODS_FOR_TEST, school: null });
   useInstall.setState({ canPrompt: false, standalone: false, installed: false });
   useBackupLog.setState({ log: {}, loaded: true });
   seed('timetables', {});
@@ -130,7 +133,7 @@ describe('카드', () => {
     useCommonSettings.setState({ teaching: null });
     render(<Slot />);
     expect(q('[data-start-card]')!.dataset.startCard).toBe('teacher');
-    expect(q('[data-start-count]')!.textContent).toContain('0/3');
+    expect(q('[data-start-count]')!.textContent).toContain('0/5');
     expect(q('[data-teacher-mode-banner]')).not.toBeNull();
     fireEvent.click(q('[data-banner-preset="subject"]')!);
     expect(useCommonSettings.getState().teaching?.unit).toBe('class');
@@ -148,6 +151,9 @@ describe('카드', () => {
     act(() => seed('timetables', { tt: APPLIED }));
     expect(step('timetable')!.dataset.done).toBe('true');
     expect(step('timetable')!.textContent).toContain('✓');
+    // 교시 시각(P112)은 시간표 다음 - 넣으면 학급으로
+    expect(q('[data-start-card]')!.dataset.startCard).toBe('periods');
+    act(() => useCommonSettings.setState({ periods: PERIODS }));
     expect(q('[data-start-card]')!.dataset.startCard).toBe('class');
     fireEvent.click(step('class')!);
     expect(useNav.getState().scope).toBe('class');
@@ -160,10 +166,10 @@ describe('카드', () => {
     expect(step('install')).toBeNull();
     act(() => useInstall.setState({ canPrompt: true }));
     expect(step('install')!.dataset.done).toBe('false');
-    expect(q('[data-start-count]')!.textContent).toContain('1/4');
+    expect(q('[data-start-count]')!.textContent).toContain('1/6');
     act(() => useInstall.setState({ canPrompt: false, installed: true }));
     expect(step('install')!.dataset.done).toBe('true');
-    expect(q('[data-start-count]')!.textContent).toContain('2/4');
+    expect(q('[data-start-count]')!.textContent).toContain('2/6');
   });
 
   it('💾 드라이브 백업 = SPL5만 · 한 번 백업하면 ✓ · 누르면 백업 창 드라이브 자동 백업 칸', () => {
@@ -178,6 +184,25 @@ describe('카드', () => {
     expect(openedParams).toEqual([{ tab: 'backup', section: 'auto-backup' }]);
     act(() => useBackupLog.setState({ log: { lastAt: 1 } }));
     expect(step('backup')!.dataset.done).toBe('true');
+  });
+
+  it('🕘 교시 시각·🍚 우리 학교 (P112) = 시간표 창 교시 탭·환경설정 학교 칸 · 넣으면 ✓ · 둘만 남으면 카드는 서지 않는다', () => {
+    render(<Slot />);
+    expect(step('periods')!.dataset.done).toBe('false');
+    expect(step('school')!.dataset.done).toBe('false');
+    fireEvent.click(step('periods')!);
+    fireEvent.click(step('school')!);
+    expect(opened).toEqual(['timetable', 'settings']);
+    expect(openedParams).toEqual([{ tab: 'periods' }, { tab: 'school', section: 'school' }]);
+    act(() => useCommonSettings.setState({ periods: PERIODS, school: { officeCode: 'B10', schoolCode: '1', officeName: '서울', name: '점검초', kind: '초등학교', grade: 0 } }));
+    expect(step('periods')!.dataset.done).toBe('true');
+    expect(step('school')!.dataset.done).toBe('true');
+    cleanup();
+    act(() => useCommonSettings.setState({ periods: DEFAULT_PERIODS_FOR_TEST, school: null }));
+    seed('timetables', { tt: APPLIED });
+    seed('classes', { c: { ...base } });
+    render(<Slot />);
+    expect(q('[data-start-card]')).toBeNull();
   });
 
   it("'처음이면 따라 하기' = 설명서 따라 하기 첫 항목 (P70)", () => {

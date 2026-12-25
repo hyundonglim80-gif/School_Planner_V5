@@ -133,6 +133,13 @@ try {
   await item('insp_man_e1', { kind: 'event', date: DAY, text: '설명서점검 일정', labelIds: ['insp_man_el'], time: '09:30', linkIds: ['insp_man_n1'] });
   await item('insp_man_e2', { kind: 'event', date: DAY, endDate: '2026-10-12', text: '설명서점검 기간', order: 'Zz2', workdays: true });
   await item('insp_man_e3', { kind: 'event', date: YESTERDAY, text: '설명서점검 지난 일정' });
+  // 작년 학년도 일정 - 주간 🕰️ 작년 이맘때 단추는 작년 자료가 있을 때만 선다(P112)
+  // 교시 시각 - 수업 칸 🔔 종은 교시 시각이 있을 때만 선다(P112)
+  const common0 = (await getDoc(A.ref('settings', 'common'))).data();
+  undo.add(async () => (common0 ? setDoc(A.ref('settings', 'common'), common0) : deleteDoc(A.ref('settings', 'common'))));
+  const periods = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, name: `${i + 1}교시`, start: `${String(9 + i).padStart(2, '0')}:00`, end: `${String(9 + i).padStart(2, '0')}:40` }));
+  await setDoc(A.ref('settings', 'common'), { ...(common0 ?? {}), periods, updatedAt: serverTimestamp() });
+  await item('insp_man_ly', { kind: 'event', date: '2025-10-09', text: '설명서점검 작년 일정' });
   const table = { id: 't1', rows: [{ cells: [{ v: '가' }, { v: '나' }] }, { cells: [{ v: '1' }, { v: '2' }] }], createdAt: Date.now() };
   const img = { name: '점검.png', url: 'https://drive.google.com/uc?id=insp_man_img', type: 'image/png', driveId: 'insp_man_img' };
   await item('insp_man_n1', { kind: 'note', date: DAY, text: '설명서점검 기록', labelIds: ['insp_man_nl'], linkIds: ['insp_man_e1'], tables: [table], attachments: [img], studentIds: [`${CLASS}/m1`] });
