@@ -84,6 +84,8 @@ export function topicText(topic: HelpTopic, values: HelpValues): string {
       case 'download':
         parts.push('연습용 가상 명렬표 받기');
         break;
+      case 'more':
+        break;
     }
   }
   return parts.map((s) => plainText(s, values)).join('\n');

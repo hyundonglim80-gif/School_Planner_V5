@@ -145,6 +145,8 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
   );
 
   const [query, setQuery] = useState('');
+  /** '▸ 더 자세히'를 펴고 접은 주제 (P112 - 누른 적 없으면 찾는 말이 접힌 글에만 있을 때 펴 둔다) */
+  const [moreOpen, setMoreOpen] = useState<Record<string, boolean>>({});
   const [view, setView] = useState<HelpView>(() => viewOf(params?.topic || !resumeTopic ? params : { topic: resumeTopic }));
   // 이어 열기는 한 번만 (그린 뒤에 걷는다 - 처음 그리기를 두 번 하는 개발 모드에서도 같은 항목)
   useEffect(() => {
@@ -507,6 +509,8 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
             ))}
           </ol>
         );
+      case 'more':
+        return null;
       case 'download':
         return (
           <div key={i} data-help-download-box={block.file} className="p-3 bg-sky-50/70 border border-sky-100 rounded-xl flex items-center gap-3 flex-wrap">
@@ -559,6 +563,12 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
     const prev = index > 0 ? siblings[index - 1] : undefined;
     const next = index >= 0 ? siblings[index + 1] : undefined;
     const related = (topic.related || []).map(findHelpTopic).filter((t): t is NonNullable<typeof t> => !!t);
+    // 긴 주제는 기본 몇 줄만 먼저, 나머지는 '▸ 더 자세히' 안에 (P112)
+    const foldAt = topic.blocks.findIndex((b) => b.t === 'more');
+    const headBlocks = foldAt < 0 ? topic.blocks : topic.blocks.slice(0, foldAt);
+    const moreBlocks = foldAt < 0 ? [] : topic.blocks.slice(foldAt + 1);
+    const moreText = () => topicText({ ...topic, title: '', summary: '', examples: [], blocks: moreBlocks }, values).toLowerCase();
+    const open = moreOpen[topic.id] ?? (terms.length > 0 && moreBlocks.length > 0 && terms.some((term) => moreText().includes(term)));
 
     return (
       <div className="space-y-4" data-help-detail={topic.id}>
@@ -577,7 +587,23 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
             <Glyph e="📖" /> 세부 설명
           </h4>
           {LITE && topic.server && <div data-help-server-only>{renderBlock(LITE_SERVER_NOTE, -1)}</div>}
-          {topic.blocks.map(renderBlock)}
+          {headBlocks.map(renderBlock)}
+          {moreBlocks.length > 0 && (
+            <div data-help-more={open ? 'open' : 'closed'} className="border-t border-slate-100 pt-1">
+              <button
+                type="button"
+                data-help-more-toggle
+                aria-expanded={open}
+                onClick={() => setMoreOpen((prev) => ({ ...prev, [topic.id]: !open }))}
+                className="w-full flex items-center gap-1.5 py-2 text-left font-bold text-slate-500 hover:text-primary cursor-pointer"
+              >
+                <Glyph e={open ? '▼' : '▶'} /> {open ? '접기' : '더 자세히'}
+              </button>
+              <div hidden={!open} className="space-y-3">
+                {moreBlocks.map(renderBlock)}
+              </div>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="help-example-heading" className="space-y-2.5" data-help-examples>

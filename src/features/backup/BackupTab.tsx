@@ -123,7 +123,7 @@ export default function BackupTab() {
         run = tokenRunner(await getValidGoogleToken(FILES_REASON), FILES_REASON);
       } catch (e) {
         if (!(e instanceof GoogleAuthError)) return showErrorToast('구글 드라이브에 닿지 못했습니다.', e);
-        setExportNote(`드라이브 권한이 없어 ${attachOn && photosOn ? '첨부·사진' : attachOn ? '첨부' : '사진'} 없이 JSON 파일로 받았습니다.`);
+        setExportNote(`드라이브 권한이 없어 ${attachOn && photosOn ? '첨부·사진' : attachOn ? '첨부' : '사진'} 없이 백업 파일(.json)만 받았습니다.`);
       }
     }
     setBusy('백업을 만드는 중…');
@@ -136,7 +136,7 @@ export default function BackupTab() {
       const notes = scanned.failedClasses.length ? [`사진 폴더를 읽지 못한 학급 ${scanned.failedClasses.length}개 (${someNames(scanned.failedClasses)})`] : [];
       if (!run || (entries.length === 0 && scanned.planned.length === 0)) {
         downloadJson(file, `${FILE_HEAD}_백업_${spaceName}_${stamp}.json`);
-        if (run) setExportNote([`담을 ${attachOn && photosOn ? '첨부·사진이' : attachOn ? '첨부가' : '사진이'} 없어 JSON 파일로 받았습니다.`, ...notes].join(' · '));
+        if (run) setExportNote([`담을 ${attachOn && photosOn ? '첨부·사진이' : attachOn ? '첨부가' : '사진이'} 없어 백업 파일(.json)만 받았습니다.`, ...notes].join(' · '));
         return showToast(`✅ 백업 파일을 받았습니다 (${counts}).`);
       }
       const { bytes, unknown } = knownSize(entries);
@@ -224,7 +224,7 @@ export default function BackupTab() {
         }
         next.push({ name: f.name, file });
       } catch {
-        showToast(`${f.name}: 읽지 못했습니다 (JSON·압축 백업 파일이 아닙니다).`);
+        showToast(`${f.name}: 읽지 못했습니다 (이 앱의 백업 파일·압축 파일이 아닙니다).`);
       }
     }
     setFiles(next);
@@ -403,7 +403,7 @@ export default function BackupTab() {
         )}
       </Section>
 
-      <Section id="backup-export" title="받기" desc="JSON·압축 파일 = 되살리기용 백업 · CSV = 엑셀 표(조사표 빼고)">
+      <Section id="backup-export" title="받기" desc="백업 파일(.json)·압축 파일 = 되살리기용 · CSV = 엑셀 표(조사표 빼고)">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -413,7 +413,7 @@ export default function BackupTab() {
             onClick={() => void exportJson()}
             className={`px-4 py-2 ${BTN_MAIN} rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer`}
           >
-            <Glyph e="🗄" /> {zipOn ? '압축 파일로 받기' : 'JSON 백업 받기'}
+            <Glyph e="🗄" /> {zipOn ? '압축 파일로 받기' : '백업 파일 받기'}
           </button>
           <button type="button" data-backup-csv disabled={!!busy || !sid} onClick={exportCsv} className="px-4 py-2 bg-white border border-slate-200 hover:border-primary hover:text-primary text-slate-600 rounded-xl text-xs font-bold disabled:opacity-50">
             <Glyph e="📄" /> CSV 받기

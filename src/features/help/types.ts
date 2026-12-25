@@ -19,7 +19,9 @@ export type HelpBlock =
   /** 따라 하기 단계들 (P70): 할 일 + 해 보면 보이는 것, 그 창·화면을 곧바로 여는 '열어 보기' 단추 */
   | { t: 'steps'; items: HelpStep[] }
   /** 설명서에서 곧바로 받는 파일 단추 (P70 연습용 가상 명렬표) */
-  | { t: 'download'; file: HelpDownload };
+  | { t: 'download'; file: HelpDownload }
+  /** 이 아래 블록은 '▸ 더 자세히'로 접어 둔다 (P112 - 긴 주제는 기본 몇 줄만 먼저) - 한 주제에 하나만 */
+  | { t: 'more' };
 
 /** 따라 하기의 한 단계 */
 export interface HelpStep {

@@ -24,6 +24,7 @@ const textsOf = (blocks: HelpBlock[]): string[] =>
         return [...b.head, ...b.rows.flat()];
       case 'shortcuts':
       case 'download':
+      case 'more':
         return [];
       case 'steps':
         return b.items.flatMap((step) => [step.text, step.see]);
