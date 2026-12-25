@@ -5,6 +5,7 @@
 // - 여러 라벨이면 ✓는 첫 칩에만 (mark), 어느 칩을 눌러도 완료.
 // - onToggle이 없으면 보기만 (작년 이맘때 등) - 라벨 없는 일정은 끝냈을 때만 ✓.
 // - 기간 일정은 하루·주간 칩 = 그날만, 월간 막대·년간 기간 줄 칩 = 기간 전체(whole - 10-30 사용자 보고).
+// - dot = 라벨 이름 없이 빛깔 점만(P112 휴대폰 주간 요일 칸 접힌 줄 - 칩이 한 줄 글을 두세 글자로 밀었다). 이름은 title·aria-label.
 // - 메모 카드·목록 줄·메모 보기 칸도 이것을 쓴다(kind 'note' - 11-09 사용자 요청, ☐ 체크 칸을 없앴다). data-* 이름은 메모 것.
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { labelColor } from '../../domain/labels';
@@ -34,6 +35,8 @@ interface Props {
   data?: Record<string, string | undefined>;
   /** 칩 빛깔 덧칠 (월간 기간 막대 - 같은 라벨 빛 막대 위라 흰 바탕) */
   style?: CSSProperties;
+  /** 라벨 이름 없이 빛깔 점만 (P112 - 휴대폰 주간 요일 칸). 라벨이 없으면 늘 칩과 같다(○ / ✓) */
+  dot?: boolean;
 }
 
 /** 완료 표시 ✓ - 칩이 없는 좁은 자리(휴대폰 월간·여러 개 고르기·학사력)는 글 앞에 이것만 */
@@ -45,7 +48,7 @@ export function DoneMark({ className = '' }: { className?: string }) {
   );
 }
 
-export default function EventDoneChip({ label, done, mark = true, onToggle, forward, whole, className, data, style, kind = 'event', hint, truncate = true }: Props) {
+export default function EventDoneChip({ label, done, mark = true, onToggle, forward, whole, className, data, style, kind = 'event', hint, truncate = true, dot = false }: Props) {
   if (!label && !onToggle && !done) return null;
   const note = kind === 'note';
   const checkAttr = { [note ? 'data-note-check' : 'data-event-check']: '' };
@@ -92,6 +95,21 @@ export default function EventDoneChip({ label, done, mark = true, onToggle, forw
       ✓
     </span>
   );
+  const doneAttr = { [note ? 'data-note-done-chip' : 'data-event-done-chip']: mark && onToggle ? (done ? '1' : '0') : undefined };
+  // 빛깔 점 (P112): 칩 자리 대신 작은 점 - 끝내면 그 자리에 ✓ 동그라미. 누르기·data-*는 칩과 같다
+  if (dot && label && c)
+    return (
+      <span
+        {...data}
+        {...act}
+        {...doneAttr}
+        data-chip-dot
+        aria-label={`${label.name} - ${done ? '완료 풀기' : note ? '메모 완료' : '일정 완료'}`}
+        className={`relative inline-flex items-center justify-center align-middle shrink-0 w-4 h-4 ${onToggle ? 'cursor-pointer' : ''} ${className}`}
+      >
+        {check ? checkMark : <span aria-hidden className="block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.border, border: `1px solid ${c.text}` }} />}
+      </span>
+    );
   return (
     <span
       {...data}

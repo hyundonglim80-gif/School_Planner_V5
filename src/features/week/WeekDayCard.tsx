@@ -15,6 +15,7 @@ import { DAY_CELL_BG, DAY_NUMBER_COLOR, dayToneOf } from '../../domain/dayTone';
 import { DAY_NAMES, parseDateStr } from '../../domain/dateUtils';
 import { periodPosition } from '../../domain/period';
 import EventDoneChip, { DoneMark } from '../events/EventDoneChip';
+import { useIsMobile } from '../../ui/useIsMobile';
 import type { LabelDoc, OverlaySpace } from '../../data/select';
 import DueBadge from '../events/DueBadge';
 import { spaceTitle } from '../../domain/spaceColor';
@@ -96,8 +97,11 @@ function EventChip({
   onDelete,
   onLinks,
   drag,
+  dot = false,
 }: {
   drag?: { enabled: boolean; onEnd: () => void };
+  /** 접힌 줄의 라벨을 빛깔 점으로 (P112 - 휴대폰) */
+  dot?: boolean;
   ev: ItemDoc;
   space?: OverlaySpace;
   day: string;
@@ -181,7 +185,9 @@ function EventChip({
             done={done}
             onToggle={onToggle}
             forward={!!label?.props?.forward}
-            className={`mr-1.5 text-2xs px-1.5 py-0.5 ${open ? '' : 'shrink-0 max-w-[5rem]'}`}
+            // 휴대폰 접힌 줄은 라벨을 빛깔 점으로 (P112 - 170px 남짓한 요일 칸에서 칩이 글을 두세 글자로 밀었다) · 편 줄은 이름까지
+            dot={dot && !open}
+            className={dot && !open ? 'tap-area mr-1 text-2xs' : `mr-1.5 text-2xs px-1.5 py-0.5 ${open ? '' : 'shrink-0 max-w-[5rem]'}`}
             data={{ 'data-week-event-chip': ev.id }}
           />
         )}
@@ -243,6 +249,8 @@ export default function WeekDayCard(props: WeekDayCardProps) {
   const doneRows = [...mine(events.filter(isDone)), ...others(overlay.filter(isDone))];
   // '▼ 완료 n' 줄 접기 (P106 - 하루 일정 칸과 같은 값, 이 기기에)
   const doneFolded = useEventDoneFold((s) => s.folded);
+  // 휴대폰은 접힌 일정 줄의 라벨을 빛깔 점으로 (P112)
+  const dot = useIsMobile();
   const row = ({ ev, isCarried, space }: { ev: ItemDoc; isCarried: boolean; space: OverlaySpace | null | undefined }) =>
     space === undefined ? (
       <EventChip
@@ -258,6 +266,7 @@ export default function WeekDayCard(props: WeekDayCardProps) {
         onToggle={() => props.onToggleDone(ev, isCarried)}
         onDelete={() => props.onDelete(ev)}
         onLinks={() => props.onOpenLinks(ev)}
+        dot={dot}
         drag={props.drop ? { enabled: props.drop.dragEnabled, onEnd: props.drop.onDragEnd } : undefined}
       />
     ) : (
@@ -275,6 +284,7 @@ export default function WeekDayCard(props: WeekDayCardProps) {
         onToggle={() => props.onToggleDone(ev, false)}
         onDelete={() => {}}
         onLinks={() => props.onOpenLinks(ev)}
+        dot={dot}
       />
     );
 

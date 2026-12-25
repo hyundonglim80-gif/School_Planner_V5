@@ -19,7 +19,9 @@ export type HelpBlock =
   /** 따라 하기 단계들 (P70): 할 일 + 해 보면 보이는 것, 그 창·화면을 곧바로 여는 '열어 보기' 단추 */
   | { t: 'steps'; items: HelpStep[] }
   /** 설명서에서 곧바로 받는 파일 단추 (P70 연습용 가상 명렬표) */
-  | { t: 'download'; file: HelpDownload };
+  | { t: 'download'; file: HelpDownload }
+  /** 이 아래 블록은 '▸ 더 자세히'로 접어 둔다 (P112 - 긴 주제는 기본 몇 줄만 먼저) - 한 주제에 하나만 */
+  | { t: 'more' };
 
 /** 따라 하기의 한 단계 */
 export interface HelpStep {
@@ -56,6 +58,8 @@ export interface HelpTopic {
   related?: string[];
   /** 서버를 쓰는 기능 - SPL5(라이트)에는 없다: 라이트의 설명서는 세부 설명 위에 그렇다고 알린다 (P66-4) */
   server?: boolean;
+  /** 지금 목차·분류·검색에 보이지 않는다(P112 - SPL5가 꺼진 동안의 SPL5 주제) - 창의 주제·주소로는 그대로 열린다 */
+  hidden?: boolean;
 }
 
 /** 기능별 분류(장). 설명서 첫 화면에 카드로 보인다. */

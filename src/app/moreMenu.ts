@@ -14,6 +14,8 @@ export interface MoreMenuItem {
   screens?: Scope[];
   /** 서버 기능 - SPL5(라이트)에서는 창이 없어 보이지 않는다 */
   serverOnly?: boolean;
+  /** 휴대폰(좁은 화면)에서는 보이지 않는다 (P112 - 휴대폰에서 종이 인쇄는 거의 쓰지 않는다) */
+  pcOnly?: boolean;
 }
 
 export const MORE_MENU: ReadonlyArray<{ section: MenuSection; items: MoreMenuItem[] }> = [
@@ -37,7 +39,7 @@ export const MORE_MENU: ReadonlyArray<{ section: MenuSection; items: MoreMenuIte
     items: [
       { id: 'backup', icon: '💾', label: '백업 · 가져오기 · 보내기' },
       // 인쇄 창 - 하루·주간·월간·년간, 구간·용지 방향·미리보기 (MENU.md 4장, app/printScreen)
-      { id: 'print', icon: '🖨️', label: '이 화면 인쇄' },
+      { id: 'print', icon: '🖨️', label: '이 화면 인쇄', pcOnly: true },
     ],
   },
   {

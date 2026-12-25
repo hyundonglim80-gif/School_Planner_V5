@@ -24,6 +24,7 @@ import { SCREENS } from './screens';
 import { isDatelessScope } from './route';
 import { formatActionBinding, resolveBindings, SHORTCUT_ACTIONS } from '../domain/shortcuts';
 import { useToday } from '../ui/useToday';
+import { useIsMobile } from '../ui/useIsMobile';
 import { shortcutTarget } from '../ui/shortcutTarget';
 import { Glyph, Icon } from '../ui/Icon';
 import { AvatarFace } from '../ui/AvatarFace';
@@ -416,6 +417,7 @@ function SpaceSelect() {
 function MoreMenu() {
   const { open, setOpen, ref } = useDropdown();
   const scope = useNav((s) => s.scope);
+  const isMobile = useIsMobile();
   return (
     <div className="relative" ref={ref}>
       <button
@@ -434,7 +436,7 @@ function MoreMenu() {
             <div key={section.section} role="group" aria-label={section.section} data-menu-section={section.section} className="border-t border-slate-100 first:border-t-0 mt-1 pt-1">
               <div className="px-4 pt-1.5 pb-0.5 text-2xs font-black text-slate-500 tracking-wide select-none">{section.section}</div>
               {section.items
-                .filter((item) => (!item.screens || item.screens.includes(scope)) && !(LITE && item.serverOnly))
+                .filter((item) => (!item.screens || item.screens.includes(scope)) && !(LITE && item.serverOnly) && !(isMobile && item.pcOnly))
                 .map((item) => (
                   <button
                     key={item.id}

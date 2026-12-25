@@ -10,7 +10,8 @@
 //     머리줄 맨 앞 칸 접기 ▼도 P107(12-21 사용자 '수업, 일정 왼쪽 상단의 접기 아이콘은 없어도 될 것 같아. 안 사용해')에 걷었다 - 칸은 늘 펼친 채.
 //     카드 ✏️는 없다(11-24 메모 요청 #200 - 교시를 누르면 곧바로 수정 칸이라 같은 일을 하는 단추가 둘이었다).
 //   - 📘 진도 줄(features/progress - P6-2): 진도를 넣은 과목이면 그 교시의 차시·준비물, 수정 칸에서 진도가 없으면 '📘 진도 만들기'(개인 공간만).
-//   - 🔔 종(features/bell - P6-3): '수업' 옆 단추로 수업 종 설정을 펼친다.
+//   - 🔔 종(features/bell - P6-3): '수업' 옆 단추로 수업 종 설정을 펼친다. 교시 시각이 하나도 없으면 숨긴다(P112 - 시각이 없으면 울 종이 없다, 오늘 칸은 '⏰ 교시 시각 넣기').
+//   - 학급(명렬표)이 하나도 없으면 📋 출석부·📢 알림장·🎯 뽑기를 숨긴다(P112 - 새로 시작한 선생님에게는 빈 창 셋, 학급은 시작 준비 카드·학급 화면에서).
 //   - 🍚 급식·📚 학사(features/school - P6-3): 카드 아래, 환경설정 '우리 학교'를 골랐을 때만.
 // 교과 모드 칸의 🙋 = 그 반·그 교시 교과 출결(P7-2 - 개인 공간에서, 칸의 반이 그 학년도 명렬표에 있을 때). 교시 카드의 반 도구 = 🪑 자리표·🎯 뽑기(P7-3 - 그 반으로 연다).
 // 교시마다 📊n = 그 교시 조사표(P7-4). 반 도구·🙋·📊는 적힌 것(출결·조사표 수)이 없으면 마우스를 올려야 보인다(P10-2), 수정 칸에도 같은 단추 줄.
@@ -19,7 +20,8 @@
 //   목록 줄 맨 앞 ▶/▼(11-25 메모 요청 #206 - 메모 화면 목록 줄과 같다) = 그 줄 아래에 진도 줄·지난 시간을 펴고 접는다(이 기기에 기억 - notes/entryOpen).
 // 카드 열(#206 - 환경설정 화면 배치 '카드 열', 이 기기에만): 자동 = 휴대폰 2열(일정·메모 칸과 같게)·PC 1열, 1~5열을 고르면 어디서나 그 수.
 //   한 줄에 둘 이상이면 카드가 좁아 첫 줄(교시·과목·내용·칩)이 줄을 바꾸고 여백이 준다.
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { lazyWithReload } from '../../app/lazyWithReload';
 import { setDate } from '../../app/nav';
 import { useCommonSettings } from '../../app/prefs';
@@ -27,7 +29,7 @@ import { listWindows, openWindow } from '../../app/windows';
 import { academicYearOf, addDays, shortDateLabel } from '../../domain/dateUtils';
 import { classLabelOf } from '../../domain/roster';
 import { periodSummary, readSubjectPeriods, subjectAttendanceDocId } from '../../domain/subjectAttendance';
-import { lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
+import { isBlankLessonDay, lessonsOn, OFF_REASON_LABEL, type LessonCell } from '../../domain/lessons';
 import { periodLabel, periodRangeLabel, periodStateAt, timesOf, validPeriods } from '../../domain/periodTimes';
 import { normalizeSlotText, parseSlot, previousSlotOf } from '../../domain/teachingSlot';
 import { useHolidayName } from '../../data/holidays';
@@ -47,6 +49,8 @@ import { useClasses } from '../class/classes';
 import { openSubjectAttendanceCell } from '../subjectAttendance/open';
 import { openSeating } from '../seating/open';
 import { openClassroom } from '../classroom/open';
+import { ATTENDANCE_PANEL } from '../attendance/open';
+import { NOTICE_PANEL } from '../notices/open';
 import { openClassPhotos } from '../photos/open';
 import { useLessonClassOf } from './lessonClass';
 import { reorderDragProps } from '../../ui/reorderDrag';
@@ -70,6 +74,8 @@ import { useDayViewOf } from '../day/dayView';
 import { GRID_COLS, useCardCols } from '../../app/cardCols';
 import { cappedColumns, useFitColumns } from '../../ui/useFitColumns';
 import { useIsMobile } from '../../ui/useIsMobile';
+import { useElementWidth } from '../../ui/useElementWidth';
+import { useDropdown } from '../../ui/useDropdown';
 import { isRowExpanded } from '../../domain/entryCollapse';
 import { setEntryOpen, useEntryOpen } from '../notes/entryOpen';
 import DayViewToggle from '../day/DayViewToggle';
@@ -101,6 +107,27 @@ const CARD_LOOK = {
 } as const;
 /** 수업 머리 단추 글 - 좁은 칸(휴대폰 · 37.5rem 아래)은 그림만 한 줄 (P93-7 - 다섯 단추가 두 줄을 차지해 첫 화면에 수업 카드가 덜 보였다. 이름은 title·aria-label) */
 const NARROW_HIDE = 'hidden @min-[37.5rem]:inline';
+/** 머리 도구 단추 꼴 (넓은 줄) */
+const HEAD_TOOL_BTN = 'tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer';
+/** 머리 도구 하나 - 넓으면 단추, 좁으면 '도구 ▾' 목록의 줄 (P112) */
+interface HeadTool {
+  key: string;
+  /** data-* (사용자 단축키·점검이 찾는 이름 - 단추와 목록 줄이 같다) */
+  attrs: Record<string, string | boolean>;
+  icon: string;
+  /** 넓은 줄의 글 ('' = 그림만) */
+  label: string;
+  /** 목록 줄의 글 */
+  menu: string;
+  aria: string;
+  title: string;
+  run: () => void;
+  className?: string;
+}
+/** 머리 도구를 '도구 ▾'로 접는 섹션 안쪽 폭 (36.5rem - 글자 크기를 따른다) */
+const narrowEdgePx = () => 36.5 * (typeof document === 'undefined' ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+/** 학급(명렬표)이 있어야 쓸 수 있는 머리줄 창 (P112) */
+const NEEDS_CLASS = new Set<string>([ATTENDANCE_PANEL, NOTICE_PANEL]);
 /** 지난 시간을 거슬러 찾는 날 수 */
 const PREV_LOOKBACK_DAYS = 60;
 
@@ -126,6 +153,7 @@ export default function DayLessons({ date }: { date: string }) {
   const classColorOf = useClassColorOf(date, sid);
 
   const { reorderAttr, reorderButton } = useReorderToggle('lessons');
+  const isMobile = useIsMobile();
   // 카드 / 목록 (#204 - 목록은 한 줄에 교시 하나)
   const look = useDayViewOf('lessons');
   const list = look === 'list';
@@ -137,13 +165,28 @@ export default function DayLessons({ date }: { date: string }) {
   const shape = list || cardCols === 1 ? CARD_LOOK.wide : cardCols ? CARD_LOOK.narrow : CARD_LOOK.phone;
   const gridClass = list ? 'grid-cols-1 gap-1.5' : cardCols > 1 ? `${GRID_COLS[cardCols]} ${shape.grid}` : shape.grid;
   // 좁은 카드인가 - 진도 줄 끝 단추(🔗 잇기·이 교시 밀기)는 카드 폭에 들지 않아 수정 칸에서 (자동이면 휴대폰 폭 = sm 아래에서만 2열)
-  const isMobile = useIsMobile();
   const narrowCard = !list && (cardCols > 1 || (cardCols === 0 && isMobile));
   // 목록 줄 펴기 (#206 - 누른 것만 이 기기에, 메모 펼침과 같은 곳 - 수업 링크 id 'lesson:날짜:교시')
   const opened = useEntryOpen((s) => s.open);
   // 수업 종 설정 - '⏰ 수업' 옆 🔔 단추로 펼친다 (V4 10-07 사용자 요청 - 시간표 창에서 옮김)
   const bell = useClassBell();
   const [bellOpen, setBellOpen] = useState(false);
+  // 좁은 칸(휴대폰·한눈에·옆 칸이 열린 PC)인가 - 머리 도구를 '도구 ▾' 하나로 (P112 - 그림만인 단추 여섯이 무엇인지 몰랐다).
+  //   CSS 경계(@container 37.5rem)와 맞춘다: 재는 것은 섹션 안쪽 폭이라 그 여백(1rem)만큼 뺀 36.5rem
+  const sectionRef = useRef<HTMLElement>(null);
+  const headWidth = useElementWidth(sectionRef, (w) => w < narrowEdgePx(), isMobile ? 0 : 9999);
+  const toolsNarrow = headWidth < narrowEdgePx();
+  const { open: toolsOpen, setOpen: setToolsOpen, ref: toolsRef, portalRef: toolsPortalRef } = useDropdown();
+  const [menuAt, setMenuAt] = useState({ top: 0, left: 0 });
+  // 목록이 떠 있는 동안 굴리면 닫는다 (자리가 단추와 어긋나지 않게)
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const close = (e: Event) => {
+      if (!toolsPortalRef.current?.contains(e.target as Node)) setToolsOpen(false);
+    };
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [toolsOpen, setToolsOpen, toolsPortalRef]);
   // 휴대폰 카드 ⋯ 도구 메뉴 (12-10 사용자 요청 - PC에서 마우스를 올리면 뜨는 단추를 모아) - 연 교시 하나, 메뉴 밖을 누르면 닫힌다
   const [menuFor, setMenuFor] = useState<number | null>(null);
   useEffect(() => {
@@ -176,10 +219,14 @@ export default function DayLessons({ date }: { date: string }) {
   const schoolYear = academicYearOf(date);
   // 🎯 뽑기(담임)의 학급: 교과 + 담임은 담임반, 담임은 학급 화면에서 고른 학급(자리표가 고른다)
   const homeroomClass = preset === 'subjectHomeroom' ? classes.find((k) => k.year === schoolYear && classLabelOf(k) === normalizeSlotText(mode.homeroomClass)) : undefined;
+  // 학급이 하나라도 있나 (P112 - 없으면 출석부·알림장·뽑기를 숨긴다)
+  const hasClass = classes.length > 0;
+  // 🔔 종 - 교시 시각이 있을 때만(P112). 켜 두었거나 펼친 동안은 끌 수 있게 그대로
+  const showBell = validPeriods(times).length > 0 || bell.enabled || bellOpen;
 
   const cellOf = (n: number) => view.cells.find((c) => c.n === n);
   // 시간표가 없는 날 (P93-7 - '과목 미등록' 여섯 줄 대신 한 줄 안내): 쉬는 날이 아니고, 그날 시간표가 없고, 어느 교시에도 적은 것이 없다
-  const noTimetable = !view.off && !view.timetable && view.cells.every((c) => !c.subject && !c.linkIds.length && !c.attachments.length);
+  const noTimetable = !view.off && isBlankLessonDay(view);
   const showBellHint = isToday && !loading && !bellHintOff && !view.off && !noTimetable && validPeriods(times).length === 0;
   const [blankShownFor, setBlankShownFor] = useState<string | null>(null);
   const blankFolded = noTimetable && blankShownFor !== date;
@@ -213,10 +260,78 @@ export default function DayLessons({ date }: { date: string }) {
 
   const offText = view.off ? (view.off === 'holiday' ? `🎌 ${holidayName(date) ?? OFF_REASON_LABEL.holiday}` : view.off === 'vacation' ? '🏖️ 방학' : `🚫 ${OFF_REASON_LABEL.skip}`) : '';
   // 하루 수업 머리줄 단추 (창 목록의 lessonHeader - 알림장·출석부·진도·뽑기는 그 기능을 옮기는 세션이 등록한다)
-  const headerWindows = listWindows().filter((d) => d.lessonHeader && (d.show?.({ homeroom: showHomeroomTools, classUnit: isClassUnit }) ?? true));
+  const headerWindows = listWindows().filter(
+    (d) => d.lessonHeader && (d.show?.({ homeroom: showHomeroomTools, classUnit: isClassUnit }) ?? true) && (hasClass || !NEEDS_CLASS.has(d.id)),
+  );
+  // 머리 도구 (종·출석부·알림장·진도·뽑기·교실 화면) - 넓으면 단추 줄, 좁으면 '도구 ▾' 하나에 이름과 함께 (P112)
+  const headTools: HeadTool[] = [
+    ...(showBell
+      ? [
+          {
+            key: 'bell',
+            attrs: { 'data-day-bell': true, 'aria-expanded': bellOpen },
+            icon: bell.enabled ? '🔔' : '🔕',
+            label: '종',
+            menu: bell.enabled ? '수업 종 (켜짐)' : '수업 종',
+            aria: '수업 종',
+            title: '수업 종 - 교시 시작·끝 시각에 종을 울립니다',
+            run: () => setBellOpen((v) => !v),
+            className: `tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+              bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
+            }`,
+          },
+        ]
+      : []),
+    ...headerWindows.map((d) => ({
+      key: d.id,
+      attrs: { 'data-lessons-tool': d.id, ...(isShortcutId(d.id) ? shortcutTarget(d.id) : {}) },
+      icon: d.icon,
+      label: d.title,
+      menu: d.title,
+      aria: d.title,
+      title: d.title,
+      run: () => openWindow(d.id, { date, ...(sid ? { sid } : {}) }),
+    })),
+    ...(showHomeroomTools && inPersonal && hasClass
+      ? [
+          {
+            key: 'drawStudent',
+            attrs: { 'data-lessons-tool': 'drawStudent', ...shortcutTarget('drawStudent') },
+            icon: '🎯',
+            label: '뽑기',
+            menu: '발표자 뽑기',
+            aria: '뽑기',
+            title: '발표자 뽑기 - 자리표가 뽑기 칸을 펴서 열립니다',
+            run: () => openSeating({ draw: true, classId: homeroomClass?.id }),
+          },
+        ]
+      : []),
+    {
+      key: 'classroom',
+      attrs: { 'data-lessons-tool': 'classroom', ...shortcutTarget('classroom') },
+      icon: '📺',
+      // 넓은 줄에서는 그림만 (P93-2 - 머리줄 단추가 이미 여섯이라 넓은 꼴 한 줄에서 칸 밖으로 3px 나갔다)
+      label: '',
+      menu: '교실 화면',
+      aria: '교실 화면',
+      title: '교실 화면 - 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만) · PC는 새 창으로 열려 다른 모니터(교실 TV)로 옮길 수 있습니다',
+      run: openClassroom,
+    },
+  ];
+  const inlineTool = (t: HeadTool) => (
+    <button key={t.key} type="button" {...t.attrs} onClick={t.run} title={t.title} aria-label={t.aria} className={t.className ?? HEAD_TOOL_BTN}>
+      <Glyph e={t.icon} />
+      {t.label && (
+        <>
+          {' '}
+          <span className={NARROW_HIDE}>{t.label}</span>
+        </>
+      )}
+    </button>
+  );
 
   return (
-    <section data-day-lessons={date} data-lessons-view={look} {...reorderAttr} className={DAY_PANEL}>
+    <section ref={sectionRef} data-day-lessons={date} data-lessons-view={look} {...reorderAttr} className={DAY_PANEL}>
       <div className={`flex flex-wrap items-start @min-[37.5rem]:items-center justify-between gap-2 ${DAY_PANEL_HEAD} mb-4`}>
         {/* 제목은 줄어들지 않는다. 좁으면 오른쪽의 '지금' 안내만 줄어든다 (V4 - '수업'이 '수/업'으로 꺾였다).
             휴대폰은 단추(종·출석부·알림장·진도·뽑기)가 제목 뒤에서 줄을 바꾼다 - 한 줄이면 390px 화면 밖으로 나갔다(P9-3).
@@ -231,63 +346,63 @@ export default function DayLessons({ date }: { date: string }) {
             </span>
             <h3 className="text-base font-extrabold text-slate-800">수업</h3>
           </div>
-          <button
-            type="button"
-            data-day-bell
-            aria-expanded={bellOpen}
-            onClick={() => setBellOpen((v) => !v)}
-            className={`tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-              bell.enabled ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
-            }`}
-            title="수업 종 - 교시 시작·끝 시각에 종을 울립니다"
-            aria-label="수업 종"
-          >
-            <Glyph e={bell.enabled ? '🔔' : '🔕'} /> <span className={NARROW_HIDE}>종</span>
-          </button>
+          {!toolsNarrow && headTools.filter((t) => t.key === 'bell').map(inlineTool)}
           {offText && (
             <span data-lessons-off={view.off} className="whitespace-nowrap text-2xs font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100" title="이날은 시간표 수업이 없습니다 (그날 따로 적은 과목은 보입니다)">
               {leadGlyph(offText)}
             </span>
           )}
-          {headerWindows.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              data-lessons-tool={d.id}
-              {...(isShortcutId(d.id) ? shortcutTarget(d.id) : {})}
-              onClick={() => openWindow(d.id, { date, ...(sid ? { sid } : {}) })}
-              title={d.title}
-              aria-label={d.title}
-              className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-            >
-              <Glyph e={d.icon} /> <span className={NARROW_HIDE}>{d.title}</span>
-            </button>
-          ))}
-          {showHomeroomTools && inPersonal && (
-            <button
-              type="button"
-              data-lessons-tool="drawStudent"
-              {...shortcutTarget('drawStudent')}
-              onClick={() => openSeating({ draw: true, classId: homeroomClass?.id })}
-              title="발표자 뽑기 - 자리표가 뽑기 칸을 펴서 열립니다"
-              aria-label="뽑기"
-              className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-            >
-              <Glyph e="🎯" /> <span className={NARROW_HIDE}>뽑기</span>
-            </button>
+          {toolsNarrow ? (
+            headTools.length > 0 && (
+              <div ref={toolsRef} className="shrink-0">
+                <button
+                  type="button"
+                  data-lessons-tools-menu
+                  aria-expanded={toolsOpen}
+                  aria-haspopup="menu"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setMenuAt({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 232)) });
+                    setToolsOpen((v) => !v);
+                  }}
+                  title={headTools.map((t) => t.menu).join(' · ')}
+                  className={HEAD_TOOL_BTN}
+                >
+                  도구 <Glyph e="▾" />
+                </button>
+                {toolsOpen &&
+                  createPortal(
+                    <div
+                      ref={toolsPortalRef}
+                      role="menu"
+                      data-lessons-tools-list
+                      style={{ top: menuAt.top, left: menuAt.left }}
+                      className="fixed z-50 w-56 max-w-[calc(100vw-1rem)] bg-white border border-slate-200 rounded-xl shadow-lg p-1 flex flex-col"
+                    >
+                      {headTools.map((t) => (
+                        <button
+                          key={t.key}
+                          type="button"
+                          role="menuitem"
+                          {...t.attrs}
+                          onClick={() => {
+                            setToolsOpen(false);
+                            t.run();
+                          }}
+                          title={t.title}
+                          className="tap-area w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-100 text-left whitespace-nowrap cursor-pointer"
+                        >
+                          <Glyph e={t.icon} /> {t.menu}
+                        </button>
+                      ))}
+                    </div>,
+                    document.body,
+                  )}
+              </div>
+            )
+          ) : (
+            headTools.filter((t) => t.key !== 'bell').map(inlineTool)
           )}
-          <button
-            type="button"
-            data-lessons-tool="classroom"
-            {...shortcutTarget('classroom')}
-            onClick={openClassroom}
-            title="교실 화면 - 시계·오늘 시간표·타이머 (학생이 봐도 되는 것만) · PC는 새 창으로 열려 다른 모니터(교실 TV)로 옮길 수 있습니다"
-            aria-label="교실 화면"
-            className="tap-area whitespace-nowrap px-1.5 @min-[37.5rem]:px-2 py-1 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-          >
-            {/* 그림만 (P93-2 - 머리줄 단추가 이미 여섯이라 넓은 꼴 한 줄에서 칸 밖으로 3px 나갔다) */}
-            <Glyph e="📺" />
-          </button>
         </div>
         {nowLine && (
           <div className="order-3 @min-[37.5rem]:order-2 basis-full @min-[37.5rem]:basis-auto flex items-center @min-[37.5rem]:justify-end min-w-0 @min-[37.5rem]:flex-1">

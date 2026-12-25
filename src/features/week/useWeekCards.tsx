@@ -10,6 +10,7 @@ import { setDate, setScope, useNav } from '../../app/nav';
 import { useScreenPrefs } from '../../app/screenPrefs';
 import { useCommonSettings } from '../../app/prefs';
 import { weekdayOf } from '../../domain/dateUtils';
+import { isBlankLessonDay } from '../../domain/lessons';
 import { periodStateAt, timesOf } from '../../domain/periodTimes';
 import { itemLabels, itemsOn, useDocs, useFirstLoading, useHolidayVersion, useLabelTree, useOverlaySpaces, type OverlaySpace } from '../../data/select';
 import { useClock } from '../../ui/useClock';
@@ -117,7 +118,7 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
   // 진도 (P6-2) - 셈하는 마지막 날까지 (개인 공간에서만 겹친다)
   const { marks } = useProgressMarks(days[days.length - 1]);
   const rowsOf = (shown: readonly string[]) => Math.max(periodDefs.length, ...shown.map((d) => lessons[d]?.cells.length ?? 0));
-  const lessonRows = (day: string, rows: number) => {
+  const lessonRows = (day: string, rows: number, blank: boolean) => {
     const view = lessons[day];
     if (!showClass || !view || !sid) return undefined;
     const state = day === today ? periodStateAt(times, new Date(nowMs), rows) : null;
@@ -134,6 +135,7 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
         onLinks={(n) => openLinkViewer({ sid, id: lessonLinkId(day, n) })}
         loading={lessonsLoading}
         chips={weekLessons === 'chips'}
+        blank={blank}
       />
     );
   };
@@ -199,6 +201,8 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
     const weekdays = stacked ? shown.filter((d) => !isWeekendDay(d)) : shown;
     // 교시 줄 수는 수업 줄이 서는 날끼리 (한 칸에 모은 토·일은 수업 줄이 없다)
     const rows = rowsOf(weekdays);
+    // 수업 줄이 서는 날 모두 시간표도 적은 것도 없으면 빈 교시 줄 대신 한 줄 (P112 - 새로 시작한 선생님에게 '1교시 -' 여섯 줄이 요일마다 섰다)
+    const blank = weekdays.length > 0 && weekdays.every((d) => !lessons[d] || isBlankLessonDay(lessons[d]));
     const openDay =
       opts.onOpenDay ??
       ((day: string) => {
@@ -222,7 +226,7 @@ export function useWeekCards(sid: string | null, date: string, days: readonly st
           sid={sid}
           showEvents={showEvents}
           eventsWaiting={eventsWaiting}
-          lessons={o.noLessons ? undefined : lessonRows(day, rows)}
+          lessons={o.noLessons ? undefined : lessonRows(day, rows, blank)}
           labelsOf={(ev) => itemLabels(spaceOf(ev)?.tree ?? eventTree, ev.labelIds)}
           pickedIds={pickedHere}
           multiOn={multi.on}

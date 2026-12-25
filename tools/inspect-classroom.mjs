@@ -231,8 +231,14 @@ try {
     const { page: ph, errors: e2 } = await newPage(browser, { width: 390, height: 844, isMobile: true, hasTouch: true });
     await ph.clock.install({ time: new Date(`${DAY}T10:15:00`) });
     await open(ph, `#/day/${DAY}`);
-    const pbtn = ph.locator(sel('lessons-tool', 'classroom'));
-    r.check(await waitFor(pbtn, 8000), '휴대폰도 📺');
+    // 휴대폰 수업 칸 머리 단추는 '도구 ▾' 하나에 모여 있다 (P112)
+    const menuBtn = ph.locator(sel('lessons-tools-menu'));
+    r.check(await waitFor(menuBtn, 8000), '휴대폰 수업 칸 머리 = 도구 ▾ 하나 (P112)');
+    r.check((await ph.locator(`${sel('day-lessons')} ${sel('lessons-tool')}`).count()) === 0, '휴대폰 머리에 그림 단추가 늘어서지 않는다');
+    await menuBtn.click();
+    const pbtn = ph.locator(`${sel('lessons-tools-list')} ${sel('lessons-tool', 'classroom')}`);
+    r.check(await waitFor(pbtn, 3000), '도구 ▾ 목록에 📺 교실 화면');
+    r.check(((await pbtn.textContent()) ?? '').includes('교실 화면'), '목록 줄은 이름과 함께');
     await pbtn.click();
     const pb = ph.locator(sel('classroom', 'overlay'));
     r.check(await waitFor(pb), '휴대폰 = 화면을 덮는 판 (새 창 없음)');
@@ -241,6 +247,10 @@ try {
     r.check(wide <= 390, `휴대폰 가로 넘침 없음 (${wide})`);
     await ph.locator(sel('classroom-close')).click();
     r.check(await waitFor(async () => (await pb.count()) === 0), '휴대폰 ✕ = 판 닫기');
+    // 휴대폰 ⋮에는 '이 화면 인쇄'가 없다 (P112)
+    await ph.locator(sel('more-menu')).click();
+    r.check(await waitFor(ph.locator(sel('menu-item', 'backup')), 3000) && (await ph.locator(sel('menu-item', 'print')).count()) === 0, '휴대폰 ⋮ = 인쇄 없음 (P112)');
+    await ph.keyboard.press('Escape');
     r.check(e2.length === 0, `휴대폰 화면 오류 없음 ${e2.join(' | ')}`);
     await ph.context().close();
   }

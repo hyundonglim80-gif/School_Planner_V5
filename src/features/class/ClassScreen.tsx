@@ -27,6 +27,7 @@ import { CLASS_TOOLS, type ClassTool } from './tools';
 import { openClassRoster, setClassView, useClassView } from './view';
 import { isDirty, useRosterDraft } from './rosterDraft';
 import { openStudentRecord } from '../studentRecord/open';
+import { openClassroom } from '../classroom/open';
 import { shortcutTarget } from '../../ui/shortcutTarget';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
@@ -84,6 +85,7 @@ function ClassHub() {
     else if (id === 'seating' || id === 'drawStudent') openSeating({ classId: cls?.id, draw: id === 'drawStudent' });
     else if (id === 'evalOverview') openEvalOverview({ classId: cls?.id });
     else if (id === 'studentRecord') openStudentRecord({ classId: cls?.id });
+    else if (id === 'classroom') openClassroom();
     else runFromButton(id);
   };
   // 오늘 출결 (출석한 학생은 적지 않는다 - 적힌 학생만)

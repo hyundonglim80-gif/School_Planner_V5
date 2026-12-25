@@ -36,6 +36,8 @@ export default function MorningChips({ today, sid }: { today: string; sid: strin
   const noticeLines = readNoticeLines(notices[today]?.lines).length;
   const birthdays = cls ? birthdaysOn(cls.students ?? [], today) : [];
   const endingToday = itemsOn(items, today, 'event').filter((it) => isPeriod(it) && it.endDate === today && !doneOnDay(it, today)).length;
+  // 학급(명렬표)이 하나도 없으면 줄째 없다 (P112 - 새로 시작한 선생님에게 '알림장 아직'만 덩그러니 섰다)
+  if (classes.length === 0) return null;
 
   return (
     <div data-morning-line className="flex flex-wrap items-center gap-1.5 -mb-3">

@@ -133,6 +133,13 @@ try {
   await item('insp_man_e1', { kind: 'event', date: DAY, text: '설명서점검 일정', labelIds: ['insp_man_el'], time: '09:30', linkIds: ['insp_man_n1'] });
   await item('insp_man_e2', { kind: 'event', date: DAY, endDate: '2026-10-12', text: '설명서점검 기간', order: 'Zz2', workdays: true });
   await item('insp_man_e3', { kind: 'event', date: YESTERDAY, text: '설명서점검 지난 일정' });
+  // 작년 학년도 일정 - 주간 🕰️ 작년 이맘때 단추는 작년 자료가 있을 때만 선다(P112)
+  // 교시 시각 - 수업 칸 🔔 종은 교시 시각이 있을 때만 선다(P112)
+  const common0 = (await getDoc(A.ref('settings', 'common'))).data();
+  undo.add(async () => (common0 ? setDoc(A.ref('settings', 'common'), common0) : deleteDoc(A.ref('settings', 'common'))));
+  const periods = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, name: `${i + 1}교시`, start: `${String(9 + i).padStart(2, '0')}:00`, end: `${String(9 + i).padStart(2, '0')}:40` }));
+  await setDoc(A.ref('settings', 'common'), { ...(common0 ?? {}), periods, updatedAt: serverTimestamp() });
+  await item('insp_man_ly', { kind: 'event', date: '2025-10-09', text: '설명서점검 작년 일정' });
   const table = { id: 't1', rows: [{ cells: [{ v: '가' }, { v: '나' }] }, { cells: [{ v: '1' }, { v: '2' }] }], createdAt: Date.now() };
   const img = { name: '점검.png', url: 'https://drive.google.com/uc?id=insp_man_img', type: 'image/png', driveId: 'insp_man_img' };
   await item('insp_man_n1', { kind: 'note', date: DAY, text: '설명서점검 기록', labelIds: ['insp_man_nl'], linkIds: ['insp_man_e1'], tables: [table], attachments: [img], studentIds: [`${CLASS}/m1`] });
@@ -176,6 +183,20 @@ try {
     await q(sel('help-tree-toggle')).click();
     await win('help', { topic: 'trash' });
     r.check(await has(sel('help-detail', 'trash'), 3000), '열린 설명서를 다른 주제로 다시 열면 그 항목');
+    // 긴 주제는 기본 몇 줄만 먼저, 나머지는 '▸ 더 자세히' (P112)
+    await q(sel('help-crumb-home')).click();
+    await q(sel('help-search')).fill('현장체험학습');
+    await q(`${sel('help-content')} ${sel('help-topic', 'progress')}`).click();
+    r.check((await q(sel('help-more')).getAttribute('data-help-more')) === 'open', "찾는 말이 접힌 글에만 있으면 '더 자세히'를 펴 둔다 (P112)");
+    await q(sel('help-more-toggle')).click();
+    r.check((await q(sel('help-more')).getAttribute('data-help-more')) === 'closed', "'접기'로 접는다");
+    await q(sel('help-crumb-home')).click();
+    await q(sel('help-search')).fill('');
+    await win('help', { topic: 'table-make' });
+    await has(sel('help-detail', 'table-make'), 3000);
+    r.check((await q(sel('help-more')).getAttribute('data-help-more')) === 'closed', "찾지 않고 열면 '더 자세히'는 접힌 채");
+    await q(sel('help-more-toggle')).click();
+    r.check(await q(`${sel('help-more')} h4`).first().isVisible(), '누르면 접어 둔 글이 보인다');
     await closeAll();
   }
 
@@ -198,6 +219,22 @@ try {
     r.check(await has(sel('account-panel')), '프로필 사진 → 계정 칸');
     r.check((await q(sel('account-email')).innerText()).includes('teacher@example.com'), '계정 칸에 메일');
     r.check((await count(sel('account-groups'))) === 1 && (await count(sel('logout'))) === 1, '계정 칸에 👥 공유 그룹·로그아웃');
+    await page.keyboard.press('Escape');
+  });
+
+  // 새로 시작하는 선생님 10분 준비 (P112) - 여덟 단계 · 열어 보기
+  await topic('first-ten-minutes', async () => {
+    await win('help', { topic: 'first-ten-minutes' });
+    r.check(await has(`${sel('help-detail', 'first-ten-minutes')} ${sel('help-steps')}`, 6000), '단계 줄');
+    r.check((await count(sel('help-step'))) === 8 && (await count(sel('help-step-see'))) === 8, '여덟 단계 - 로그인부터 백업까지, 단계마다 보이는 것');
+    await q(sel('help-open', 'backup')).click();
+    r.check(await has(sel('backup-window'), 6000), '열어 보기 → 💾 백업 창');
+  });
+
+  // 학생 정보는 어디에 (P112) - 설명서가 말하는 로그아웃 자리
+  await topic('student-data', async () => {
+    await q(sel('account')).click();
+    r.check((await count(sel('logout'))) === 1, '계정 칸 로그아웃 (이 기기에 담아 둔 자료를 지운다)');
     await page.keyboard.press('Escape');
   });
 
@@ -260,6 +297,8 @@ try {
   // ════════ 2장 화면 보기 ════════
   await topic('day-overview', async () => {
     for (const s of ['day-lessons', 'day-events', 'day-journal']) r.check((await count(sel(s))) === 1, `하루 화면 ${s}`);
+    // 앞 주제가 닫은 옆 칸이 걷히는 동안은 수업 칸이 좁아 머리 단추가 '도구 ▾' 하나다(P112) - 넓어질 때까지
+    await waitFor(async () => (await count(sel('lessons-tools-menu'))) === 0, 5000);
     r.check((await count(sel('day-bell'))) === 1, '수업 칸 머리줄 🔔 종');
     r.check((await count('[data-lessons-settings], [data-event-labels-settings], [data-journal-labels-settings]')) === 0, '수업·일정·메모 칸 머리 ⚙️는 없다 (P103 - ⋮ 메뉴 시간표·라벨 관리)');
     r.check((await count(sel('lessons-tool', 'attendance'))) + (await count(sel('lessons-tool', 'notices'))) === 2, '담임: 📋 출석부·📢 알림장');
@@ -708,6 +747,16 @@ try {
     r.check(await has(sel('class-students')), '학생 명단');
     r.check((await count(sel('class-view'))) === 2, '이름 / 📷 사진');
     r.check((await count(sel('class-today'))) === 1, '📋 출석부 카드에 오늘 출결 (P59-3)');
+  });
+
+  // 📺 교실 화면 (P112 - 수업 칸 주제에서 떼었다): 여는 길 둘
+  await topic('classroom-screen', async () => {
+    await go(`#/day/${DAY}`, 'day');
+    r.check(await waitFor(async () => (await count(sel('lessons-tool', 'classroom'))) === 1, 6000), '하루 수업 칸 제목 옆 📺');
+    await go('#/class', 'class');
+    if (await count(sel('roster'))) await q(sel('class-mode', 'hub')).click();
+    r.check(await waitFor(async () => (await count(sel('class-tool', 'classroom'))) === 1, 6000), '학급 화면 📺 교실 화면 카드');
+    await go(`#/day/${DAY}`, 'day');
   });
 
   /** 학급 화면의 명렬표 (관리 · 검색 · 암기) */
