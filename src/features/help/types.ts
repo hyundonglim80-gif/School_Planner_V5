@@ -56,6 +56,8 @@ export interface HelpTopic {
   related?: string[];
   /** 서버를 쓰는 기능 - SPL5(라이트)에는 없다: 라이트의 설명서는 세부 설명 위에 그렇다고 알린다 (P66-4) */
   server?: boolean;
+  /** 지금 목차·분류·검색에 보이지 않는다(P112 - SPL5가 꺼진 동안의 SPL5 주제) - 창의 주제·주소로는 그대로 열린다 */
+  hidden?: boolean;
 }
 
 /** 기능별 분류(장). 설명서 첫 화면에 카드로 보인다. */

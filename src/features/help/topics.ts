@@ -31,7 +31,10 @@ import type { HelpCategory, HelpTopic } from './types';
 export type { HelpBlock, HelpCategory, HelpDownload, HelpExample, HelpStep, HelpTopic } from './types';
 
 // 따라 하기(P70)는 시작하기 바로 뒤 - 처음 쓰는 사람이 차례대로 따라 한다
-export const HELP_CATEGORIES: HelpCategory[] = [start, tour, views, events, lessons, notes, attachments, classroom, find, share, settings, trouble];
+const CHAPTERS: HelpCategory[] = [start, tour, views, events, lessons, notes, attachments, classroom, find, share, settings, trouble];
+
+/** 목차·분류·검색에 보이는 장 - 숨긴 주제(hidden - P112 SPL5가 꺼진 동안의 SPL5)는 빼고 */
+export const HELP_CATEGORIES: HelpCategory[] = CHAPTERS.map((c) => (c.topics.some((t) => t.hidden) ? { ...c, topics: c.topics.filter((t) => !t.hidden) } : c));
 
 // ── 자리표 풀기 ────────────────────────────────────────────────────────
 
@@ -90,6 +93,11 @@ export const ALL_HELP_TOPICS: Array<HelpTopic & { category: HelpCategory }> = HE
   category.topics.map((topic) => ({ ...topic, category })),
 );
 
+/** 숨긴 주제까지 - 창의 주제(windowList help)·주소·[[연결]]로는 숨긴 주제도 열린다 */
+const EVERY_HELP_TOPIC: Array<HelpTopic & { category: HelpCategory }> = CHAPTERS.flatMap((chapter, i) =>
+  chapter.topics.map((topic) => ({ ...topic, category: HELP_CATEGORIES[i] })),
+);
+
 export function findHelpTopic(id: string) {
-  return ALL_HELP_TOPICS.find((t) => t.id === id);
+  return EVERY_HELP_TOPIC.find((t) => t.id === id);
 }

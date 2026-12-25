@@ -555,8 +555,9 @@ export default function HelpWindow({ params, close, raise }: WindowProps<HelpPar
     // 이전·다음은 같은 분류 안에서만 오간다 (분류 끝에서 다른 분류로 넘어가면 어디 있는지 헷갈린다)
     const siblings = topic.category.topics;
     const index = siblings.findIndex((t) => t.id === topic.id);
-    const prev = siblings[index - 1];
-    const next = siblings[index + 1];
+    // 숨긴 주제(P112)는 분류 목록에 없어 이전·다음 없이
+    const prev = index > 0 ? siblings[index - 1] : undefined;
+    const next = index >= 0 ? siblings[index + 1] : undefined;
     const related = (topic.related || []).map(findHelpTopic).filter((t): t is NonNullable<typeof t> => !!t);
 
     return (

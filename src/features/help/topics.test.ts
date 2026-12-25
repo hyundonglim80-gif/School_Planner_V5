@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import '../../app/windowList';
 import { listWindows } from '../../app/windows';
 import { formatActionBinding, SHORTCUT_ACTIONS } from '../../domain/shortcuts';
-import { ALL_HELP_TOPICS, HELP_CATEGORIES, INLINE_TOKEN, topicText, type HelpBlock } from './topics';
+import { ALL_HELP_TOPICS, HELP_CATEGORIES, INLINE_TOKEN, findHelpTopic, topicText, type HelpBlock } from './topics';
 
 // 설명서 내용 (V4 lib/helpTopics.test.ts에서 옮김 - P9-1). 장 파일의 글은 ?raw로 읽는다.
 const chapterSources = import.meta.glob('./chapters/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -63,15 +63,22 @@ describe('설명서 내용', () => {
     expect(new Set(HELP_CATEGORIES.map((c) => c.id)).size).toBe(HELP_CATEGORIES.length);
   });
 
+  it('SPL5가 꺼진 동안 SPL5 주제는 목차·검색에서 빠지고 주소·연결로는 열린다 (P112)', () => {
+    expect(ALL_HELP_TOPICS.some((t) => t.id === 'lite')).toBe(false);
+    expect(HELP_CATEGORIES.find((c) => c.id === 'start')?.topics.some((t) => t.id === 'lite')).toBe(false);
+    expect(findHelpTopic('lite')?.category.id).toBe('start');
+  });
+
+  // 숨긴 주제(P112 - SPL5가 꺼진 동안의 lite)도 [[연결]]로는 열리므로 findHelpTopic으로 본다
   it('다른 항목으로 가는 연결은 모두 있는 항목을 가리킨다', () => {
     const broken: string[] = [];
     for (const topic of ALL_HELP_TOPICS) {
       for (const id of topic.related || []) {
-        if (!topicIds.has(id)) broken.push(`${topic.id} → related:${id}`);
+        if (!findHelpTopic(id)) broken.push(`${topic.id} → related:${id}`);
       }
       for (const text of [...textsOf(topic.blocks), ...exampleTexts(topic)]) {
         for (const m of text.matchAll(/\[\[([a-z0-9-]+)\|/g)) {
-          if (!topicIds.has(m[1])) broken.push(`${topic.id} → [[${m[1]}]]`);
+          if (!findHelpTopic(m[1])) broken.push(`${topic.id} → [[${m[1]}]]`);
         }
       }
     }

@@ -52,7 +52,7 @@ const tour: HelpCategory = {
           text: '그 학년도 **3학년 2반**을 이미 쓰고 있다면 연습용 명렬표를 올릴 때 묻는 창을 잘 봅니다. **3학년 2반 - 새 학급**이 아니면 **취소** - 같은 반의 진짜 명단이 가상 학생으로 바뀝니다.',
         },
       ],
-      related: ['tour-day1', 'lite', 'layout'],
+      related: SPL5_ON ? ['tour-day1', 'lite', 'layout'] : ['tour-day1', 'layout'],
       examples: [
         {
           title: '이미 SP5를 쓰는 선생님이 섞이지 않게 연습하기',
