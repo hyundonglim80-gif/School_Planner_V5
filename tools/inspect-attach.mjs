@@ -313,6 +313,13 @@ try {
   const pcForm = pcPanel.locator(sel('note-pc-form'));
   r.check(await waitFor(pcForm), '💻 = 위치 적는 줄');
   r.check((await pcForm.locator(sel('note-pc-helper-hint')).count()) === 1, '도우미를 켜지 않았으면 도우미 깔기 안내');
+  // 표시가 꺼져 있어도 📂 찾아보기는 보이고, 누르면 도우미를 부르지 않고 '깔았어요'를 묻는다 (12-28 - 표시를 켜지 않아 단추를 못 찾았다)
+  const urlAsk = wp.url();
+  await pcForm.locator(sel('note-pc-browse')).click();
+  r.check(
+    (await waitFor(pcForm.locator(sel('note-pc-helper-ask')))) && (await pcForm.locator(sel('note-pc-helper-yes')).count()) === 1 && (await pcForm.locator('[data-note-pc-picking]').count()) === 0 && wp.url() === urlAsk,
+    '표시가 꺼져 있으면 찾아보기 = 깔았어요 묻기 (도우미를 부르지 않는다)',
+  );
   const pcInput = pcForm.locator(sel('note-pc-input'));
   await pcInput.fill('\\\\server\\share\\계획.hwp');
   await pcInput.press('Enter');
