@@ -54,7 +54,9 @@ import { createNote, deleteNote, saveNote, setNoteDone, setNoteFavorite, toggleN
 import EntryBody from './EntryBody';
 import EventDoneChip from '../events/EventDoneChip';
 import { extractImageFiles, pastedTable, tablePastedText, uploadAttachments } from './attach';
-import AttachMenu, { UrlLinkForm } from './AttachMenu';
+import AttachMenu, { PcPathForm, UrlLinkForm } from './AttachMenu';
+import { fileAnchorProps } from '../pcfile/pcOpen';
+import { isWindowsPc } from '../../app/pcHelper';
 import TableEditor from './TableEditor';
 import { newEmptyTable } from '../../domain/tableEdit';
 import { deliverLinkPick, deliverLinkTo } from '../links/actions';
@@ -358,8 +360,10 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     // save는 이 그리기의 것(form에 그림이 든)을 부른다
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [saveAfterUpload, uploading]);
-  /** 📎 파일 판의 🌐 웹 주소 줄 (12-28 - notes/AttachMenu UrlLinkForm) */
-  const [urlOpen, setUrlOpen] = useState(false);
+  /** 📎 파일 판의 🌐 웹 주소 줄·💻 PC 파일 위치 줄 (12-28 - notes/AttachMenu UrlLinkForm·PcPathForm) - 하나만 */
+  const [linkForm, setLinkForm] = useState<'url' | 'pc' | null>(null);
+  /** 💻 PC 파일 연결은 윈도우 PC·개인 공간에서만 (그룹 동료 PC에는 그 파일이 없다 - P113-2) */
+  const pcLinkOk = personal && isWindowsPc();
   /** 연결한 것(드라이브에서 고른 원본·웹 주소 - 12-28)을 칸에 더한다. 같은 주소는 한 번만 */
   const addLinkedFiles = (atts: Attachment[]) => {
     startEdit();
@@ -916,8 +920,16 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                   onAddLinks={addLinkedFiles}
                   onOpenUrl={() => {
                     startEdit();
-                    setUrlOpen(true);
+                    setLinkForm('url');
                   }}
+                  onOpenPc={
+                    pcLinkOk
+                      ? () => {
+                          startEdit();
+                          setLinkForm('pc');
+                        }
+                      : undefined
+                  }
                 />
                 <button
                   type="button"
@@ -955,7 +967,8 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                   <span>연결</span>
                 </button>
               </div>
-              {urlOpen && <UrlLinkForm onAdd={(att) => addLinkedFiles([att])} onClose={() => setUrlOpen(false)} />}
+              {linkForm === 'url' && <UrlLinkForm onAdd={(att) => addLinkedFiles([att])} onClose={() => setLinkForm(null)} />}
+              {linkForm === 'pc' && <PcPathForm onAdd={(att) => addLinkedFiles([att])} onClose={() => setLinkForm(null)} />}
               {/* 드라이브 첨부는 '링크가 있는 사람은 보기'로 올린다(drive.ts - V4 결정, P14-4 사용자 ①: 공개 그대로 + 알리기) */}
               <p data-note-attach-public className="text-2xs text-slate-500">
                 <Glyph e="📎" />·<Glyph e="✏" /> 올린 파일은 &apos;링크가 있는 사람은 보기&apos;로 열립니다. 학생 얼굴·성적처럼 퍼지면 안 되는 것은 올리지 마세요.
@@ -1005,12 +1018,18 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                         {fileIcon(att)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <a href={att.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-800 hover:text-primary truncate block hover:underline" title={att.name}>
+                        <a {...fileAnchorProps(att)} className="text-xs font-bold text-slate-800 hover:text-primary truncate block hover:underline" title={att.name}>
                           {att.name}
                         </a>
                         {att.link ? (
-                          <span data-note-attachment-link={att.link} className="text-xs text-slate-500 block truncate" title={att.link === 'url' ? att.url : undefined}>
-                            {att.link === 'drive' ? <><Glyph e="☁" /> 드라이브 원본 연결{att.size ? ` · ${formatFileSize(att.size)}` : ''}</> : <><Glyph e="🌐" /> {att.url}</>}
+                          <span data-note-attachment-link={att.link} className="text-xs text-slate-500 block truncate" title={att.link === 'url' ? att.url : att.link === 'pc' ? att.path : undefined}>
+                            {att.link === 'drive' ? (
+                              <><Glyph e="☁" /> 드라이브 원본 연결{att.size ? ` · ${formatFileSize(att.size)}` : ''}</>
+                            ) : att.link === 'pc' ? (
+                              <><Glyph e="💻" /> 이 PC · {att.path}</>
+                            ) : (
+                              <><Glyph e="🌐" /> {att.url}</>
+                            )}
                           </span>
                         ) : att.size ? (
                           <span className="text-xs text-slate-500 block">{formatFileSize(att.size)}</span>

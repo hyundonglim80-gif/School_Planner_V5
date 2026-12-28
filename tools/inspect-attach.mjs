@@ -10,6 +10,7 @@
 //
 //   npm run emu · npm run dev:emu (켜 둔다) → node tools/inspect-attach.mjs
 // 에뮬레이터 teacher 계정의 개인 공간에 점검 기록('점검첨부…')을 만들고 끝에 지운다.
+import { readFile } from 'node:fs/promises';
 import { collection, deleteDoc, getDocs } from 'firebase/firestore';
 import { emulator, fileDrag, launch, newPage, noUserActivation, open, report, restorer, sel, serverUntil, waitFor } from './lib/probe.mjs';
 
@@ -153,6 +154,7 @@ try {
   r.check(await waitFor(attachMenu), '📎 파일 = 고르는 판');
   const ways = await attachMenu.locator(`${sel('note-attach-upload')}, ${sel('note-attach-drive')}, ${sel('note-attach-url')}`).count();
   r.check(ways === 3, `판 = 기기에서 올리기 · 구글 드라이브 · 웹 주소 (${ways})`);
+  r.check((await attachMenu.locator(sel('note-attach-pc')).count()) === 0, '윈도우가 아닌 PC = 💻 PC 파일 연결 줄 없음 (P113-2)');
   await page.keyboard.press('Escape');
   r.check(await waitFor(async () => (await attachMenu.count()) === 0), 'ESC = 판만 닫는다');
   r.check(await panel.isVisible(), '쓰는 칸은 그대로');
@@ -293,6 +295,74 @@ try {
   await page.keyboard.press('Control+s');
   await waitFor(async () => (await dropPanel.count()) === 0, 8000);
   await page.keyboard.press('Escape');
+
+  r.section('💻 PC 파일 연결 · 누르면 위치 복사 / 도우미 (P113-2)');
+  const win = await newPage(browser, { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
+  await win.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(process.env.SITE || 'http://localhost:5175/').origin });
+  const wp = win.page;
+  await open(wp, `#/day/${DAY}`);
+  await wp.locator(sel('journal-add')).click();
+  const pcPanel = wp.locator(sel('note-panel', 'new'));
+  await waitFor(pcPanel);
+  await wp.keyboard.type('점검첨부 PC 파일');
+  await pcPanel.locator(sel('note-attach')).click();
+  const pcMenu = pcPanel.locator(`${sel('note-attach-menu')}:not([hidden])`);
+  await waitFor(pcMenu);
+  r.check((await pcMenu.locator(sel('note-attach-pc')).count()) === 1, '윈도우 PC = 판에 💻 PC 파일 연결');
+  await pcMenu.locator(sel('note-attach-pc')).click();
+  const pcForm = pcPanel.locator(sel('note-pc-form'));
+  r.check(await waitFor(pcForm), '💻 = 위치 적는 줄');
+  r.check((await pcForm.locator(sel('note-pc-helper-hint')).count()) === 1, '도우미를 켜지 않았으면 도우미 깔기 안내');
+  const pcInput = pcForm.locator(sel('note-pc-input'));
+  await pcInput.fill('\\\\server\\share\\계획.hwp');
+  await pcInput.press('Enter');
+  r.check(((await pcForm.locator(sel('note-pc-problem')).textContent()) ?? '').includes('네트워크'), '네트워크 위치는 까닭을 보이고 받지 않는다');
+  await pcInput.fill('C:\\Users\\교사\\setup.exe');
+  await pcInput.press('Enter');
+  r.check(((await pcForm.locator(sel('note-pc-problem')).textContent()) ?? '').includes('프로그램'), '프로그램은 이을 수 없다');
+  const PC_PATH = 'C:\\수업\\3월\\가정통신문.hwp';
+  await pcInput.fill(`"${PC_PATH}"`);
+  await pcInput.press('Enter');
+  const pcRow = pcPanel.locator(sel('note-attachment-link', 'pc'));
+  r.check(await waitFor(pcRow), '경로로 복사(따옴표째) 붙이기 = 💻 줄');
+  r.check(((await pcRow.textContent()) ?? '').includes(PC_PATH) && (await pcForm.count()) === 0, `줄에 위치 · 위치 줄은 닫힘 (${await pcRow.textContent()})`);
+  // 누르기 기록 - 앱이 기본 동작(도우미 주소로 가기)을 막았는지는 누르기가 다 지난 뒤에 본다(카드 줄은 위로 번지지 않게 막아 창까지 오지 않는다)
+  await wp.evaluate(() => window.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element) || !e.target.closest('[data-pc-file]')) return;
+    window.__pcPrevented = null;
+    setTimeout(() => (window.__pcPrevented = e.defaultPrevented), 0);
+  }, true));
+  const pcLink = pcPanel.locator('[data-pc-file]').first();
+  r.check((await pcLink.getAttribute('href'))?.startsWith('sp5file:C%3A%5C') && (await pcLink.getAttribute('target')) === null, '줄 = 도우미 주소 (새 탭 없이)');
+  await pcLink.click();
+  r.check(await waitFor(wp.locator(sel('toast')).filter({ hasText: '탐색기 주소 칸' })), '도우미 없이 누르기 = 위치 복사 안내');
+  r.check((await wp.evaluate(() => navigator.clipboard.readText())) === PC_PATH && (await waitFor(async () => (await wp.evaluate(() => window.__pcPrevented)) === true)), '위치가 복사되고 주소로는 가지 않는다');
+  await wp.keyboard.press('Control+s');
+  r.check(await waitFor(async () => (await pcPanel.count()) === 0 || (await wp.locator(sel('note-panel', 'edit')).count()) > 0, 8000), '저장');
+  const pcSaved = await serverUntil(async () => (await madeHere()).find((d) => String(d.data().text).includes('PC 파일'))?.data(), (d) => !!d?.attachments?.length);
+  const pcAtt = pcSaved?.attachments?.[0];
+  r.check(pcAtt?.link === 'pc' && pcAtt?.path === PC_PATH && pcAtt?.name === '가정통신문.hwp' && String(pcAtt?.url).startsWith('sp5file:') && !pcAtt?.driveId, `서버: link 'pc' · 위치 · 도우미 주소 (${JSON.stringify(pcAtt)})`);
+
+  // 환경설정 앱 탭 - 도우미 받기 · 시험해 보기 · 깔았습니다 켜기
+  await wp.evaluate(() => window.sp5.openWindow('settings', { tab: 'app', section: 'pcHelper' }));
+  const pcSection = wp.locator('[data-settings-section="pcHelper"]');
+  r.check(await waitFor(pcSection, 8000), '환경설정 앱 탭 💻 PC 파일 바로 열기');
+  r.check((await pcSection.locator('[data-pc-helper-test]').getAttribute('href')) === 'sp5file:selftest', '시험해 보기 = 도우미 시험 주소');
+  const [dl] = await Promise.all([wp.waitForEvent('download', { timeout: 10000 }), pcSection.locator('[data-pc-helper-download]').click()]);
+  const { unzipSync } = await import('fflate');
+  const zipped = unzipSync(new Uint8Array(await readFile(await dl.path())));
+  const names = Object.keys(zipped).sort();
+  r.check(dl.suggestedFilename() === 'SP5-PC-Helper.zip' && names.length === 6 && names.every((n) => n.startsWith('SP5-PC-Helper/')), `도우미 받기 = 압축 파일 (${dl.suggestedFilename()} · ${names.join(', ')})`);
+  await pcSection.locator('[data-settings-toggle="pcHelper"]').check();
+  r.check((await wp.evaluate(() => localStorage.getItem('sp5-pc-helper'))) === '1', '깔았습니다 켜기 = 이 기기에');
+  await wp.keyboard.press('Escape');
+  const pcCard = wp.locator(`[data-entry-file="pc"]`).first();
+  r.check(await waitFor(pcCard, 8000), '카드에 💻 줄');
+  await pcCard.click();
+  r.check(await waitFor(wp.locator(sel('toast')).filter({ hasText: '도우미로 엽니다' })), '도우미를 켜면 누르기 = 도우미로 열기');
+  r.check(await waitFor(async () => (await wp.evaluate(() => window.__pcPrevented)) === false), '이번에는 도우미 주소로 간다 (앱이 막지 않는다)');
+  r.check(win.errors.length === 0, `윈도우 PC 화면 오류 없음 ${win.errors.join(' | ')}`);
+  await win.ctx.close();
 
   r.check(errors.length === 0, `화면 오류 없음 ${errors.join(' | ')}`);
 } catch (e) {

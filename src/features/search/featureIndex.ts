@@ -19,6 +19,8 @@ export interface SettingsEntry {
   only?: 'sp5' | 'lite';
   /** 휴대폰에만 있는 구역 */
   phone?: true;
+  /** PC에만 있는 구역 (P113-2) */
+  pc?: true;
   /** 관리자 탭 */
   admin?: true;
   /** 슈퍼 관리자에게만 있는 구역 (P105) */
@@ -55,6 +57,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'app', section: 'danger', title: '전체 초기화·탈퇴', words: '전체 초기화 탈퇴 자료 모두 지우기 계정 지우기 처음부터' },
   { tab: 'app', section: 'mirror', title: '이 기기 사본', words: '사본 다시 받기 서버와 다르게 보임', only: 'sp5' },
   { tab: 'app', section: 'install', title: '앱으로 설치', words: '설치 홈 화면 바탕화면 아이콘 앱' },
+  { tab: 'app', section: 'pcHelper', title: 'PC 파일 바로 열기', words: 'PC 파일 연결 도우미 바로 열기 탐색기 위치 복사 윈도우 깔기 지우기', pc: true },
   { tab: 'app', section: 'sp5-move', title: '📤 SP5로 옮기기', words: 'SP5 로그인 사용 신청 옮길 파일 받기', only: 'lite' },
   { tab: 'app', section: 'mirror', title: '이 기기 자료', words: '이 기기 저장 저장소 자료 지켜 두기', only: 'lite' },
   { tab: 'app', section: 'build', title: '빌드 번호', words: '버전 판 번호 화면 오른쪽 아래' },
@@ -122,7 +125,7 @@ export function findFeatures(term: string, ctx: FeatureContext): FeatureHit[] {
     push({ t: 'run', key: `run:${a.id}`, id: a.id, title: a.label }, rank(terms, a.label, ''));
   }
   for (const e of SETTINGS_INDEX) {
-    if ((e.only === 'lite' && !ctx.lite) || (e.only === 'sp5' && ctx.lite) || (e.phone && !ctx.phone) || (e.admin && !ctx.admin) || (e.super && !ctx.super)) continue;
+    if ((e.only === 'lite' && !ctx.lite) || (e.only === 'sp5' && ctx.lite) || (e.phone && !ctx.phone) || (e.pc && ctx.phone) || (e.admin && !ctx.admin) || (e.super && !ctx.super)) continue;
     push({ t: 'setting', key: `setting:${e.tab}:${e.section ?? ''}`, entry: e, title: e.title }, rank(terms, e.title, e.words));
   }
   for (const topic of ctx.topics) {

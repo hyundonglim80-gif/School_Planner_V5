@@ -71,6 +71,7 @@ export const GLYPHS: Readonly<Record<string, IconName>> = {
   // 12-28 메모 '📎 파일' 판 - 기기에서 올리기 · 웹 주소
   '⬆': 'upload',
   '🌐': 'globe',
+  '💻': 'laptop',
   '📁': 'folder',
   '↪': 'corner-down-right',
   '↩': 'undo-2',

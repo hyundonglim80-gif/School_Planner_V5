@@ -40,6 +40,7 @@ import { pressKeys } from '../../ui/pressKeys';
 import { Glyph } from '../../ui/Icon';
 import { PICK_ON } from '../../ui/buttons';
 import FeatureHits from './FeatureHits';
+import { fileAnchorProps } from '../pcfile/pcOpen';
 
 const PAGE_SIZE = 50;
 
@@ -405,7 +406,7 @@ export default function SearchWindow({ close, raise }: WindowProps) {
                         <div className="text-xs font-bold text-rose-700 mb-0.5 break-all">
                           <Glyph e="📎" />{' '}
                           {hit.file.url ? (
-                            <a href={hit.file.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} data-search-file className="hover:underline">
+                            <a {...fileAnchorProps(hit.file, (e) => e.stopPropagation())} data-search-file className="hover:underline">
                               {hit.file.name}
                             </a>
                           ) : (

@@ -5,6 +5,7 @@
 //   - 검색어가 비면(또는 '*') 고른 기간의 모든 것(V4). 메모 제목·글·붙인 표의 칸 글을 본다(대소문자 무시).
 //   - 첨부파일: 파일 이름이나 붙어 있는 글이 걸리면 파일마다 한 건.
 //   - 차례: 날짜 내림차순, 날짜를 모르는 메모는 맨 뒤.
+import type { AttachmentLink } from '../data/types';
 import { academicYearOf, addDays, formatDate, monthEnd, weekMonday } from './dateUtils';
 import { lessonsOn, type LessonSource } from './lessons';
 import { schoolYearSpan, semesterSpan, type SemesterConfig } from './semester';
@@ -85,7 +86,7 @@ export interface Searchable {
   text?: string;
   createdAt?: number;
   tables?: ReadonlyArray<{ rows: ReadonlyArray<{ cells: ReadonlyArray<{ v?: string }> }> }>;
-  attachments?: ReadonlyArray<{ name: string; url?: string }>;
+  attachments?: ReadonlyArray<{ name: string; url?: string; link?: AttachmentLink; path?: string }>;
 }
 
 export interface SearchQuery {
@@ -103,7 +104,8 @@ export interface SearchHit<T> {
   /** 그 항목의 날 (메모는 만든 날 - 모르면 undefined) */
   date?: string;
   /** 첨부파일 결과의 파일 */
-  file?: { name: string; url?: string };
+  /** 첨부 - 연결한 것은 link (💻 PC 파일은 path - 누르면 위치 복사·도우미로 열기, features/pcfile/pcOpen) */
+  file?: { name: string; url?: string; link?: AttachmentLink; path?: string };
   /** 첨부가 붙은 곳 (메모·일정·기록) */
   where?: ItemSearchKind;
 }
@@ -159,7 +161,7 @@ export function searchItems<T extends Searchable>(items: readonly T[], q: Search
     if (want('attachment'))
       (it.attachments ?? []).forEach((file, i) => {
         const name = String(file.name || '').trim() || '이름 없는 파일';
-        if (match(name) || match(it.text) || match(it.title)) out.push({ key: `${it.id}#${i}`, kind: 'attachment', item: it, date, file: { name, url: file.url }, where: kind });
+        if (match(name) || match(it.text) || match(it.title)) out.push({ key: `${it.id}#${i}`, kind: 'attachment', item: it, date, file: { name, url: file.url, ...(file.link ? { link: file.link } : {}), ...(file.path ? { path: file.path } : {}) }, where: kind });
       });
   }
   return out.sort((a, b) => (a.date && b.date ? b.date.localeCompare(a.date) : a.date ? -1 : b.date ? 1 : 0));
