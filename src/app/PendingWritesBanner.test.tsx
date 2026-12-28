@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook } from '@testing-library/react';
 import { beginPendingWrite, resetPendingWritesForTest } from '../data/pendingWrites';
 import PendingWritesBanner, { PENDING_NOTICE_MS } from './PendingWritesBanner';
-import { usePendingWritesGuard } from './pendingWritesGuard';
+import { noteExternalLaunch, usePendingWritesGuard } from './pendingWritesGuard';
 import { showToast } from './toast';
 import { textWithGlyphs } from '../ui/glyphText';
 
@@ -123,5 +123,19 @@ describe('닫기 전에 묻기 (beforeunload)', () => {
     expect(leave()).toBe(true);
     unsaved = false;
     expect(leave()).toBe(false);
+  });
+
+  it('도우미 주소(sp5file:)로 갈 때는 잠깐 묻지 않는다 - 창을 떠나지 않는다 (P113-3)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      renderHook(() => usePendingWritesGuard(() => true));
+      expect(leave()).toBe(true);
+      noteExternalLaunch();
+      expect(leave()).toBe(false);
+      vi.setSystemTime(Date.now() + 2000);
+      expect(leave()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

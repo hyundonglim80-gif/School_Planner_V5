@@ -361,6 +361,45 @@ try {
   await pcCard.click();
   r.check(await waitFor(wp.locator(sel('toast')).filter({ hasText: '도우미로 엽니다' })), '도우미를 켜면 누르기 = 도우미로 열기');
   r.check(await waitFor(async () => (await wp.evaluate(() => window.__pcPrevented)) === false), '이번에는 도우미 주소로 간다 (앱이 막지 않는다)');
+
+  r.section('📂 찾아보기 · 도우미 고르기 창 → 클립보드로 받은 위치 잇기 (P113-3)');
+  // 점검용 크롬은 도우미 주소(sp5file:)를 한 번 연 탭의 마우스 누르기를 막는다(보이지 않는 '외부 프로그램 열기' 묻기) - 같은 기기의 새 탭에서
+  const pp = await win.ctx.newPage();
+  pp.on('pageerror', (e) => win.errors.push(String(e)));
+  const dialogs = [];
+  pp.on('dialog', (d) => {
+    dialogs.push(d.type());
+    void d.dismiss().catch(() => {});
+  });
+  await open(pp, `#/day/${DAY}`);
+  await pp.locator(sel('journal-add')).click();
+  const pickPanel = pp.locator(sel('note-panel', 'new'));
+  await waitFor(pickPanel);
+  await pp.keyboard.type('점검첨부 찾아보기');
+  await pickPanel.locator(sel('note-attach')).click();
+  await pickPanel.locator(`${sel('note-attach-menu')}:not([hidden]) ${sel('note-attach-pc')}`).click();
+  const pickForm = pickPanel.locator(sel('note-pc-form'));
+  await waitFor(pickForm);
+  r.check((await pickForm.locator(sel('note-pc-browse')).count()) === 1 && (await pickForm.locator(sel('note-pc-helper-hint')).count()) === 0, '도우미를 켰으면 📂 찾아보기 (도우미 깔기 안내 없음)');
+  const urlBefore = pp.url();
+  await pickForm.locator(sel('note-pc-browse')).click();
+  const picking = pickForm.locator('[data-note-pc-picking]');
+  r.check(await waitFor(picking), '누르면 고르기를 기다린다');
+  const token = await picking.getAttribute('data-note-pc-pick-token');
+  r.check(/^[0-9a-f]{24}$/.test(token ?? '') && pp.url() === urlBefore, `도우미에 고르기 창을 부탁하고 화면은 그대로 (표 ${token})`);
+  // 그만두고 돌아옴 - 전에 복사한 위치(다른 표)는 잇지 않는다
+  await pp.evaluate(() => navigator.clipboard.writeText('sp5pick:aaaaaaaaaaaaaaaaaaaaaaaa:C:\\전에\\고른.pdf'));
+  await pp.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await pp.waitForTimeout(400);
+  r.check((await pickPanel.locator(sel('note-attachment-link', 'pc')).count()) === 0 && (await picking.count()) === 1, '다른 표의 위치는 잇지 않고 계속 기다린다');
+  const PICKED = 'D:\\수업자료\\4월\\현장학습 안내.pdf';
+  await pp.evaluate((t) => navigator.clipboard.writeText(t), `sp5pick:${token}:${PICKED}`);
+  await pp.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const pickedRow = pickPanel.locator(sel('note-attachment-link', 'pc'));
+  r.check(await waitFor(pickedRow), '고르고 돌아오면 곧바로 💻 줄');
+  r.check(((await pickedRow.textContent()) ?? '').includes(PICKED) && (await pickForm.count()) === 0, `고른 위치 · 위치 줄 닫힘 (${await pickedRow.textContent()})`);
+  r.check((await pp.evaluate(() => navigator.clipboard.readText())) === PICKED, '클립보드에는 위치만 남는다');
+  r.check(dialogs.length === 0, `떠나기 묻기 창 없음 (${dialogs.join(',')})`);
   r.check(win.errors.length === 0, `윈도우 PC 화면 오류 없음 ${win.errors.join(' | ')}`);
   await win.ctx.close();
 

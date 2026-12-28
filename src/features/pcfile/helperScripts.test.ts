@@ -38,6 +38,19 @@ describe('도우미 파일', () => {
     expect(files['install.ps1']).toContain('-File "\' + $open + \'" "%1"');
   });
 
+  it('📂 찾아보기 (1.1) - 주소 pick:<표>만 받아 고르기 창 · 고른 위치는 sp5pick:<표>:<위치>로 클립보드에 · 주소 명령에 -STA', () => {
+    const open = files['sp5-open.ps1'];
+    expect(open).toContain("if ($raw -match '^pick:([0-9a-z]{8,40})$')");
+    expect(open).toContain('System.Windows.Forms.OpenFileDialog');
+    expect(open).toContain("$text = 'sp5pick:' + $Token + ':' + $dlg.FileName");
+    // 고르기는 파일을 열지 않는다 - Select-Sp5File 안에 Start-Shell이 없다
+    const pick = open.slice(open.indexOf('function Select-Sp5File'), open.indexOf('function Start-Shell'));
+    expect(pick).not.toContain('Start-Shell');
+    expect(pick).not.toContain('Process');
+    expect(files['install.ps1']).toContain('-NonInteractive -STA -ExecutionPolicy Bypass');
+    expect(files['install.ps1']).toContain("DisplayVersion = '1.1'");
+  });
+
   it('.cmd 안 한글 안내 = -EncodedCommand (UTF-16LE base64)', () => {
     const b64 = /-EncodedCommand ([A-Za-z0-9+/=]+)/.exec(files['install.cmd'])![1];
     const bin = atob(b64);

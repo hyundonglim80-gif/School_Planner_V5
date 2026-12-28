@@ -2,6 +2,9 @@
 //   윈도우 '이 사용자'에게만 주소 sp5file: 을 잇는다(HKCU - 관리자 권한 없이). 누르면 PowerShell 스크립트(sp5-open.ps1)가 받아
 //   이 PC 드라이브의 문서·사진·소리·영상·압축 파일과 폴더만 연다 - 프로그램·스크립트·바로 가기는 열지 않고(domain/pcFile PC_OPEN_EXTS 밖),
 //   네트워크 위치(\\서버·연결한 네트워크 드라이브)는 막는다. 다른 사이트가 이 주소를 불러도 같은 규칙이다(크롬이 먼저 '열기'를 묻는다).
+//   📂 찾아보기(P113-3 12-28 사용자 '탐색기 창을 열고 파일을 찾아 연결') = 주소 sp5file:pick:<표> → 윈도우 파일 고르기 창 → 고른 위치를
+//   'sp5pick:<표>:<위치>'로 클립보드에 둔다(브라우저는 고른 파일의 위치를 모른다 - 앱이 클립보드를 읽어 잇는다, domain/pcPath pickClipPath).
+//   고르기만 하고 파일을 열거나 바꾸지 않는다. 고르기 창은 STA가 있어야 해서 주소 명령에 -STA를 붙인다(1.1부터).
 //   지우기 = 설정 > 앱 > 설치된 앱의 'School Planner V5 PC 파일 도우미' 또는 압축 안 uninstall.cmd.
 //   .cmd는 영문만(명령 창이 한글을 깨뜨린다 - 한글 안내는 PowerShell 창이나 -EncodedCommand로), .ps1·.txt는 UTF-8 BOM(Windows PowerShell 5.1이 한글을 읽게), 줄 끝은 CRLF.
 //   스크립트 안에는 PowerShell 백틱(`)을 쓰지 않는다(줄바꿈은 $NL) - 여기 글 틀이 String.raw라 백틱과 '${'를 피한다.
@@ -11,6 +14,8 @@ import { PC_OPEN_EXTS } from '../../domain/pcPath';
 export const HELPER_TITLE = 'School Planner V5 PC 파일 도우미';
 /** 압축 안 폴더 이름 (풀면 이 폴더 하나) */
 export const HELPER_FOLDER = 'SP5-PC-Helper';
+/** 도우미 판 ('설치된 앱' 줄) - 1.1 = 📂 찾아보기 */
+export const HELPER_VERSION = '1.1';
 /** 깔리는 자리 (%LOCALAPPDATA% 아래) */
 const INSTALL_DIR = String.raw`SchoolPlannerV5\PcFileHelper`;
 /** 주소(sp5file:) 열쇠 · '설치된 앱' 줄 열쇠 - 모두 이 사용자(HKCU) */
@@ -26,6 +31,7 @@ const psList = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(', ');
 export function openScript(): string {
   return String.raw`# ${HELPER_TITLE} - ${PC_FILE_SCHEME}: 주소를 받아 이 PC의 파일을 엽니다.
 # 문서·사진·소리·영상·압축 파일과 폴더만 엽니다. 프로그램·스크립트·바로 가기는 열지 않고, 네트워크 위치는 막습니다.
+# 찾아보기(pick)는 파일 고르기 창만 띄우고, 고른 위치를 클립보드에 둡니다(파일을 열거나 바꾸지 않습니다).
 # 지우기: 설정 > 앱 > 설치된 앱 > ${HELPER_TITLE}
 param([string]$Url = '')
 
@@ -46,6 +52,7 @@ function Resolve-Sp5Target([string]$Value) {
   if (-not $Value.StartsWith($scheme, [StringComparison]::OrdinalIgnoreCase)) { return @{ Ok = $false; Reason = 'School Planner 주소가 아닙니다.' } }
   $raw = $Value.Substring($scheme.Length).TrimEnd('/')
   if ($raw -ieq 'selftest') { return @{ Ok = $true; SelfTest = $true } }
+  if ($raw -match '^pick:([0-9a-z]{8,40})$') { return @{ Ok = $true; Pick = $Matches[1].ToLowerInvariant() } }
   try { $path = [Uri]::UnescapeDataString($raw) } catch { return @{ Ok = $false; Reason = '주소를 읽지 못했습니다.' } }
   if ($path.Length -gt 1000) { return @{ Ok = $false; Reason = '위치가 너무 깁니다.' } }
   if ($path -notmatch '^[A-Za-z]:\\') { return @{ Ok = $false; Reason = '이 PC 드라이브(C:\ 등)의 위치만 엽니다. 네트워크 위치는 열지 않습니다.' } }
@@ -57,6 +64,29 @@ function Resolve-Sp5Target([string]$Value) {
     if ($part -match '[. ]$' -or $part -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$') { return @{ Ok = $false; Reason = '이 이름의 파일은 열지 않습니다.' } }
   }
   return @{ Ok = $true; Path = $path }
+}
+
+# 찾아보기 - 파일 고르기 창. 고른 위치를 sp5pick:<표>:<위치>로 클립보드에 두면 School Planner가 읽어 잇는다
+function Select-Sp5File([string]$Token) {
+  Add-Type -AssemblyName System.Windows.Forms
+  [System.Windows.Forms.Application]::EnableVisualStyles()
+  $owner = New-Object System.Windows.Forms.Form
+  $owner.TopMost = $true
+  $dlg = New-Object System.Windows.Forms.OpenFileDialog
+  $dlg.Title = $Title + ' - 메모에 이을 파일 고르기'
+  $dlg.Filter = '문서·사진·소리·영상·압축 파일|' + (($Allowed | ForEach-Object { '*.' + $_ }) -join ';')
+  $dlg.Multiselect = $false
+  $dlg.CheckFileExists = $true
+  $dlg.RestoreDirectory = $true
+  try {
+    if ($dlg.ShowDialog($owner) -ne [System.Windows.Forms.DialogResult]::OK) { return }
+    $text = 'sp5pick:' + $Token + ':' + $dlg.FileName
+    if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -eq 'STA') { [System.Windows.Forms.Clipboard]::SetText($text) }
+    else { Set-Clipboard -Value $text }
+  } finally {
+    $dlg.Dispose()
+    $owner.Dispose()
+  }
 }
 
 function Start-Shell([string]$File, [string]$Arguments = '') {
@@ -71,9 +101,10 @@ try {
   $t = Resolve-Sp5Target $Url
   if (-not $t.Ok) { [void](Show-Message $t.Reason 'Warning'); exit 1 }
   if ($t.SelfTest) {
-    [void](Show-Message ('도우미가 잘 설치되었습니다.' + $NL + $NL + 'School Planner 메모의 PC 파일 줄을 누르면 이 PC에서 바로 열립니다.'))
+    [void](Show-Message ('도우미가 잘 설치되었습니다.' + $NL + $NL + 'School Planner 메모의 PC 파일 줄을 누르면 이 PC에서 바로 열리고, PC 파일 연결의 찾아보기로 파일을 고를 수 있습니다.'))
     exit 0
   }
+  if ($t.Pick) { Select-Sp5File $t.Pick; exit 0 }
   $path = $t.Path
   $drive = New-Object System.IO.DriveInfo ($path.Substring(0, 1))
   if ($drive.DriveType -ne [System.IO.DriveType]::Fixed -and $drive.DriveType -ne [System.IO.DriveType]::Removable) {
@@ -128,13 +159,13 @@ try {
   New-ItemProperty -Path $root -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
   foreach ($sub in @('\shell', '\shell\open', '\shell\open\command')) { New-Item -Path ($root + $sub) -Force | Out-Null }
   New-ItemProperty -Path ($root + '\shell\open') -Name 'FriendlyAppName' -Value $Title -PropertyType String -Force | Out-Null
-  Set-Item -Path ($root + '\shell\open\command') -Value ('"' + $ps + '" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $open + '" "%1"')
+  Set-Item -Path ($root + '\shell\open\command') -Value ('"' + $ps + '" -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $open + '" "%1"')
   $un = '${UNINSTALL_REG}'
   New-Item -Path $un -Force | Out-Null
   $values = [ordered]@{
     DisplayName = $Title
     Publisher = 'School Planner V5'
-    DisplayVersion = '1.0'
+    DisplayVersion = '${HELPER_VERSION}'
     InstallLocation = $dir
     UninstallString = ('"' + $ps + '" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $dir 'uninstall.ps1') + '"')
   }
@@ -214,6 +245,8 @@ export function readme(): string {
   return `${HELPER_TITLE}
 
 School Planner 메모에 이은 PC 파일(💻) 줄을 누르면, 그 파일을 이 PC에서 바로 엽니다.
+메모의 'PC 파일 연결'에서 📂 찾아보기를 누르면 파일 고르기 창이 떠서, 고른 파일이 곧바로 이어집니다.
+(브라우저는 고른 파일의 위치를 알려 주지 않아서, 도우미가 고른 위치를 클립보드로 넘겨줍니다. 크롬이 '클립보드 보기'를 물으면 허용해 주세요.)
 도우미가 없어도 파일 위치는 복사되어 탐색기 주소 칸에 붙여 넣으면 열립니다 - 도우미는 그 한 걸음을 줄여 줍니다.
 
 [깔기]
@@ -235,6 +268,7 @@ School Planner 메모에 이은 PC 파일(💻) 줄을 누르면, 그 파일을 
 - 프로그램·스크립트·바로 가기·매크로 문서·웹 문서는 열지 않습니다(그 파일이 있는 폴더만 열어 줍니다).
 - 네트워크 위치(\\\\서버, 연결한 네트워크 드라이브)는 열지 않습니다.
 - 다른 누리집이 이 주소를 불러도 같은 규칙이고, 크롬이 먼저 '열기'를 묻습니다.
+- 찾아보기는 파일 고르기 창만 띄웁니다. 고른 파일을 열거나 바꾸지 않고, 그 위치만 클립보드에 둡니다.
 - 학교 PC에서 관리 정책으로 PowerShell 스크립트가 막혀 있으면 도우미가 열지 못합니다. 그때도 위치 복사로 엽니다.
 
 [파일]

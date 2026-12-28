@@ -11,7 +11,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { showErrorToast, showToast } from '../../app/toast';
 import { makeLinkAttachment, makePcAttachment, normalizeWebUrl, urlLinkName } from '../../domain/attachments';
-import { normalizePcPath } from '../../domain/pcPath';
+import { newPickToken, normalizePcPath, pcPickUrl, pickClipPath } from '../../domain/pcPath';
+import { launchPcHelper } from '../pcfile/pcOpen';
 import { usePcHelper } from '../../app/pcHelper';
 import { openWindow } from '../../app/windows';
 import { GoogleAuthError, withGoogleToken } from '../../data/google/token';
@@ -289,18 +290,22 @@ export function UrlLinkForm({ onAdd, onClose }: { onAdd: (att: Attachment) => vo
 
 /**
  * 💻 PC 파일 위치 적는 줄 (P113-2) - 탐색기에서 파일을 오른쪽 단추로 누르고 '경로로 복사'한 것을 붙여 넣는다(따옴표째도 된다).
- * 붙이기 = 연결한 첨부 하나(이름 = 파일·폴더 이름). 프로그램·스크립트·네트워크 위치는 막는다(domain/pcFile normalizePcPath).
+ * 붙이기 = 연결한 첨부 하나(이름 = 파일·폴더 이름). 프로그램·스크립트·네트워크 위치는 막는다(domain/pcPath normalizePcPath).
+ * 📂 찾아보기(P113-3 - 도우미를 깐 PC) = 도우미가 윈도우 파일 고르기 창을 띄우고, 고른 위치를 클립보드로 넘긴다(domain/pcPath pickClipPath) -
+ *   창이 다시 앞에 오면 읽어 곧바로 잇는다. 크롬이 클립보드 보기를 막으면 그 칸에 Ctrl+V로 붙여 넣게 안내한다.
  */
 export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => void; onClose: () => void }) {
   const [path, setPath] = useState('');
   const [problem, setProblem] = useState('');
+  /** 📂 찾아보기를 누르고 기다리는 중 - token = 이번에 누른 표, paste = 클립보드를 읽지 못해 붙여 넣기를 기다림 */
+  const [pick, setPick] = useState<{ token: string; paste: boolean } | null>(null);
   const helper = usePcHelper();
   const pathRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     pathRef.current?.focus({ preventScroll: true });
   }, []);
-  const add = () => {
-    const r = normalizePcPath(path);
+  const addPath = (raw: string) => {
+    const r = normalizePcPath(raw);
     if (!r.ok) {
       setProblem(r.reason);
       pathRef.current?.focus();
@@ -309,6 +314,63 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
     onAdd(makePcAttachment(r.path));
     onClose();
   };
+  const add = () => addPath(path);
+
+  /** 클립보드에서 도우미가 고른 위치를 찾는다 - 누른 때(byClick)는 못 찾으면 알린다 */
+  const readPicked = async (byClick: boolean) => {
+    const cur = pickRef.current;
+    if (!cur) return;
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setPick({ token: cur.token, paste: true });
+      pathRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const got = pickClipPath(text, cur.token);
+    if (!got) {
+      if (byClick) showToast('📂 아직 고른 파일이 없습니다. 탐색기 창에서 파일을 고르고 열기를 누르세요.', 4000);
+      return;
+    }
+    setPick(null);
+    // 클립보드에는 머리(sp5pick:…) 없는 위치만 남긴다
+    void navigator.clipboard.writeText(got).catch(() => {});
+    setPath(got);
+    addPath(got);
+  };
+  const pickRef = useRef(pick);
+  const readRef = useRef(readPicked);
+  useEffect(() => {
+    pickRef.current = pick;
+    readRef.current = readPicked;
+  });
+
+  // 기다리는 동안 이 창이 다시 앞에 오면(도우미 창을 닫으면) 읽는다 - 5분이 지나면 그만 기다린다
+  const pickToken = pick?.token;
+  useEffect(() => {
+    if (!pickToken) return;
+    const onFocus = () => void readRef.current(false);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') onFocus();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    const stop = window.setTimeout(() => setPick(null), 5 * 60_000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearTimeout(stop);
+    };
+  }, [pickToken]);
+
+  const browse = () => {
+    const token = newPickToken();
+    setProblem('');
+    setPick({ token, paste: false });
+    launchPcHelper(pcPickUrl(token));
+  };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'Escape') {
@@ -339,6 +401,17 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
           spellCheck={false}
           className="min-w-0 flex-[1_1_14rem] px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-slate-400"
         />
+        {helper && (
+          <button
+            type="button"
+            data-note-pc-browse
+            onClick={browse}
+            title="도우미가 윈도우 파일 고르기 창을 엽니다. 고르면 곧바로 이어집니다."
+            className={`tap-area inline-flex items-center gap-1 px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}
+          >
+            <Glyph e="📂" /> 찾아보기
+          </button>
+        )}
         <button type="button" data-note-pc-add onClick={add} className={`tap-area px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}>
           붙이기
         </button>
@@ -350,21 +423,32 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
         <p data-note-pc-problem role="alert" className="text-2xs font-semibold text-rose-600">
           {problem}
         </p>
+      ) : pick ? (
+        <p data-note-pc-picking={pick.paste ? 'paste' : 'wait'} data-note-pc-pick-token={pick.token} role="status" className="text-2xs text-slate-600">
+          {pick.paste
+            ? '고른 파일의 위치가 복사되어 있습니다. 위 칸에 붙여 넣으세요 (Ctrl+V).'
+            : "탐색기 창에서 파일을 고르면 곧바로 이어집니다. 크롬이 클립보드 보기를 물으면 '허용'을 누르세요."}{' '}
+          {!pick.paste && (
+            <button type="button" data-note-pc-pick-read onClick={() => void readPicked(true)} className="font-bold text-primary hover:underline cursor-pointer">
+              고른 파일 가져오기
+            </button>
+          )}
+        </p>
       ) : (
         <p data-note-pc-help className="text-2xs text-slate-500">
-          탐색기에서 파일을 오른쪽 단추로 누르고 &apos;경로로 복사&apos;한 것을 붙여 넣으세요. 이 PC에서만 열리고, 파일을 옮기거나 이름을 바꾸면 끊깁니다.
+          {helper ? "찾아보기로 고르거나, 탐색기에서 '경로로 복사'한 것을 붙여 넣으세요." : "탐색기에서 파일을 오른쪽 단추로 누르고 '경로로 복사'한 것을 붙여 넣으세요."} 이 PC에서만 열리고, 파일을 옮기거나 이름을 바꾸면 끊깁니다.
         </p>
       )}
       {!helper && (
         <p data-note-pc-helper-hint className="text-2xs text-slate-500">
-          누르면 위치를 복사합니다.{' '}
+          도우미를 깔면 탐색기 창에서 찾아 잇고, 눌러서 바로 엽니다.{' '}
           <button
             type="button"
             data-note-pc-helper-open
             onClick={() => openWindow('settings', { tab: 'app', section: 'pcHelper' })}
             className="font-bold text-primary hover:underline cursor-pointer"
           >
-            바로 여는 도우미 깔기
+            도우미 깔기
           </button>
         </p>
       )}

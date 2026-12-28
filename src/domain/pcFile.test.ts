@@ -1,7 +1,7 @@
 // 💻 PC 파일 위치 (P113-2) - 붙여 넣은 위치 고르기·도우미 주소
 import { describe, expect, it } from 'vitest';
 import { pcFileExt, pcFileName, pcFileUrl } from './pcFile';
-import { normalizePcPath, PC_BLOCKED_EXTS, PC_OPEN_EXTS } from './pcPath';
+import { newPickToken, normalizePcPath, PC_BLOCKED_EXTS, PC_OPEN_EXTS, pcPickUrl, pickClipPath } from './pcPath';
 
 const ok = (raw: string) => {
   const r = normalizePcPath(raw);
@@ -41,5 +41,26 @@ describe('PC 파일 위치', () => {
     expect(url.startsWith('sp5file:C%3A%5C')).toBe(true);
     expect(url).not.toMatch(/[\s"#&\\]/);
     expect(decodeURIComponent(url.slice('sp5file:'.length))).toBe('C:\\수업 자료\\a&b #1.hwp');
+  });
+});
+
+describe('📂 찾아보기 (P113-3) - 도우미가 클립보드로 넘긴 위치', () => {
+  it('표가 같을 때만 위치를 받는다 · 다른 표·전에 복사한 위치·빈 위치는 null', () => {
+    const t = newPickToken();
+    expect(t).toMatch(/^[0-9a-f]{24}$/);
+    expect(newPickToken()).not.toBe(t);
+    expect(pcPickUrl(t)).toBe(`sp5file:pick:${t}`);
+    expect(pickClipPath(`sp5pick:${t}:C:\\수업\\3월\\가정통신문.hwp`, t)).toBe('C:\\수업\\3월\\가정통신문.hwp');
+    expect(pickClipPath(`  sp5pick:${t.toUpperCase()}:D:\\a.pdf\r\n다음 줄`, t)).toBe('D:\\a.pdf');
+    expect(pickClipPath('sp5pick:aaaaaaaaaaaa:C:\\a.pdf', t)).toBeNull();
+    expect(pickClipPath('C:\\a.pdf', t)).toBeNull();
+    expect(pickClipPath(`sp5pick:${t}:`, t)).toBeNull();
+    expect(pickClipPath('sp5pick:short:C:\\a.pdf')).toBeNull();
+  });
+
+  it('손으로 붙여 넣어도 머리를 떼고 위치로 받는다 (막는 규칙은 그대로)', () => {
+    expect(normalizePcPath('sp5pick:0123456789abcdef01234567:C:\\수업\\a.hwp')).toEqual({ ok: true, path: 'C:\\수업\\a.hwp' });
+    expect(normalizePcPath('sp5pick:0123456789abcdef01234567:C:\\a\\setup.exe').ok).toBe(false);
+    expect(normalizePcPath('sp5pick:0123456789abcdef01234567:\\\\server\\a.pdf').ok).toBe(false);
   });
 });
