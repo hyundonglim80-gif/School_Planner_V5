@@ -461,7 +461,7 @@ try {
     await page.locator(sel('linker-save')).click();
     r.check(!!(await serverUntil(() => dayDoc('2026-10-12'), (d) => d?.periods?.['2']?.linkIds?.includes('insp_le1'))), '항목에서 수업을 이어도 양쪽');
   } else {
-    r.bad('일정 칸의 🔗 링크 추가를 찾지 못했다');
+    r.bad('일정 칸의 🔗 연결를 찾지 못했다');
   }
   await page.keyboard.press('Escape');
 

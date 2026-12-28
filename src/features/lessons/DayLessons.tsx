@@ -517,7 +517,7 @@ export default function DayLessons({ date }: { date: string }) {
               ...(sid && !evalCount ? [['evaluation', '📊', '+ 새 조사표', openEval] as const] : []),
               ...(lessonClass && pastEvalCount > 0 ? [['pastEvals', '📊', `작성한 조사표 ${pastEvalCount}`, openPastEvals] as const] : []),
               ...(lessonClass ? [['photos', '📷', '학생 사진', openPhotos] as const] : []),
-              ['link', '🔗', '링크', () => sid && openLinkAdd({ sid, id })] as const,
+              ['link', '🔗', '연결', () => sid && openLinkAdd({ sid, id })] as const,
             ];
 
             const isNow = nowState?.kind === 'during' && nowState.period === n;
@@ -693,7 +693,7 @@ export default function DayLessons({ date }: { date: string }) {
                           e.stopPropagation();
                           setMenuFor(menuFor === n ? null : n);
                         }}
-                        title="도구 (출결·조사표·학생 사진·링크)"
+                        title="도구 (출결·조사표·학생 사진·연결)"
                         aria-label={`${n}교시 도구`}
                         className={`sm:pointer-fine:hidden tap-area shrink-0 px-1.5 py-0.5 rounded-lg text-xs font-black leading-none border cursor-pointer ${menuFor === n ? PICK_ON : 'text-slate-500 bg-white border-slate-200'}`}
                       >
@@ -800,8 +800,8 @@ export default function DayLessons({ date }: { date: string }) {
                             if (sid) openLinkAdd({ sid, id });
                           }}
                           className={TOOL_BTN}
-                          title="링크 추가"
-                          aria-label="링크 추가"
+                          title="연결"
+                          aria-label="연결"
                         >
                           <Glyph e="🔗" />
                         </button>

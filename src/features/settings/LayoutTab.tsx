@@ -10,7 +10,7 @@ import { setEnableScrollNav, setStartupScope, setToggle, useNav } from '../../ap
 import { useShortcutTitle } from '../../app/keys';
 import { setScreenPref, setSpaceOverlayOn, useScreenPrefs } from '../../app/screenPrefs';
 import { setCardCols, useCardCols } from '../../app/cardCols';
-import { CARD_COLS_OPTIONS, CARD_COLS_PANES, MEMO_NAV_OPTIONS, ORDER_ARROWS_OPTIONS, POPUP_STYLE_OPTIONS, STARTUP_OPTIONS, WEEK_START_OPTIONS, WEEK_LESSONS_OPTIONS, MONTH_LESSONS_OPTIONS } from '../../app/optionShortcuts';
+import { CARD_COLS_OPTIONS, CARD_COLS_PANES, LINK_FIRST_OPTIONS, MEMO_NAV_OPTIONS, ORDER_ARROWS_OPTIONS, POPUP_STYLE_OPTIONS, STARTUP_OPTIONS, WEEK_START_OPTIONS, WEEK_LESSONS_OPTIONS, MONTH_LESSONS_OPTIONS } from '../../app/optionShortcuts';
 import { setCommonSetting, useCommonSettings } from '../../app/prefs';
 import { AdvancedFold, ChoiceRow, Choices, Section, ToggleRow } from './parts';
 
@@ -25,6 +25,7 @@ export default function LayoutTab() {
   const screen = useScreenPrefs();
   const cardCols = useCardCols();
   const weekStart = useCommonSettings((s) => s.weekStart);
+  const linkFirst = useCommonSettings((s) => s.linkFirst);
   const [device] = useState(detectDeviceKind);
   const withShortcutKey = useShortcutTitle();
   // 휴대폰(손가락 화면)에는 단축키 안내를 적지 않는다 - 누를 키보드가 없다 (P59-3)
@@ -90,6 +91,11 @@ export default function LayoutTab() {
 
       <Section id="startupScope" title="시작 화면" saved="split" desc="앱을 열 때 처음 화면 (새로고침은 보던 화면 그대로)">
         <Choices name="startupScope" option="startupScope" value={nav.startupScope} onChange={setStartupScope} options={startupOptions} />
+      </Section>
+
+      {/* 12-28 사용자 - 🔗 연결 단추를 누르면 먼저 열 것(계정에 하나 · 기본 새 메모 = P110 그대로). 이을 수 없는 자리(수업 → 수업 등)는 새 메모 */}
+      <Section id="linkFirst" title="🔗 연결을 누르면" saved="all" desc="일정·메모·수업 칸의 🔗 연결 단추 - 먼저 열린 칸에서 다른 것도 고를 수 있습니다">
+        <Choices name="linkFirst" option="linkFirst" value={linkFirst} onChange={(v) => setCommonSetting('linkFirst', v)} options={LINK_FIRST_OPTIONS} />
       </Section>
 
       {/* P93-7 - 처음엔 자주 바꾸는 것(화면 표시·창 위치·시작 화면)만, 나머지는 고급 */}

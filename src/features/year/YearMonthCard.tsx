@@ -87,7 +87,7 @@ function LinksButton({ ev, onOpen }: { ev: ItemDoc; onOpen: (ev: ItemDoc) => voi
         onOpen(ev);
       }}
       className="inline-flex align-middle ml-1 bg-yellow-100 text-yellow-800 text-2xs px-1 py-0.5 rounded font-bold border border-yellow-300 shrink-0 hover:bg-yellow-200 cursor-pointer"
-      title={`링크된 항목 ${n}개`}
+      title={`연결된 항목 ${n}개`}
     >
       <Glyph e="🔗" /> {n}
     </button>

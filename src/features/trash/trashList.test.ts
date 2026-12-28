@@ -81,4 +81,21 @@ describe('휴지통 목록', () => {
     const rest = [{ id: 'r', kind: 'note', attachments: [{ name: 'c', driveId: 'F3' }] }];
     expect(driveFilesToClean(purged, rest)).toEqual(['F1', 'F2']);
   });
+
+  it('드라이브 정리: 연결한 것(드라이브에서 고른 원본·웹 주소)은 지우지 않고, 남는 항목이 연결한 파일도 남긴다 (12-28)', () => {
+    const purged = [
+      {
+        id: 'p1',
+        kind: 'note',
+        attachments: [
+          { name: '원본.hwp', driveId: 'G1', url: 'https://drive.google.com/file/d/G1/view', link: 'drive' },
+          { name: '누리집', url: 'https://drive.google.com/file/d/G2/view', link: 'url' },
+          { name: '올린 것', driveId: 'F5' },
+        ],
+      },
+    ];
+    const rest = [{ id: 'r', kind: 'note', attachments: [{ name: '올린 것', driveId: 'F5', link: 'drive' }] }];
+    expect(driveFilesToClean(purged, [])).toEqual(['F5']);
+    expect(driveFilesToClean(purged, rest)).toEqual([]);
+  });
 });

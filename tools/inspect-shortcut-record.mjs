@@ -403,11 +403,16 @@ try {
   await waitFor(bar('pick'));
   await page.click(sel('memo-new'));
   await waitFor(page.locator(sel('note-attach')));
-  const chooser1 = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+  // 12-28 '📎 파일' = 판을 여는 단추(고르지 않는다) → 판의 '⬆ 기기에서 올리기'를 고른다
+  const memoPick = await pickedId();
   await page.locator(sel('note-attach')).click();
+  r.check(await waitFor(page.locator(`${sel('note-attach-menu')}:not([hidden])`)), '📎 파일 = 판이 열린다');
+  r.check((await pickedId()) === memoPick, '판을 여는 📎 자체는 고르지 않는다');
+  const chooser1 = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+  await page.locator(sel('note-attach-upload')).click();
   await chooser1;
   const attachPid = await pickedId();
-  r.check(attachPid.startsWith('press.') && (await pickedText()).includes('메모 → 📎 파일 첨부'), `메모 칸 📎 = '메모 → 📎 파일 첨부' (${await pickedText()})`);
+  r.check(attachPid.startsWith('press.') && (await pickedText()).includes('메모 → 기기에서 올리기'), `판의 ⬆ = '메모 → 기기에서 올리기' (${await pickedText()})`);
   await page.click(sel('shortcut-record-done'));
   await page.keyboard.press('Control+Alt+KeyU');
   await page.click(sel('shortcut-record-save'));
@@ -418,7 +423,7 @@ try {
   const chooser2 = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
   await page.locator('main').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+Alt+KeyU');
-  r.check(!!(await chooser2), 'Ctrl+Alt+U = 열린 메모 칸의 📎 (파일 고르기 창) - 숨은 탭이어도');
+  r.check(!!(await chooser2), 'Ctrl+Alt+U = 열린 메모 칸의 ⬆ 기기에서 올리기 (파일 고르기 창) - 숨은 탭·닫힌 판이어도');
   r.check(await page.locator(sel('note-attach')).isVisible(), '그 메모 칸이 보이는 탭이 된다');
   await page.evaluate(() => window.sp5.closeAllWindows());
   await waitFor(async () => (await page.locator(sel('note-attach')).count()) === 0);

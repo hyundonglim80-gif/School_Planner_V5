@@ -44,7 +44,7 @@ interface ItemLike {
   text?: string;
   deletedAt?: unknown;
   deletedBy?: string;
-  attachments?: ReadonlyArray<{ name?: string; url?: string; driveId?: string }>;
+  attachments?: ReadonlyArray<{ name?: string; url?: string; driveId?: string; link?: string }>;
   src?: unknown;
 }
 interface LabelLike {
@@ -121,7 +121,8 @@ export function expiredOf(entries: readonly TrashEntry[], days: number, now = Da
 const fileIdOf = (a: { url?: string; driveId?: string }) => a.driveId || driveFileIdOf(a.url) || null;
 
 /**
- * 영구 삭제하면서 드라이브에서 지울 파일 id - V5에서 올린 것(가져온 항목이 아님)만, 남는 항목이 같은 파일을 쓰면 남긴다.
+ * 영구 삭제하면서 드라이브에서 지울 파일 id - V5에서 올린 것(가져온 항목이 아님)만, 남는 항목이 같은 파일을 쓰면(연결한 것도) 남긴다.
+ * **연결한 것(드라이브에서 고른 원본·웹 주소 - 12-28 link)은 지우지 않는다** - 선생님의 원본 파일이다(drive.file 권한은 고른 파일도 지울 수 있다).
  * purged = 영구 삭제할 항목, rest = 남는 항목 (살아 있는 것·휴지통 모두)
  */
 export function driveFilesToClean(purged: readonly ItemLike[], rest: readonly ItemLike[]): string[] {
@@ -130,6 +131,7 @@ export function driveFilesToClean(purged: readonly ItemLike[], rest: readonly It
   for (const it of purged) {
     if (it.src) continue;
     for (const a of it.attachments ?? []) {
+      if (a.link) continue;
       const id = fileIdOf(a);
       if (id && !used.has(id)) out.add(id);
     }

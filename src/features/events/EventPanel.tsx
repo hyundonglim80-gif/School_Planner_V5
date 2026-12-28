@@ -14,8 +14,8 @@
 // - 이 칸이 열린 동안 다른 기기에서 고친 것은, 손대기 전이면 따라간다(손댔으면 적던 것을 덮지 않는다).
 // - 쓰던 글은 2초 뒤 이 기기에 남긴다(data/drafts) - 다시 열면 '저장하지 않은 글이 있습니다 - 되살리기'.
 // - 맨 아래 '📝 이은 메모' = 이 일정에 이은 메모의 제목·본문(EventLinkedMemos - 12-16, 없으면 없다).
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useUnsavedCheck, type WindowProps } from '../../app/windows';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { IN_POPUP, useUnsavedCheck, type WindowProps } from '../../app/windows';
 import { detectDeviceKind } from '../../app/deviceKind';
 import { showToast } from '../../app/toast';
 import { addDays, daysBetween, shortDateLabel } from '../../domain/dateUtils';
@@ -50,9 +50,12 @@ import EventLinkedMemos from './EventLinkedMemos';
 import { editChanges, effectiveAttrs, eventTextClash, formOf, minutesBefore, newForm, QUICK_ALARM_LEAD_MIN, periodOf, sameForm, withAttr, withLabels, withStartDate, type AttrKey, type EventForm } from './eventForm';
 import { isGrouped, orderAfter } from './eventOps';
 import type { EventPanelParams } from './open';
-import { deliverLinkPick } from '../links/actions';
-import { openLinkViewer } from '../links/open';
-import { openLinkAdd } from '../links/linkAdd';
+import { deliverLinkPick, deliverLinkTo } from '../links/actions';
+import { openLinker, openLinkViewer, type LinkerTab } from '../links/open';
+import { openLinkAdd, openLinkNew } from '../links/linkAdd';
+import type { LinkKind } from '../links/linkOps';
+import LinkToBar from '../links/LinkToBar';
+import { WindowSlotContext } from '../../ui/popout';
 import QuickInputChips, { type QuickChip } from './QuickInputChips';
 import { Glyph } from '../../ui/Icon';
 import { glyphText } from '../../ui/glyphText';
@@ -123,8 +126,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
   const today = carried.today;
   // 이월로 오늘에 따라오는 중인가 (날짜 칸은 처음 날 그대로 - DESIGN 5-1)
   const carriedNow = !!item && carried.ids.has(item.id);
-  // 쓰던 글 보관 (이 기기 - data/drafts). 새 칸은 공간·날짜, 고치는 칸은 일정마다
-  const draft = useDraft<EventForm>(`event:${sid}:${params.id ?? `new:${form.date}`}`, form, !untouched);
+  // 쓰던 글 보관 (이 기기 - data/drafts). 새 칸은 공간·날짜(🔗 연결 칸은 잇는 항목마다 - 메모 칸과 같다), 고치는 칸은 일정마다
+  const draft = useDraft<EventForm>(`event:${sid}:${params.id ?? (params.linkTo ? `new:link:${params.linkTo.id}` : `new:${form.date}`)}`, form, !untouched);
   /** 지금 칸 - 저장이 끝난 때 그새 친 것이 있는지 본다 */
   const formRef = useRef(form);
   useEffect(() => {
@@ -312,11 +315,11 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
 
   // ─── 저장 ───
   /** 저장한다. 저장했거나 저장할 것이 없으면 true */
-  /** 처음 저장해 만든 일정 (🔗 링크 추가가 새 일정을 먼저 저장한 뒤 그 일정에 잇는다) */
+  /** 처음 저장해 만든 일정 (🔗 연결이 새 일정을 먼저 저장한 뒤 그 일정에 잇는다) */
   const savedId = useRef<string | null>(null);
   /**
-   * 🔗 링크 추가 - 고치던 일정은 곧바로 그 일정에 이을 새 메모 칸(P110 links/linkAdd - 칸 위 '기존 것 고르기' = 연결 창),
-   * 새 일정은 먼저 저장하고(그 일정의 수정 칸이 된다) 새 메모 칸
+   * 🔗 연결 - 고치던 일정은 곧바로 환경설정 '연결을 누르면'이 고른 것(기본 이을 새 메모 칸 - links/linkAdd),
+   * 새 일정은 먼저 저장하고(그 일정의 수정 칸이 된다) 그다음
    */
   const addLink = async () => {
     if (isEditing && params.id) {
@@ -327,6 +330,22 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
       if (savedId.current) openLinkAdd({ sid, id: savedId.current });
     }
   };
+
+  /**
+   * 🔗 연결로 연 새 일정 칸 위 단추(📝 새 메모 · 기존 것 고르기) - 같은 항목에 이을 다른 칸·연결 창. 글을 적지 않은 칸은 닫고 그 자리에
+   * (메모 칸 NotePanel leaveFor와 같다 - 새 창을 가득 채운 칸은 다음 창이 또 다른 팝업창으로 열렸을 때만 닫는다)
+   */
+  const fillsWindow = useContext(WindowSlotContext)?.fill ?? false;
+  const leaveFor = (openNext: (at: { sid: string; id: string }) => number | undefined) => {
+    const at = params.linkTo;
+    if (!at) return;
+    const empty = !form.text.trim();
+    if (empty && !fillsWindow) close();
+    const opened = openNext(at);
+    if (empty && fillsWindow && opened === IN_POPUP) close();
+  };
+  const pickExisting = (tab: LinkerTab) => leaveFor((at) => openLinker({ sid: at.sid, id: at.id, tab }));
+  const newOther = (kind: LinkKind) => leaveFor((at) => openLinkNew(at, kind));
 
   /** '구글 캘린더' 일정(켰거나 방금 끈 것)을 저장했으면 구글 로그인을 확인한다 - 없으면 묻는다 (V4 ensureGcalLogin, P8-1) */
   const checkGcalLogin = (before: EventForm) => {
@@ -384,7 +403,8 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
         clearDraftOf(form);
         // 첫 항목의 수정 칸이 된다 (적은 것은 그대로 - 날짜는 첫 항목의 날로 따라간다)
         setBase(form);
-        void deliverLinkPick(params.pickFor, made.firstId);
+        // 🔗 연결 칸(linkTo - 12-28)·연결 창 '+ 새 일정 만들어 연결'(쪽지) - 처음 저장하면 곧바로 잇는다
+        void (params.linkTo ? deliverLinkTo(params.linkTo, made.firstId) : deliverLinkPick(params.pickFor, made.firstId));
         savedId.current = made.firstId;
         setParams({ sid, date: made.firstDate, id: made.firstId });
       } else if (!isEditing) {
@@ -392,7 +412,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
         clearDraftOf(form);
         // 저장한 뒤에도 적은 것이 남고 그 일정의 수정 칸이 된다 (V4 사용자 결정)
         setBase(form);
-        void deliverLinkPick(params.pickFor, id);
+        void (params.linkTo ? deliverLinkTo(params.linkTo, id) : deliverLinkPick(params.pickFor, id));
         savedId.current = id;
         setParams({ sid, date: form.date, id });
       } else {
@@ -526,6 +546,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-5" data-scroll-lock>
+            {!isEditing && params.linkTo && <LinkToBar at={params.linkTo} here="event" onNewOther={newOther} onPickExisting={pickExisting} />}
             {draft.offer && <DraftOffer savedAt={draft.offer.savedAt} onRestore={restoreDraft} onDiscard={draft.discard} />}
             {/* 일정 내용: 칸을 열면 곧바로 적게 맨 위에 둔다 */}
             <div>
@@ -753,7 +774,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                 title={isEditing ? '이 일정에 메모·다른 일정·수업을 잇습니다' : '먼저 저장하고 이 일정에 메모·다른 일정·수업을 잇습니다'}
                 className="px-3 py-1.5 bg-yellow-50 text-yellow-600 hover:bg-yellow-100 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Glyph e="🔗" /> 링크 추가
+                <Glyph e="🔗" /> 연결
               </button>
               {(item?.linkIds?.length ?? 0) > 0 && (
                 <button
@@ -762,7 +783,7 @@ export default function EventPanel({ params, close, raise, setParams }: WindowPr
                   onClick={() => item && openLinkViewer({ sid, id: item.id })}
                   className="px-3 py-1.5 bg-yellow-100 text-yellow-800 hover:bg-yellow-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Glyph e="📑" /> 연결 {item?.linkIds?.length}개
+                  <Glyph e="📑" /> 연결된 항목 {item?.linkIds?.length}개
                 </button>
               )}
             </div>

@@ -278,7 +278,7 @@ export default function MonthGrid(p: MonthGridProps) {
                                     p.onOpenLinks(ev);
                                   }}
                                   className="inline-flex align-middle ml-1 bg-yellow-100 text-yellow-800 text-2xs px-1 py-0.5 rounded font-bold border border-yellow-300 hover:bg-yellow-200 cursor-pointer"
-                                  title={`링크된 항목 ${links}개`}
+                                  title={`연결된 항목 ${links}개`}
                                 >
                                   <Glyph e="🔗" /> {links}
                                 </button>

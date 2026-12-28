@@ -54,11 +54,13 @@ import { createNote, deleteNote, saveNote, setNoteDone, setNoteFavorite, toggleN
 import EntryBody from './EntryBody';
 import EventDoneChip from '../events/EventDoneChip';
 import { extractImageFiles, pastedTable, tablePastedText, uploadAttachments } from './attach';
+import AttachMenu, { UrlLinkForm } from './AttachMenu';
 import TableEditor from './TableEditor';
 import { newEmptyTable } from '../../domain/tableEdit';
 import { deliverLinkPick, deliverLinkTo } from '../links/actions';
 import { openLinker, openLinkViewer, type LinkerTab } from '../links/open';
-import { openLinkAdd } from '../links/linkAdd';
+import { openLinkAdd, openLinkNew } from '../links/linkAdd';
+import type { LinkKind } from '../links/linkOps';
 import LinkToBar from '../links/LinkToBar';
 import { hasContent, isKnownLabel, newNoteForm, noteEditedKeys, noteFormAfterSave, noteFormOf, noteTextClash, sameNoteForm, savePlanOf, type NoteForm } from './noteForm';
 import { EntryStudents, StudentMentionList, StudentTagRow } from './StudentTags';
@@ -356,6 +358,17 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     // save는 이 그리기의 것(form에 그림이 든)을 부른다
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [saveAfterUpload, uploading]);
+  /** 📎 파일 판의 🌐 웹 주소 줄 (12-28 - notes/AttachMenu UrlLinkForm) */
+  const [urlOpen, setUrlOpen] = useState(false);
+  /** 연결한 것(드라이브에서 고른 원본·웹 주소 - 12-28)을 칸에 더한다. 같은 주소는 한 번만 */
+  const addLinkedFiles = (atts: Attachment[]) => {
+    startEdit();
+    setForm((f) => {
+      const have = new Set(f.attachments.map((a) => a.url));
+      const fresh = atts.filter((a) => !have.has(a.url));
+      return fresh.length > 0 ? { ...f, attachments: [...f.attachments, ...fresh] } : f;
+    });
+  };
   const onPickFiles = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
@@ -401,11 +414,11 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
   };
 
   // ─── 링크 (links/) ───
-  /** 처음 저장해 만든 항목 (🔗 링크 추가가 새 항목을 먼저 저장한 뒤 그 항목에 잇는다) */
+  /** 처음 저장해 만든 항목 (🔗 연결이 새 항목을 먼저 저장한 뒤 그 항목에 잇는다) */
   const savedId = useRef<string | null>(null);
   /**
-   * 🔗 링크 추가 - 고치던 항목은 곧바로 그 항목에 이을 새 메모 칸(P110 links/linkAdd - 칸 위 '기존 것 고르기' = 연결 창),
-   * 새 항목은 먼저 저장하고(그 항목의 수정 칸이 된다) 새 메모 칸
+   * 🔗 연결 - 고치던 항목은 곧바로 환경설정 '연결을 누르면'이 고른 것(기본 이을 새 메모 칸 - links/linkAdd),
+   * 새 항목은 먼저 저장하고(그 항목의 수정 칸이 된다) 그다음
    */
   const addLink = async () => {
     if (isEditing && params.id) {
@@ -414,7 +427,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
     }
     // 빈 새 칸은 저장하면 닫힌다(만들 것이 없다) - 연결 창도 칸도 사라졌다(10-28 휴대폰 사용자 보고). 글부터 적게 한다
     if (!hasContent(form)) {
-      showToast('메모 내용을 먼저 적어 주세요. 링크는 저장한 메모에 잇습니다.');
+      showToast('메모 내용을 먼저 적어 주세요. 연결은 저장한 메모에 잇습니다.');
       textRef.current?.focus();
       return;
     }
@@ -422,17 +435,22 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
       if (savedId.current) openLinkAdd({ sid, id: savedId.current });
     }
   };
-  /** 🔗 링크 추가 칸 위 기존 것 고르기 📌 일정 · 📝 메모 · 🏫 수업 - 그 항목의 연결 창을 그 탭으로. 아무것도 적지 않은 새 칸은 닫고 그 자리에 연결 창(P110) */
-  //   새 창(↗·창 위치 '팝업창')을 가득 채운 칸은 닫으면 그 새 창이 함께 닫힌다 - 연결 창이 또 다른 팝업창으로 열렸을 때만 닫는다(분할 칸에 섰으면 남긴다)
+  /**
+   * 🔗 연결 칸 위 단추(📌 새 일정 · 기존 것 고르기 📌 일정 · 📝 메모 · 🏫 수업) - 같은 항목에 이을 다른 칸·연결 창을 연다.
+   * 아무것도 적지 않은 새 칸은 닫고 그 자리에(P110)
+   */
+  //   새 창(↗·창 위치 '팝업창')을 가득 채운 칸은 닫으면 그 새 창이 함께 닫힌다 - 다음 창이 또 다른 팝업창으로 열렸을 때만 닫는다(분할 칸에 섰으면 남긴다)
   const fillsWindow = useContext(WindowSlotContext)?.fill ?? false;
-  const pickExisting = (tab: LinkerTab) => {
+  const leaveFor = (openNext: (at: { sid: string; id: string }) => number | undefined) => {
     const at = params.linkTo;
     if (!at) return;
     const empty = !hasContent(form) && !penDirty && !uploading;
     if (empty && !fillsWindow) close();
-    const opened = openLinker({ sid: at.sid, id: at.id, tab });
+    const opened = openNext(at);
     if (empty && fillsWindow && opened === IN_POPUP) close();
   };
+  const pickExisting = (tab: LinkerTab) => leaveFor((at) => openLinker({ sid: at.sid, id: at.id, tab }));
+  const newOther = (kind: LinkKind) => leaveFor((at) => openLinkNew(at, kind));
 
   // ─── 저장 ───
   /** 저장이 끝났다 - 칸을 저장된 모습으로 맞춘다. 그새 고친 칸은 그대로 두고 쓰던 글 보관도 지우지 않는다 (noteFormAfterSave) */
@@ -743,7 +761,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-6" data-scroll-lock>
-            {!isEditing && params.linkTo && <LinkToBar at={params.linkTo} onPickExisting={pickExisting} />}
+            {!isEditing && params.linkTo && <LinkToBar at={params.linkTo} here="note" onNewOther={newOther} onPickExisting={pickExisting} />}
             {draft.offer && <DraftOffer savedAt={draft.offer.savedAt} onRestore={restoreDraft} onDiscard={draft.discard} />}
             {sharedFiles.length > 0 && (
               <div data-note-shared-files={sharedFiles.length} className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
@@ -892,18 +910,15 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                 )}
               </div>
               <div className="flex gap-2">
-                <label
-                  data-note-attach
-                  aria-disabled={!!uploading}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors border border-dashed border-slate-300 shadow-xs ${
-                    uploading ? 'opacity-60 cursor-wait' : 'cursor-pointer'
-                  }`}
-                  title="파일을 골라 구글 드라이브(School_Planner 폴더)에 올려 붙입니다. 여러 개를 한 번에 골라도 되고, 윈도우 파일을 이 칸에 끌어다 놓아도 됩니다. 링크가 있는 사람은 볼 수 있습니다."
-                >
-                  <Glyph e={uploading === 'files' ? '⏳' : '📎'} />
-                  <span data-note-uploading={uploading === 'files' ? 'files' : undefined}>{uploading === 'files' ? '업로드 중...' : '파일 첨부'}</span>
-                  <input type="file" multiple data-note-file-input onChange={onPickFiles} className="hidden" disabled={!!uploading} />
-                </label>
+                <AttachMenu
+                  uploading={uploading}
+                  onPickFiles={onPickFiles}
+                  onAddLinks={addLinkedFiles}
+                  onOpenUrl={() => {
+                    startEdit();
+                    setUrlOpen(true);
+                  }}
+                />
                 <button
                   type="button"
                   data-note-handwriting
@@ -933,13 +948,14 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                   data-note-link-add
                   onClick={() => void addLink()}
                   disabled={saving || !!uploading}
-                  title={isEditing ? '이 메모에 일정·메모·수업을 잇습니다' : '먼저 저장하고 이 메모에 일정·메모·수업을 잇습니다'}
+                  title={isEditing ? '이 메모에 메모·일정·수업을 잇습니다' : '먼저 저장하고 이 메모에 메모·일정·수업을 잇습니다'}
                   className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-slate-50 hover:bg-yellow-50 text-slate-700 hover:text-yellow-800 rounded-xl text-xs font-bold transition-colors cursor-pointer border border-dashed border-slate-300 hover:border-yellow-300 shadow-xs"
                 >
                   <span><Glyph e="🔗" /></span>
-                  <span>링크 추가</span>
+                  <span>연결</span>
                 </button>
               </div>
+              {urlOpen && <UrlLinkForm onAdd={(att) => addLinkedFiles([att])} onClose={() => setUrlOpen(false)} />}
               {/* 드라이브 첨부는 '링크가 있는 사람은 보기'로 올린다(drive.ts - V4 결정, P14-4 사용자 ①: 공개 그대로 + 알리기) */}
               <p data-note-attach-public className="text-2xs text-slate-500">
                 <Glyph e="📎" />·<Glyph e="✏" /> 올린 파일은 &apos;링크가 있는 사람은 보기&apos;로 열립니다. 학생 얼굴·성적처럼 퍼지면 안 되는 것은 올리지 마세요.
@@ -992,7 +1008,13 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                         <a href={att.url} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-800 hover:text-primary truncate block hover:underline" title={att.name}>
                           {att.name}
                         </a>
-                        {att.size ? <span className="text-xs text-slate-500 block">{formatFileSize(att.size)}</span> : null}
+                        {att.link ? (
+                          <span data-note-attachment-link={att.link} className="text-xs text-slate-500 block truncate" title={att.link === 'url' ? att.url : undefined}>
+                            {att.link === 'drive' ? <><Glyph e="☁" /> 드라이브 원본 연결{att.size ? ` · ${formatFileSize(att.size)}` : ''}</> : <><Glyph e="🌐" /> {att.url}</>}
+                          </span>
+                        ) : att.size ? (
+                          <span className="text-xs text-slate-500 block">{formatFileSize(att.size)}</span>
+                        ) : null}
                       </div>
                     </div>
                     <button
@@ -1000,7 +1022,7 @@ export default function NotePanel({ params, close, raise, setParams }: WindowPro
                       data-note-attachment-remove
                       onClick={() => setForm((f) => ({ ...f, attachments: f.attachments.filter((_, i) => i !== idx) }))}
                       className="w-6 h-6 flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-bold cursor-pointer shrink-0"
-                      title="첨부 빼기 (저장할 때)"
+                      title={att.link ? '연결 빼기 (저장할 때 - 원본은 그대로)' : '첨부 빼기 (저장할 때)'}
                       aria-label="첨부 빼기"
                     >
                       ✕

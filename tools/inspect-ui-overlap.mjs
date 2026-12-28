@@ -68,7 +68,7 @@ const WINDOWS = [
   ['note-view', ['note', { sid, date: DAY, id: 'insp_ov_n2' }]],
   ['note-edit', ['note', { sid, date: DAY, id: 'insp_ov_n2', edit: true }]],
   ['note-new', ['note', { sid, date: DAY }]],
-  ['note-link', ['note', { sid, date: DAY, linkTo: { sid, id: 'insp_ov_e2' } }]], // 🔗 링크 추가 = 이을 새 메모 칸 (P110)
+  ['note-link', ['note', { sid, date: DAY, linkTo: { sid, id: 'insp_ov_e2' } }]], // 🔗 연결 = 이을 새 메모 칸 (P110)
   ['lesson', ['lesson', { sid, date: DAY, n: 2 }]],
   ['dayNotes', ['dayNotes', { sid, date: DAY }]],
   ['links', ['links', { sid, id: 'insp_ov_n1' }]],

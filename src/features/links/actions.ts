@@ -37,7 +37,7 @@ export async function deliverLinkPick(token: string | undefined, madeId: string)
 
 /**
  * 새로 만든 항목(madeId)을 잇는 쪽(at - 항목·수업 'lesson:날짜:교시'·진도 차시 'progress:진도:행')에 곧바로 잇는다.
- * 🔗 링크 추가로 연 새 메모 칸(P110 links/linkAdd - notes/open linkTo)과 위 쪽지가 함께 쓴다. 던지지 않는다(새 항목은 이미 저장됐다).
+ * 🔗 연결로 연 새 메모·새 일정 칸(P110 links/linkAdd - notes·events/open linkTo)과 위 쪽지가 함께 쓴다. 던지지 않는다(새 항목은 이미 저장됐다).
  * onPick = 연결 창에 알리기(쪽지만)
  */
 export async function deliverLinkTo(at: LinkWindowParams | undefined, madeId: string, onPick?: LinkPickListener): Promise<boolean> {
@@ -59,7 +59,7 @@ export async function deliverLinkTo(at: LinkWindowParams | undefined, madeId: st
     const undo = ops.length > 0 ? await batch(ops, { fail: '연결을 저장하지 못했습니다. 새 항목은 저장됐습니다.' }) : null;
     const more = onPick?.(madeId, true) ?? '';
     const what = made.kind && linkKindOf(made) === 'event' ? `${LINK_KIND_NAME.event}을` : `${LINK_KIND_NAME.note}를`;
-    if (undo) recordUndo(sid, `🔗 새 ${what} 저장하고 연결했습니다.${more}`, undo, { what: '링크 연결' });
+    if (undo) recordUndo(sid, `🔗 새 ${what} 저장하고 연결했습니다.${more}`, undo, { what: '연결' });
     return true;
   } catch {
     // 안내는 저장 도우미가 했다 - 연결 창이 있으면 담아 둔다('연결 저장'으로 다시)
@@ -86,7 +86,7 @@ export async function saveLinks(
     new Set([...targets.map((t) => t.id), ...lessons.map((l) => l.id)].filter((id) => !before.has(id))).size +
     new Set(progress.filter((p) => !p.linkIds.includes(source.id)).map((p) => p.id)).size;
   const undo = await batch(ops, { fail: '연결을 저장하지 못했습니다.' });
-  recordUndo(sid, `🔗 ${added}개를 연결했습니다.`, undo, { what: '링크 연결' });
+  recordUndo(sid, `🔗 ${added}개를 연결했습니다.`, undo, { what: '연결' });
   return added;
 }
 
@@ -97,7 +97,7 @@ export async function saveLessonLinks(sid: string, source: LessonEnd, targets: r
   const before = new Set(source.linkIds);
   const added = targets.filter((t) => !before.has(t.id)).length;
   const undo = await batch(ops, { fail: '연결을 저장하지 못했습니다.' });
-  recordUndo(sid, `🔗 ${added}개를 연결했습니다.`, undo, { what: '링크 연결' });
+  recordUndo(sid, `🔗 ${added}개를 연결했습니다.`, undo, { what: '연결' });
   return added;
 }
 
@@ -124,7 +124,7 @@ export async function saveProgressLinks(sid: string, source: ProgressEnd, target
   const before = new Set(source.linkIds);
   const added = targets.filter((t) => !before.has(t.id)).length;
   const undo = await batch(ops, { fail: '연결을 저장하지 못했습니다.' });
-  recordUndo(sid, `🔗 ${added}개를 진도 차시에 연결했습니다.`, undo, { what: '링크 연결' });
+  recordUndo(sid, `🔗 ${added}개를 진도 차시에 연결했습니다.`, undo, { what: '연결' });
   return added;
 }
 

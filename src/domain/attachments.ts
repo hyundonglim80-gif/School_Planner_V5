@@ -1,6 +1,6 @@
 // 붙임 파일 가려내기·이름·크기 (V4 lib/attachments.ts + EntryDrawer의 getFileIcon·formatFileSize + usePasteImageUpload의 이름).
 // 그림인지 가리는 규칙은 여기 한 곳에만 둔다(V4: 세 화면에 같은 정규식이 복사돼 한 곳만 고치고 나머지를 잊었다).
-import type { Attachment } from '../data/types';
+import type { Attachment, AttachmentLink } from '../data/types';
 
 /** 화면에 걸 그림 (크게 보기) */
 export interface ViewerImage {
@@ -11,21 +11,36 @@ export interface ViewerImage {
 const IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp|bmp|heic|avif|svg)(\?.*)?$/i;
 
 /**
- * 붙임 하나가 그림인가.
+ * 연결한 것인가 (12-28 - 드라이브에서 고른 원본·웹 주소). 앱이 파일을 갖지 않는다 - 휴지통 비우기가 드라이브에서 지우지 않고(trash/trashList),
+ * 백업이 받아 담지 않는다(domain/backupFiles attachmentKey). 화면에는 늘 파일 줄(그림으로 펼치지 않는다 - 원본 공유가 드라이브 설정대로라
+ * 볼 수 없는 사람에게 깨진 그림이 된다, 웹 주소 그림은 보안 규칙 img-src 밖)
+ */
+export function isLinkedAttachment(att: Partial<Attachment> | null | undefined): boolean {
+  return att?.link === 'drive' || att?.link === 'url';
+}
+
+/**
+ * 붙임 하나가 그림인가 (연결한 것은 아니다 - 파일 줄로).
  * V4 기록은 type에 'image', 메모는 'image/png' 같은 MIME을 적었다 - 둘 다 받는다.
  * type이 비어 있는 옛 자료는 확장자를 본다. 드라이브 주소에는 확장자가 없어 이름도 본다.
  */
 export function isImageAttachment(att: Partial<Attachment> | null | undefined): boolean {
   if (!att) return false;
+  if (att.link) return false;
   const type = att.type || '';
   if (type === 'image' || type.startsWith('image/')) return true;
   return IMAGE_EXT.test(att.url || '') || IMAGE_EXT.test(att.name || '');
 }
 
-/** 파일 종류 그림 (V4 EntryDrawer getFileIcon) */
+/** 파일 종류 그림 (V4 EntryDrawer getFileIcon) - 웹 주소는 🌐, 드라이브 구글 문서·시트·슬라이드는 그 종류 */
 export function fileIcon(att: Partial<Attachment>): string {
   const name = att.name || '';
   const type = att.type || '';
+  if (att.link === 'url') return '🌐';
+  if (type === 'application/vnd.google-apps.document') return '📝';
+  if (type === 'application/vnd.google-apps.spreadsheet') return '📊';
+  if (type === 'application/vnd.google-apps.presentation') return '📽️';
+  if (type.startsWith('image/')) return '🖼️';
   if (isImageAttachment(att)) return '🖼️';
   if (type.includes('pdf') || /\.pdf$/i.test(name)) return '📄';
   if (/\.(doc|docx|hwp|hwpx|txt)$/i.test(name)) return '📝';
@@ -79,5 +94,62 @@ export function makeAttachment(file: { name: string; type?: string; size?: numbe
     type: file.type || 'application/octet-stream',
     ...(typeof file.size === 'number' ? { size: file.size } : {}),
     ...(driveId ? { driveId } : {}),
+  };
+}
+
+/** 파일 줄 오른쪽 글 - 올린 것 = 다운로드, 드라이브에서 고른 것 = 드라이브에서 열기, 웹 주소 = 열기 */
+export function attachmentOpenText(att: Partial<Attachment>): string {
+  if (att.link === 'drive') return '드라이브에서 열기';
+  if (att.link === 'url') return '열기';
+  return '다운로드';
+}
+
+/**
+ * 적은 웹 주소를 고쳐 받는다 - http·https만(javascript: data: file: 같은 것은 null). 'naver.com'처럼 앞을 빼고 적으면 https://를 붙인다.
+ * 빈칸이 든 것·점이 없는 이름은 주소가 아니라 null (localhost는 받는다 - 학교 안 기기 주소)
+ */
+export function normalizeWebUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw || /\s/.test(raw)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^:/]+:\d+(\/|$)/.test(raw) ? raw : `https://${raw.replace(/^\/+/, '')}`;
+  let u: URL;
+  try {
+    u = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (!u.hostname || (!u.hostname.includes('.') && u.hostname !== 'localhost')) return null;
+  return u.href;
+}
+
+/** 웹 주소 첨부 이름을 비워 두었을 때 - 'www.'를 뗀 주소 + 길(40자까지, 넘으면 …) */
+export function urlLinkName(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '');
+    const rest = decodeURIComponent(`${u.pathname === '/' ? '' : u.pathname}${u.search}`);
+    const full = `${host}${rest}`;
+    return full.length > 40 ? `${full.slice(0, 39)}…` : full;
+  } catch {
+    return url.slice(0, 40);
+  }
+}
+
+/** 연결한 첨부의 모양 (웹 주소·드라이브에서 고른 파일 - 값이 없는 칸은 넣지 않는다, makeAttachment와 같다) */
+export function makeLinkAttachment(
+  link: AttachmentLink,
+  file: { name: string; url: string; type?: string; size?: number; driveId?: string },
+  seq = 0,
+  now = Date.now(),
+): Attachment {
+  return {
+    id: `link_${now}_${seq}`,
+    name: file.name,
+    url: file.url,
+    type: file.type || (link === 'url' ? 'text/uri-list' : 'application/octet-stream'),
+    ...(typeof file.size === 'number' && file.size > 0 ? { size: file.size } : {}),
+    ...(file.driveId ? { driveId: file.driveId } : {}),
+    link,
   };
 }

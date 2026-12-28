@@ -49,6 +49,7 @@ import { isKnownTabShortcut } from './tabShortcuts';
 import { useNav, type SemesterFilter, type StartupScope, STARTUP_SCOPES } from './nav';
 import { detectDeviceKind, type DeviceKind } from './deviceKind';
 import type { WeekStart } from '../domain/dateUtils';
+import { DEFAULT_LINK_FIRST, LINK_FIRST_VALUES, type LinkFirst } from '../domain/linkFirst';
 import { SCREEN_KEYS, screenDefaultsFor, useScreenPrefs, type MemoNavAt, type OrderArrowsMode, type ScreenPrefs, type WeekLessons, type MonthLessons } from './screenPrefs';
 
 // PC인가 휴대폰인가는 app/deviceKind에 (창 목록도 본다)
@@ -249,6 +250,8 @@ export interface CommonSettings {
   gcalOverlay: OverlayCalendar[];
   /** 한 주의 시작 (P59-2 - 환경설정 화면 배치, 0 = 일요일(기본 - P59 전 월간·년간) · 1 = 월요일). 월간·년간·📅 작은 달력이 따른다 - 한눈에 작은 달력·주간은 늘 월요일 */
   weekStart: WeekStart;
+  /** 🔗 연결 단추를 누르면 먼저 열 것 (12-28 - 환경설정 화면 배치, 기본 새 메모 = P110 그대로). 셈은 features/links/linkAdd */
+  linkFirst: LinkFirst;
 }
 
 export interface PhotoFolderConfig {
@@ -311,6 +314,7 @@ export const COMMON_SETTINGS: SettingsSpec<CommonSettings> = {
   cvd: boolField(false),
   gcalOverlay: customField<OverlayCalendar[]>([], sanitizeOverlayCalendars),
   weekStart: oneOfField<WeekStart>(0, [0, 1]),
+  linkFirst: oneOfField<LinkFirst>(DEFAULT_LINK_FIRST, LINK_FIRST_VALUES),
 };
 
 /** 계정에 하나인 설정. 이 기기 사본(sp5-common)으로 먼저 그리고 서버 값으로 바꾼다. */

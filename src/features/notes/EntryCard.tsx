@@ -233,7 +233,7 @@ export default function EntryCard(props: EntryCardProps) {
                 props.onOpenLinks?.();
               }}
               className="bg-yellow-100 text-yellow-800 text-xs px-1.5 py-0.5 rounded font-bold border border-yellow-300 hover:bg-yellow-200 transition-colors cursor-pointer flex items-center gap-1"
-              title={`링크된 항목 ${links}개`}
+              title={`연결된 항목 ${links}개`}
             >
               <Glyph e="🔗" /> {links}
             </button>
@@ -304,8 +304,8 @@ export default function EntryCard(props: EntryCardProps) {
                 props.onAddLink?.();
               }}
               className="p-1 text-slate-500 hover:text-yellow-700 hover:bg-yellow-50 rounded-lg text-xs font-semibold transition-all cursor-pointer"
-              title="링크 추가 - 일정·메모·수업에 잇기"
-              aria-label="링크 추가"
+              title="연결 - 메모·일정·수업에 잇기"
+              aria-label="연결"
             >
               <Glyph e="🔗" />
             </button>
