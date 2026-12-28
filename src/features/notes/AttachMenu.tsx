@@ -13,7 +13,7 @@ import { showErrorToast, showToast } from '../../app/toast';
 import { makeLinkAttachment, makePcAttachment, normalizeWebUrl, urlLinkName } from '../../domain/attachments';
 import { newPickToken, normalizePcPath, pcPickUrl, pickClipPath } from '../../domain/pcPath';
 import { launchPcHelper } from '../pcfile/pcOpen';
-import { usePcHelper } from '../../app/pcHelper';
+import { setPcHelper, usePcHelper } from '../../app/pcHelper';
 import { openWindow } from '../../app/windows';
 import { GoogleAuthError, withGoogleToken } from '../../data/google/token';
 import type { Attachment } from '../../data/types';
@@ -291,14 +291,18 @@ export function UrlLinkForm({ onAdd, onClose }: { onAdd: (att: Attachment) => vo
 /**
  * 💻 PC 파일 위치 적는 줄 (P113-2) - 탐색기에서 파일을 오른쪽 단추로 누르고 '경로로 복사'한 것을 붙여 넣는다(따옴표째도 된다).
  * 붙이기 = 연결한 첨부 하나(이름 = 파일·폴더 이름). 프로그램·스크립트·네트워크 위치는 막는다(domain/pcPath normalizePcPath).
- * 📂 찾아보기(P113-3 - 도우미를 깐 PC) = 도우미가 윈도우 파일 고르기 창을 띄우고, 고른 위치를 클립보드로 넘긴다(domain/pcPath pickClipPath) -
+ * 📂 찾아보기(P113-3) = 도우미가 윈도우 파일 고르기 창을 띄우고, 고른 위치를 클립보드로 넘긴다(domain/pcPath pickClipPath) -
  *   창이 다시 앞에 오면 읽어 곧바로 잇는다. 크롬이 클립보드 보기를 막으면 그 칸에 Ctrl+V로 붙여 넣게 안내한다.
+ *   단추는 늘 보인다(이 줄은 윈도우 PC에서만 뜬다) - 이 기기 '도우미를 깔았습니다'가 꺼져 있으면 먼저 '깔았어요'를 묻고,
+ *   누르면 그 표시를 켜고 곧바로 찾는다(12-28 사용자 '도우미를 설치했는데 탐색기 창이 안 열려' - 표시를 켜지 않아 단추가 없었다).
  */
 export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => void; onClose: () => void }) {
   const [path, setPath] = useState('');
   const [problem, setProblem] = useState('');
   /** 📂 찾아보기를 누르고 기다리는 중 - token = 이번에 누른 표, paste = 클립보드를 읽지 못해 붙여 넣기를 기다림 */
   const [pick, setPick] = useState<{ token: string; paste: boolean } | null>(null);
+  /** 도우미 표시가 꺼진 채 찾아보기를 누름 - '깔았어요'를 묻는 중 */
+  const [askHelper, setAskHelper] = useState(false);
   const helper = usePcHelper();
   const pathRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -365,8 +369,23 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
   }, [pickToken]);
 
   const browse = () => {
+    if (!helper) {
+      setProblem('');
+      setPick(null);
+      setAskHelper(true);
+      return;
+    }
     const token = newPickToken();
     setProblem('');
+    setAskHelper(false);
+    setPick({ token, paste: false });
+    launchPcHelper(pcPickUrl(token));
+  };
+  /** '깔았어요' = 이 기기 도우미 표시를 켜고 곧바로 찾는다 (누른 그 자리에서 불러야 크롬이 막지 않는다) */
+  const helperYes = () => {
+    setPcHelper(true);
+    const token = newPickToken();
+    setAskHelper(false);
     setPick({ token, paste: false });
     launchPcHelper(pcPickUrl(token));
   };
@@ -401,17 +420,15 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
           spellCheck={false}
           className="min-w-0 flex-[1_1_14rem] px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-slate-400"
         />
-        {helper && (
-          <button
-            type="button"
-            data-note-pc-browse
-            onClick={browse}
-            title="도우미가 윈도우 파일 고르기 창을 엽니다. 고르면 곧바로 이어집니다."
-            className={`tap-area inline-flex items-center gap-1 px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}
-          >
-            <Glyph e="📂" /> 찾아보기
-          </button>
-        )}
+        <button
+          type="button"
+          data-note-pc-browse
+          onClick={browse}
+          title="도우미가 윈도우 파일 고르기 창을 엽니다. 고르면 곧바로 이어집니다."
+          className={`tap-area inline-flex items-center gap-1 px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}
+        >
+          <Glyph e="📂" /> 찾아보기
+        </button>
         <button type="button" data-note-pc-add onClick={add} className={`tap-area px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}>
           붙이기
         </button>
@@ -427,19 +444,47 @@ export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => voi
         <p data-note-pc-picking={pick.paste ? 'paste' : 'wait'} data-note-pc-pick-token={pick.token} role="status" className="text-2xs text-slate-600">
           {pick.paste
             ? '고른 파일의 위치가 복사되어 있습니다. 위 칸에 붙여 넣으세요 (Ctrl+V).'
-            : "탐색기 창에서 파일을 고르면 곧바로 이어집니다. 크롬이 클립보드 보기를 물으면 '허용'을 누르세요."}{' '}
+            : "탐색기 창에서 파일을 고르면 곧바로 이어집니다. 크롬이 물으면 '열기'·'허용'을 누르세요."}{' '}
           {!pick.paste && (
-            <button type="button" data-note-pc-pick-read onClick={() => void readPicked(true)} className="font-bold text-primary hover:underline cursor-pointer">
-              고른 파일 가져오기
-            </button>
+            <>
+              <button type="button" data-note-pc-pick-read onClick={() => void readPicked(true)} className="font-bold text-primary hover:underline cursor-pointer">
+                고른 파일 가져오기
+              </button>
+              {' · '}
+              <button
+                type="button"
+                data-note-pc-pick-help
+                onClick={() => openWindow('settings', { tab: 'app', section: 'pcHelper' })}
+                className="font-semibold text-slate-500 hover:text-slate-700 hover:underline cursor-pointer"
+              >
+                창이 안 뜨나요?
+              </button>
+            </>
           )}
         </p>
       ) : (
         <p data-note-pc-help className="text-2xs text-slate-500">
-          {helper ? "찾아보기로 고르거나, 탐색기에서 '경로로 복사'한 것을 붙여 넣으세요." : "탐색기에서 파일을 오른쪽 단추로 누르고 '경로로 복사'한 것을 붙여 넣으세요."} 이 PC에서만 열리고, 파일을 옮기거나 이름을 바꾸면 끊깁니다.
+          찾아보기로 고르거나, 탐색기에서 &apos;경로로 복사&apos;한 것을 붙여 넣으세요. 이 PC에서만 열리고, 파일을 옮기거나 이름을 바꾸면 끊깁니다.
         </p>
       )}
-      {!helper && (
+      {!helper && askHelper && (
+        <p data-note-pc-helper-ask role="status" className="text-2xs text-slate-600">
+          찾아보기는 이 PC에 깐 도우미가 탐색기 창을 엽니다.{' '}
+          <button type="button" data-note-pc-helper-yes onClick={helperYes} className="font-bold text-primary hover:underline cursor-pointer">
+            깔았어요 · 찾아보기
+          </button>
+          {' · '}
+          <button
+            type="button"
+            data-note-pc-helper-open
+            onClick={() => openWindow('settings', { tab: 'app', section: 'pcHelper' })}
+            className="font-bold text-primary hover:underline cursor-pointer"
+          >
+            도우미 깔기
+          </button>
+        </p>
+      )}
+      {!helper && !askHelper && (
         <p data-note-pc-helper-hint className="text-2xs text-slate-500">
           도우미를 깔면 탐색기 창에서 찾아 잇고, 눌러서 바로 엽니다.{' '}
           <button

@@ -148,7 +148,24 @@ describe('💻 PC 파일 연결 (P113-2)', () => {
     expect(outer.mock.calls.map(([e]) => e.key)).not.toContain('Escape');
   });
 
-  it('📂 찾아보기 (P113-3) - 도우미를 깐 PC만 · 도우미에 고르기 창을 부탁하고, 창이 앞에 오면 클립보드의 같은 표 위치만 잇는다', async () => {
+  it('📂 찾아보기 - 도우미 표시가 꺼져 있어도 단추는 보이고, 먼저 깔았나 묻는다 · 깔았어요 = 표시를 켜고 곧바로 찾기', () => {
+    render(<PcPathForm onAdd={() => {}} onClose={() => {}} />);
+    expect(document.querySelector('[data-note-pc-helper-hint]')).not.toBeNull();
+    fireEvent.click(q('[data-note-pc-browse]'));
+    // 도우미를 부르지 않고 묻는다
+    expect(pc.launched).toEqual([]);
+    expect(document.querySelector('[data-note-pc-picking]')).toBeNull();
+    expect(document.querySelector('[data-note-pc-helper-hint]')).toBeNull();
+    expect(q('[data-note-pc-helper-ask]').querySelector('[data-note-pc-helper-open]')).not.toBeNull();
+    fireEvent.click(q('[data-note-pc-helper-yes]'));
+    expect(localStorage.getItem('sp5-pc-helper')).toBe('1');
+    const token = q('[data-note-pc-picking]').getAttribute('data-note-pc-pick-token')!;
+    expect(pc.launched).toEqual([`sp5file:pick:${token}`]);
+    expect(document.querySelector('[data-note-pc-helper-ask]')).toBeNull();
+    expect(q('[data-note-pc-picking]').querySelector('[data-note-pc-pick-help]')).not.toBeNull();
+  });
+
+  it('📂 찾아보기 (P113-3) - 도우미에 고르기 창을 부탁하고, 창이 앞에 오면 클립보드의 같은 표 위치만 잇는다', async () => {
     const clip = { text: 'C:\\전에\\복사한.pdf', deny: false };
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -162,11 +179,6 @@ describe('💻 PC 파일 연결 (P113-2)', () => {
     });
     const added: Attachment[] = [];
     let closed = 0;
-    const view = render(<PcPathForm onAdd={(a) => added.push(a)} onClose={() => void closed++} />);
-    // 도우미가 없으면 단추 없이 '도우미 깔기'
-    expect(document.querySelector('[data-note-pc-browse]')).toBeNull();
-    expect(document.querySelector('[data-note-pc-helper-open]')).not.toBeNull();
-    view.unmount();
     localStorage.setItem('sp5-pc-helper', '1');
     render(<PcPathForm onAdd={(a) => added.push(a)} onClose={() => void closed++} />);
     expect(document.querySelector('[data-note-pc-helper-open]')).toBeNull();

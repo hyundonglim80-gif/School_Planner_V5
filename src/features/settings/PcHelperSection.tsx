@@ -69,7 +69,7 @@ export default function PcHelperSection() {
           <ToggleRow
             id="pcHelper"
             label="이 PC에 도우미를 깔았습니다"
-            hint="켜면 PC 파일 줄을 누를 때 도우미로 열고, PC 파일 연결에 📂 찾아보기가 생깁니다. 지우기는 윈도우 설정 > 앱 > 설치된 앱."
+            hint="켜면 PC 파일 줄을 누를 때 도우미로 열고, PC 파일 연결의 📂 찾아보기가 곧바로 탐색기 창을 엽니다. 지우기는 윈도우 설정 > 앱 > 설치된 앱."
             checked={on}
             onChange={(v) => setPcHelper(v)}
           />
