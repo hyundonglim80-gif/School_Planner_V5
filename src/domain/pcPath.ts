@@ -1,7 +1,7 @@
 // 💻 PC 파일 위치 고르기 (P113-2) - 쓰는 칸의 위치 줄(notes/AttachMenu PcPathForm)·도우미 파일(features/pcfile/helperScripts)에서만 부른다
 //   (domain/pcFile과 나눈 까닭 = 첫 화면 JS - 첨부 줄 그리기는 이 목록·글이 필요 없다).
 //   도우미가 여는 종류(PC_OPEN_EXTS)와 이을 수 없는 종류(PC_BLOCKED_EXTS)는 여기 한 곳 - 도우미 스크립트도 이 목록으로 만든다.
-import { pcFileExt } from './pcFile';
+import { PC_FILE_SCHEME, pcFileExt } from './pcFile';
 
 /**
  * 도우미가 여는 파일 종류 (그 밖은 도우미가 열지 않고 안내만 - 위치 복사는 된다).
@@ -43,6 +43,8 @@ export function normalizePcPath(raw: string): PcPathCheck {
   let s = raw.trim();
   if (!s) return { ok: false, reason: '파일 위치를 붙여 넣어 주세요. 예) C:\\수업\\3월\\가정통신문.hwp' };
   if (s.includes('\n')) s = s.split('\n')[0].trim();
+  const picked = pickClipPath(s);
+  if (picked) s = picked;
   if (/^(["']).*\1$/.test(s)) s = s.slice(1, -1).trim();
   if (/^file:/i.test(s)) {
     try {
@@ -65,4 +67,28 @@ export function normalizePcPath(raw: string): PcPathCheck {
   if (path.length > 1000) return { ok: false, reason: '파일 위치가 너무 깁니다.' };
   if (PC_BLOCKED_EXTS.includes(pcFileExt(path))) return { ok: false, reason: '프로그램·스크립트·바로 가기 같은 파일은 이을 수 없습니다. 문서·사진·소리·영상·압축 파일과 폴더만 됩니다.' };
   return { ok: true, path };
+}
+
+/**
+ * 📂 찾아보기 (P113-3 12-28 사용자 - 'PC 파일 연결도 파일을 올리는 것과 같이 탐색기 창을 열고 파일을 찾아 연결').
+ * 브라우저는 고른 파일의 위치를 알려 주지 않는다(파일 이름만) → 도우미가 윈도우 파일 고르기 창을 띄우고, 고른 위치를
+ * 'sp5pick:<표>:<위치>'로 클립보드에 둔다. 앱은 창이 다시 앞에 오면 클립보드를 읽어 같은 표(이번에 누른 것)일 때만 잇는다 -
+ * 고르기를 그만두었거나 전에 복사한 위치는 잇지 않는다. 손으로 붙여 넣어도 머리를 떼고 받는다(normalizePcPath).
+ */
+export const PC_PICK_CLIP = 'sp5pick:';
+/** 도우미에게 파일 고르기 창을 부탁하는 주소 */
+export const pcPickUrl = (token: string) => `${PC_FILE_SCHEME}:pick:${token}`;
+/** 이번 찾아보기의 표 (영문 소문자·숫자 24자 - 도우미가 8~40자만 받는다) */
+export function newPickToken(): string {
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const PICK_RE = /^sp5pick:([0-9a-z]{8,40}):(.+)$/i;
+/** 클립보드 글 → 도우미가 고른 위치 (token을 주면 그 표일 때만). 아니면 null */
+export function pickClipPath(text: string, token?: string): string | null {
+  const m = PICK_RE.exec(text.trim().split(/\r?\n/)[0] ?? '');
+  if (!m) return null;
+  if (token && m[1].toLowerCase() !== token.toLowerCase()) return null;
+  return m[2].trim() || null;
 }

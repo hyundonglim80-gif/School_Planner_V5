@@ -3,6 +3,7 @@
 //   → ④ '이 PC에 도우미를 깔았습니다' 켜기(이 기기에만 - app/pcHelper, 브라우저는 깔렸는지 알 수 없다). 지우기는 윈도우 설정 > 앱.
 import { useState } from 'react';
 import { isWindowsPc, setPcHelper, usePcHelper } from '../../app/pcHelper';
+import { noteExternalLaunch } from '../../app/pendingWritesGuard';
 import { showErrorToast, showToast } from '../../app/toast';
 import { PC_HELPER_TEST_URL } from '../../domain/pcFile';
 import { BTN_SUB } from '../../ui/buttons';
@@ -30,7 +31,7 @@ export default function PcHelperSection() {
       id="pcHelper"
       title="💻 PC 파일 바로 열기"
       saved="device"
-      desc="메모에 이은 PC 파일을 누르면 이 PC에서 바로 엽니다. 도우미가 없으면 위치만 복사합니다."
+      desc="메모에 이은 PC 파일을 누르면 이 PC에서 바로 열고, PC 파일 연결에서 탐색기 창으로 찾아 잇습니다. 도우미가 없으면 위치만 복사합니다."
     >
       {!windows ? (
         <p data-pc-helper-state="other" className="text-xs text-slate-500">
@@ -55,7 +56,10 @@ export default function PcHelperSection() {
               <a
                 href={PC_HELPER_TEST_URL}
                 data-pc-helper-test
-                onClick={() => showToast('💻 도우미 창이 뜨면 잘 깔린 것입니다. 크롬이 열기를 물으면 \'항상 허용\'에 체크하고 열기를 누르세요.', 6000)}
+                onClick={() => {
+                  noteExternalLaunch();
+                  showToast('💻 도우미 창이 뜨면 잘 깔린 것입니다. 크롬이 열기를 물으면 \'항상 허용\'에 체크하고 열기를 누르세요.', 6000);
+                }}
                 className={`tap-area inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${BTN_SUB}`}
               >
                 <Glyph e="🧪" /> 시험해 보기
@@ -65,7 +69,7 @@ export default function PcHelperSection() {
           <ToggleRow
             id="pcHelper"
             label="이 PC에 도우미를 깔았습니다"
-            hint="켜면 PC 파일 줄을 누를 때 도우미로 엽니다. 지우기는 윈도우 설정 > 앱 > 설치된 앱."
+            hint="켜면 PC 파일 줄을 누를 때 도우미로 열고, PC 파일 연결에 📂 찾아보기가 생깁니다. 지우기는 윈도우 설정 > 앱 > 설치된 앱."
             checked={on}
             onChange={(v) => setPcHelper(v)}
           />

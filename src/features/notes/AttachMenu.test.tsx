@@ -17,9 +17,13 @@ vi.mock('../../data/google/token', async (orig) => {
   };
 });
 vi.mock('../../data/google/picker', () => ({ pickDriveFiles: vi.fn(async () => google.picked) }));
+const pc = vi.hoisted(() => ({ launched: [] as string[] }));
+vi.mock('../pcfile/pcOpen', () => ({ launchPcHelper: (url: string) => void pc.launched.push(url) }));
 
 afterEach(() => {
   document.body.innerHTML = '';
+  pc.launched = [];
+  localStorage.removeItem('sp5-pc-helper');
   google.picked = [];
   google.refuse = false;
 });
@@ -142,5 +146,67 @@ describe('💻 PC 파일 연결 (P113-2)', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(closed).toBe(2);
     expect(outer.mock.calls.map(([e]) => e.key)).not.toContain('Escape');
+  });
+
+  it('📂 찾아보기 (P113-3) - 도우미를 깐 PC만 · 도우미에 고르기 창을 부탁하고, 창이 앞에 오면 클립보드의 같은 표 위치만 잇는다', async () => {
+    const clip = { text: 'C:\\전에\\복사한.pdf', deny: false };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        readText: vi.fn(async () => {
+          if (clip.deny) throw new DOMException('막힘', 'NotAllowedError');
+          return clip.text;
+        }),
+        writeText: vi.fn(async (t: string) => void (clip.text = t)),
+      },
+    });
+    const added: Attachment[] = [];
+    let closed = 0;
+    const view = render(<PcPathForm onAdd={(a) => added.push(a)} onClose={() => void closed++} />);
+    // 도우미가 없으면 단추 없이 '도우미 깔기'
+    expect(document.querySelector('[data-note-pc-browse]')).toBeNull();
+    expect(document.querySelector('[data-note-pc-helper-open]')).not.toBeNull();
+    view.unmount();
+    localStorage.setItem('sp5-pc-helper', '1');
+    render(<PcPathForm onAdd={(a) => added.push(a)} onClose={() => void closed++} />);
+    expect(document.querySelector('[data-note-pc-helper-open]')).toBeNull();
+    fireEvent.click(q('[data-note-pc-browse]'));
+    const token = q('[data-note-pc-picking]').getAttribute('data-note-pc-pick-token')!;
+    expect(pc.launched).toEqual([`sp5file:pick:${token}`]);
+    // 고르기를 그만두고 돌아왔다 - 전에 복사한 위치는 잇지 않는다
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(added).toHaveLength(0);
+    expect(q('[data-note-pc-picking]').getAttribute('data-note-pc-picking')).toBe('wait');
+    // 고르고 돌아왔다 - 이어지고, 클립보드에는 위치만 남는다
+    clip.text = `sp5pick:${token}:C:\\수업\\3월\\가정통신문.hwp`;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(added[0]).toMatchObject({ name: '가정통신문.hwp', path: 'C:\\수업\\3월\\가정통신문.hwp', link: 'pc' });
+    expect(clip.text).toBe('C:\\수업\\3월\\가정통신문.hwp');
+    expect(closed).toBe(1);
+  });
+
+  it('📂 찾아보기 - 크롬이 클립보드 보기를 막으면 그 칸에 붙여 넣기 안내 · 붙여 넣은 머리째 글도 받는다', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: vi.fn(async () => Promise.reject(new DOMException('막힘', 'NotAllowedError'))), writeText: vi.fn(async () => {}) },
+    });
+    localStorage.setItem('sp5-pc-helper', '1');
+    const added: Attachment[] = [];
+    render(<PcPathForm onAdd={(a) => added.push(a)} onClose={() => {}} />);
+    fireEvent.click(q('[data-note-pc-browse]'));
+    const token = q('[data-note-pc-picking]').getAttribute('data-note-pc-pick-token')!;
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(q('[data-note-pc-picking]').getAttribute('data-note-pc-picking')).toBe('paste');
+    const input = q<HTMLInputElement>('[data-note-pc-input]');
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: `sp5pick:${token}:D:\\사진\\현장학습` } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(added[0]).toMatchObject({ name: '현장학습', path: 'D:\\사진\\현장학습', link: 'pc' });
   });
 });
