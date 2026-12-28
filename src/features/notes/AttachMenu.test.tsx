@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import type { Attachment } from '../../data/types';
-import AttachMenu, { UrlLinkForm } from './AttachMenu';
+import AttachMenu, { PcPathForm, UrlLinkForm } from './AttachMenu';
 
 vi.mock('../../data/firebase', () => ({ auth: {}, db: {}, GOOGLE_SCOPES: [] }));
 const google = vi.hoisted(() => ({ picked: [] as unknown[], token: 'tok', refuse: false }));
@@ -98,6 +98,49 @@ describe('🌐 웹 주소 줄', () => {
     expect(added[1]).toMatchObject({ name: '학교 누리집', url: 'https://school.go.kr/' });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(closed).toBe(3);
+    expect(outer.mock.calls.map(([e]) => e.key)).not.toContain('Escape');
+  });
+});
+
+describe('💻 PC 파일 연결 (P113-2)', () => {
+  it('판의 💻 줄은 연결할 수 있는 곳(윈도우 PC·개인 공간 - 칸이 정한다)에서만', () => {
+    setup();
+    expect(document.querySelector('[data-note-attach-pc]')).toBeNull();
+    document.body.innerHTML = '';
+    let opened = 0;
+    render(<AttachMenu uploading={null} onPickFiles={() => {}} onAddLinks={() => {}} onOpenUrl={() => {}} onOpenPc={() => void opened++} />);
+    fireEvent.click(q('[data-note-attach]'));
+    fireEvent.click(q('[data-note-attach-pc]'));
+    expect(opened).toBe(1);
+    expect(q('[data-note-attach-menu]').hidden).toBe(true);
+  });
+
+  it('위치 줄 - 탐색기 경로로 복사(따옴표째)를 받고, 네트워크·프로그램은 까닭을 보이고 받지 않는다 · ESC는 이 줄만', () => {
+    const added: Attachment[] = [];
+    let closed = 0;
+    const outer = vi.fn();
+    render(
+      <div onKeyDown={outer}>
+        <PcPathForm onAdd={(a) => added.push(a)} onClose={() => void closed++} />
+      </div>,
+    );
+    const input = q<HTMLInputElement>('[data-note-pc-input]');
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: '\\\\server\\share\\a.hwp' } });
+    fireEvent.click(q('[data-note-pc-add]'));
+    expect(q('[data-note-pc-problem]').textContent).toContain('네트워크');
+    fireEvent.change(input, { target: { value: 'C:\\Users\\교사\\setup.exe' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(q('[data-note-pc-problem]').textContent).toContain('프로그램');
+    expect(added).toHaveLength(0);
+    fireEvent.change(input, { target: { value: '"C:\\수업\\3월\\가정통신문.hwp"' } });
+    expect(document.querySelector('[data-note-pc-problem]')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(added[0]).toMatchObject({ name: '가정통신문.hwp', path: 'C:\\수업\\3월\\가정통신문.hwp', link: 'pc' });
+    expect(added[0].url.startsWith('sp5file:C%3A%5C')).toBe(true);
+    expect(closed).toBe(1);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(closed).toBe(2);
     expect(outer.mock.calls.map(([e]) => e.key)).not.toContain('Escape');
   });
 });

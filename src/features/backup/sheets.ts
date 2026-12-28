@@ -179,7 +179,7 @@ export function exportToSheets(d: SheetsData, range: { start: string; end: strin
       const list = memos(d.items)
         .slice()
         .sort((a, b) => Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0))
-        .map((m) => ({ id: m.id, text: m.text ?? '', done: !!m.done, labels: names(noteTree, m.labelIds), url: m.attachments?.[0]?.url ?? '', createdAt: Number(m.createdAt ?? 0) }));
+        .map((m) => ({ id: m.id, text: m.text ?? '', done: !!m.done, labels: names(noteTree, m.labelIds), url: (m.attachments?.[0]?.link === 'pc' ? m.attachments[0].path : m.attachments?.[0]?.url) ?? '', createdAt: Number(m.createdAt ?? 0) }));
       result.memos = list.length;
       await ensureSheet(token, id, SHEET_MEMO, titles);
       await writeSheet(token, id, SHEET_MEMO, buildMemoRows(list));

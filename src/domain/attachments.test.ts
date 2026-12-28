@@ -1,6 +1,6 @@
 // 붙임 가려내기 - V4 기록('image')·메모(MIME)·드라이브 주소(이름의 확장자)·파일 종류·크기·붙여넣은 이름·새 붙임 모양
 import { describe, expect, it } from 'vitest';
-import { attachmentOpenText, fileIcon, formatFileSize, isImageAttachment, isLinkedAttachment, makeAttachment, makeLinkAttachment, normalizeWebUrl, pastedImageName, urlLinkName } from './attachments';
+import { attachmentOpenText, fileIcon, formatFileSize, isImageAttachment, isLinkedAttachment, makeAttachment, makeLinkAttachment, makePcAttachment, normalizeWebUrl, pastedImageName, urlLinkName } from './attachments';
 
 describe('붙임', () => {
   it('그림인가: type image·MIME·주소나 이름의 확장자', () => {
@@ -46,6 +46,16 @@ describe('붙임', () => {
     expect([isImageAttachment(drivePic), isImageAttachment(web)]).toEqual([false, false]);
     expect([fileIcon(drivePic), fileIcon(web), fileIcon({ name: '계획', type: 'application/vnd.google-apps.spreadsheet', link: 'drive' })]).toEqual(['🖼️', '🌐', '📊']);
     expect([attachmentOpenText(drivePic), attachmentOpenText(web), attachmentOpenText({ name: 'a.hwp' })]).toEqual(['드라이브에서 열기', '열기', '다운로드']);
+  });
+
+  it('💻 PC 파일 = 위치만 잇는 첨부 (도우미 주소 · 확장자 없으면 폴더) (P113-2)', () => {
+    const doc = makePcAttachment('C:\\수업\\가정통신문.hwp', 0, 7);
+    expect(doc).toEqual({ id: 'link_7_0', name: '가정통신문.hwp', url: 'sp5file:C%3A%5C%EC%88%98%EC%97%85%5C%EA%B0%80%EC%A0%95%ED%86%B5%EC%8B%A0%EB%AC%B8.hwp', type: 'application/octet-stream', path: 'C:\\수업\\가정통신문.hwp', link: 'pc' });
+    const dir = makePcAttachment('D:\\사진\\현장학습', 0, 7);
+    expect([dir.name, dir.type]).toEqual(['현장학습', 'folder']);
+    expect([isLinkedAttachment(doc), isImageAttachment(makePcAttachment('C:\\a.png'))]).toEqual([true, false]);
+    expect([fileIcon(doc), fileIcon(dir), fileIcon(makePcAttachment('C:\\a.pdf'))]).toEqual(['📝', '📂', '📄']);
+    expect(attachmentOpenText(doc)).toBe('이 PC에서 열기');
   });
 
   it('웹 주소 - http·https만, 앞을 빼고 적으면 https://, 이름을 비우면 짧은 주소', () => {

@@ -5,6 +5,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { checkLineState, hasCheckLines } from '../../domain/checkLines';
 import { bodyAfterHeading } from '../../domain/noteTitle';
 import { attachmentOpenText, fileIcon, isImageAttachment } from '../../domain/attachments';
+import { fileAnchorProps } from '../pcfile/pcOpen';
 import { attachmentImageSrc } from '../../data/google/drive';
 import FormattedText from '../../ui/FormattedText';
 import { openImageViewer } from '../../ui/imageViewerStore';
@@ -155,19 +156,16 @@ export default function EntryBody({ item, onToggleCheckLine, fullTables, large, 
           {files.map((f, idx) => (
             <a
               key={`${f.url}-${idx}`}
-              href={f.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...fileAnchorProps(f, stop)}
               download={f.link ? undefined : true}
               data-entry-file={f.link ?? 'upload'}
-              onClick={stop}
               className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-xl transition-all group/file text-xs"
             >
               <span className="text-base shrink-0" aria-hidden>
                 {fileIcon(f)}
               </span>
-              <span className="font-semibold text-slate-700 group-hover/file:text-primary truncate flex-1" title={f.name}>
-                <Glyph e="📎" /> {f.name}
+              <span className="font-semibold text-slate-700 group-hover/file:text-primary truncate flex-1" title={f.link === 'pc' ? f.path : f.name}>
+                <Glyph e={f.link === 'pc' ? '💻' : '📎'} /> {f.name}
               </span>
               <span className="text-xs text-slate-500 shrink-0 font-medium group-hover/file:text-primary">{attachmentOpenText(f)}</span>
             </a>

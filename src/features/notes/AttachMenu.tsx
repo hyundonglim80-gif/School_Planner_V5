@@ -2,13 +2,18 @@
 //   ⬆ 기기에서 올리기 = 예전 '파일 첨부' 그대로(구글 드라이브 School_Planner 폴더에 사본을 올린다 - 끌어다 놓기·Ctrl+V도 같은 길)
 //   ☁ 구글 드라이브에서 고르기 = 드라이브의 원본을 그대로 잇는다(올리지 않는다 - 공유는 드라이브 설정대로, 휴지통을 비워도 지우지 않는다)
 //   🌐 웹 주소(URL) = 주소를 적어 잇는다(UrlLinkForm - 칸 아래 줄)
-//   잇는 방식을 더하려면 판에 줄 하나를 더한다(PC 파일 연결은 바로 여는 도우미와 함께 다음 차례 - 12-28 사용자 '도우미까지 만들기').
+//   💻 PC 파일 연결 = 윈도우 파일의 위치(C:\…)만 잇는다(PcPathForm - P113-2 사용자 결정 카드 '도우미까지 만들기'). 윈도우 PC·개인 공간에서만 줄이 보인다
+//     (그룹 동료의 PC에는 그 파일이 없다). 누르면 위치 복사 + 도우미를 깐 PC는 곧바로 열기(features/pcfile/pcOpen).
+//   잇는 방식을 더하려면 판에 줄 하나를 더한다.
 //   판은 흐름 밖에 겹쳐 뜬다(라벨 고르기 판과 같다 - labels/LabelPicker): 바깥 누르기·ESC = 판만 닫기(쓰는 칸은 그대로).
 //   파일 칸(input)은 판 밖에 늘 두고 판의 '기기에서 올리기'는 그 칸의 label - 점검·단축키가 판을 열지 않고 파일을 넣는다.
 //   📎 단추는 판을 여는 단추라 단축키로 고르지 않는다(app/shortcutRecord OPENER) - 판 안의 줄 셋을 고른다(숨은 판이어도 그 줄을 누른다).
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { showErrorToast, showToast } from '../../app/toast';
-import { makeLinkAttachment, normalizeWebUrl, urlLinkName } from '../../domain/attachments';
+import { makeLinkAttachment, makePcAttachment, normalizeWebUrl, urlLinkName } from '../../domain/attachments';
+import { normalizePcPath } from '../../domain/pcPath';
+import { usePcHelper } from '../../app/pcHelper';
+import { openWindow } from '../../app/windows';
 import { GoogleAuthError, withGoogleToken } from '../../data/google/token';
 import type { Attachment } from '../../data/types';
 import { BTN_SUB } from '../../ui/buttons';
@@ -25,6 +30,8 @@ interface Props {
   onAddLinks: (atts: Attachment[]) => void;
   /** 🌐 웹 주소 - 칸 아래에 주소 적는 줄을 연다 */
   onOpenUrl: () => void;
+  /** 💻 PC 파일 연결 - 칸 아래에 위치 적는 줄을 연다 (없으면 그 줄을 보이지 않는다 - 윈도우 PC·개인 공간만) */
+  onOpenPc?: () => void;
 }
 
 const ITEM = 'w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-100 focus:bg-slate-100 focus:outline-none cursor-pointer';
@@ -41,7 +48,7 @@ function ItemText({ title, sub, subId }: { title: ReactNode; sub: string; subId:
   );
 }
 
-export default function AttachMenu({ uploading, onPickFiles, onAddLinks, onOpenUrl }: Props) {
+export default function AttachMenu({ uploading, onPickFiles, onAddLinks, onOpenUrl, onOpenPc }: Props) {
   const [open, setOpen] = useState(false);
   const [drivePicking, setDrivePicking] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -124,7 +131,7 @@ export default function AttachMenu({ uploading, onPickFiles, onAddLinks, onOpenU
         aria-expanded={open}
         disabled={busy}
         onClick={() => setOpen((v) => !v)}
-        title="기기에서 올리기 · 구글 드라이브에서 고르기 · 웹 주소 중에 고릅니다. 윈도우 파일을 이 칸에 끌어다 놓아도 올라갑니다."
+        title={`기기에서 올리기 · 구글 드라이브에서 고르기 · 웹 주소${onOpenPc ? ' · PC 파일 연결' : ''} 중에 고릅니다. 윈도우 파일을 이 칸에 끌어다 놓아도 올라갑니다.`}
         className={`flex-1 flex items-center justify-center gap-2 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors border border-dashed border-slate-300 shadow-xs ${
           busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'
         }`}
@@ -193,6 +200,25 @@ export default function AttachMenu({ uploading, onPickFiles, onAddLinks, onOpenU
           </span>
           <ItemText title="웹 주소 (URL)" sub="누리집·영상·문서 주소를 잇습니다" subId={`${inputId}-url`} />
         </button>
+        {onOpenPc && (
+          <button
+            type="button"
+            role="menuitem"
+            data-note-attach-pc
+            aria-label="PC 파일 연결"
+            aria-describedby={`${inputId}-pc`}
+            onClick={() => {
+              close(false);
+              onOpenPc();
+            }}
+            className={ITEM}
+          >
+            <span className="text-base leading-5" aria-hidden>
+              <Glyph e="💻" />
+            </span>
+            <ItemText title="PC 파일 연결" sub="이 PC의 파일·폴더 위치만 잇습니다 (올리지 않습니다)" subId={`${inputId}-pc`} />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -257,6 +283,91 @@ export function UrlLinkForm({ onAdd, onClose }: { onAdd: (att: Attachment) => vo
       <button type="button" data-note-url-cancel onClick={onClose} className="tap-area px-2 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer">
         취소
       </button>
+    </div>
+  );
+}
+
+/**
+ * 💻 PC 파일 위치 적는 줄 (P113-2) - 탐색기에서 파일을 오른쪽 단추로 누르고 '경로로 복사'한 것을 붙여 넣는다(따옴표째도 된다).
+ * 붙이기 = 연결한 첨부 하나(이름 = 파일·폴더 이름). 프로그램·스크립트·네트워크 위치는 막는다(domain/pcFile normalizePcPath).
+ */
+export function PcPathForm({ onAdd, onClose }: { onAdd: (att: Attachment) => void; onClose: () => void }) {
+  const [path, setPath] = useState('');
+  const [problem, setProblem] = useState('');
+  const helper = usePcHelper();
+  const pathRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    pathRef.current?.focus({ preventScroll: true });
+  }, []);
+  const add = () => {
+    const r = normalizePcPath(path);
+    if (!r.ok) {
+      setProblem(r.reason);
+      pathRef.current?.focus();
+      return;
+    }
+    onAdd(makePcAttachment(r.path));
+    onClose();
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+      e.preventDefault();
+      add();
+    }
+  };
+  return (
+    <div data-note-pc-form onKeyDown={onKey} className="p-2 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Glyph e="💻" />
+        <input
+          ref={pathRef}
+          type="text"
+          data-note-pc-input
+          value={path}
+          onChange={(e) => {
+            setPath(e.target.value);
+            setProblem('');
+          }}
+          placeholder="C:\수업\3월\가정통신문.hwp"
+          aria-label="PC 파일 위치"
+          aria-invalid={problem ? true : undefined}
+          spellCheck={false}
+          className="min-w-0 flex-[1_1_14rem] px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-slate-400"
+        />
+        <button type="button" data-note-pc-add onClick={add} className={`tap-area px-2.5 py-1.5 ${BTN_SUB} rounded-lg text-xs font-bold cursor-pointer`}>
+          붙이기
+        </button>
+        <button type="button" data-note-pc-cancel onClick={onClose} className="tap-area px-2 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer">
+          취소
+        </button>
+      </div>
+      {problem ? (
+        <p data-note-pc-problem role="alert" className="text-2xs font-semibold text-rose-600">
+          {problem}
+        </p>
+      ) : (
+        <p data-note-pc-help className="text-2xs text-slate-500">
+          탐색기에서 파일을 오른쪽 단추로 누르고 &apos;경로로 복사&apos;한 것을 붙여 넣으세요. 이 PC에서만 열리고, 파일을 옮기거나 이름을 바꾸면 끊깁니다.
+        </p>
+      )}
+      {!helper && (
+        <p data-note-pc-helper-hint className="text-2xs text-slate-500">
+          누르면 위치를 복사합니다.{' '}
+          <button
+            type="button"
+            data-note-pc-helper-open
+            onClick={() => openWindow('settings', { tab: 'app', section: 'pcHelper' })}
+            className="font-bold text-primary hover:underline cursor-pointer"
+          >
+            바로 여는 도우미 깔기
+          </button>
+        </p>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ const FILE_TAB: Record<string, string> = {
   AppTab: 'app',
   ResetSection: 'app',
   LiteDataSections: 'app',
+  PcHelperSection: 'app',
   AdminsSection: 'dev',
   DevErrorsSection: 'dev',
   DevHolidaysSection: 'dev',

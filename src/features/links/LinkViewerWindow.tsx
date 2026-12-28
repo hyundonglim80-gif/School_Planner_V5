@@ -32,6 +32,7 @@ import { LINK_KIND_ICON, LINK_KIND_NAME, lessonEndOf, linkKindOf, parseLessonLin
 import type { LinkWindowParams } from './open';
 import { DoneMark } from '../events/EventDoneChip';
 import { Glyph } from '../../ui/Icon';
+import { fileAnchorProps } from '../pcfile/pcOpen';
 
 const btn = 'px-2 py-1 text-xs font-bold rounded-lg border transition-colors cursor-pointer';
 
@@ -189,10 +190,8 @@ export default function LinkViewerWindow({ params, close, raise }: WindowProps<L
             {files.map((a, i) => (
               <a
                 key={`${a.url}-${i}`}
-                href={a.url}
-                target="_blank"
-                rel="noreferrer"
-                title={a.name}
+                {...fileAnchorProps(a)}
+                title={a.link === 'pc' ? a.path : a.name}
                 className="max-w-[150px] truncate px-2 py-1 rounded-lg border border-slate-200 bg-white text-2xs font-bold text-slate-600 hover:border-primary hover:text-primary transition-colors"
               >
                 {fileIcon(a)} {a.name || '첨부 파일'}

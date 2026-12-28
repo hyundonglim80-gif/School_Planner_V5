@@ -1,6 +1,7 @@
 // 붙임 파일 가려내기·이름·크기 (V4 lib/attachments.ts + EntryDrawer의 getFileIcon·formatFileSize + usePasteImageUpload의 이름).
 // 그림인지 가리는 규칙은 여기 한 곳에만 둔다(V4: 세 화면에 같은 정규식이 복사돼 한 곳만 고치고 나머지를 잊었다).
 import type { Attachment, AttachmentLink } from '../data/types';
+import { pcFileExt, pcFileName, pcFileUrl } from './pcFile';
 
 /** 화면에 걸 그림 (크게 보기) */
 export interface ViewerImage {
@@ -16,7 +17,7 @@ const IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp|bmp|heic|avif|svg)(\?.*)?$/i;
  * 볼 수 없는 사람에게 깨진 그림이 된다, 웹 주소 그림은 보안 규칙 img-src 밖)
  */
 export function isLinkedAttachment(att: Partial<Attachment> | null | undefined): boolean {
-  return att?.link === 'drive' || att?.link === 'url';
+  return att?.link === 'drive' || att?.link === 'url' || att?.link === 'pc';
 }
 
 /**
@@ -37,6 +38,8 @@ export function fileIcon(att: Partial<Attachment>): string {
   const name = att.name || '';
   const type = att.type || '';
   if (att.link === 'url') return '🌐';
+  // 💻 PC 파일 - 확장자가 없으면 폴더 (P113-2)
+  if (att.link === 'pc' && !pcFileExt(att.path || name)) return '📂';
   if (type === 'application/vnd.google-apps.document') return '📝';
   if (type === 'application/vnd.google-apps.spreadsheet') return '📊';
   if (type === 'application/vnd.google-apps.presentation') return '📽️';
@@ -101,6 +104,7 @@ export function makeAttachment(file: { name: string; type?: string; size?: numbe
 export function attachmentOpenText(att: Partial<Attachment>): string {
   if (att.link === 'drive') return '드라이브에서 열기';
   if (att.link === 'url') return '열기';
+  if (att.link === 'pc') return '이 PC에서 열기';
   return '다운로드';
 }
 
@@ -136,10 +140,15 @@ export function urlLinkName(url: string): string {
   }
 }
 
+/** 💻 PC 파일 연결 하나 (P113-2 - path는 domain/pcFile normalizePcPath를 거친 것, url = 도우미 주소 sp5file:) */
+export function makePcAttachment(path: string, seq = 0, now = Date.now()): Attachment {
+  return makeLinkAttachment('pc', { name: pcFileName(path), url: pcFileUrl(path), type: pcFileExt(path) ? 'application/octet-stream' : 'folder', path }, seq, now);
+}
+
 /** 연결한 첨부의 모양 (웹 주소·드라이브에서 고른 파일 - 값이 없는 칸은 넣지 않는다, makeAttachment와 같다) */
 export function makeLinkAttachment(
   link: AttachmentLink,
-  file: { name: string; url: string; type?: string; size?: number; driveId?: string },
+  file: { name: string; url: string; type?: string; size?: number; driveId?: string; path?: string },
   seq = 0,
   now = Date.now(),
 ): Attachment {
@@ -150,6 +159,7 @@ export function makeLinkAttachment(
     type: file.type || (link === 'url' ? 'text/uri-list' : 'application/octet-stream'),
     ...(typeof file.size === 'number' && file.size > 0 ? { size: file.size } : {}),
     ...(file.driveId ? { driveId: file.driveId } : {}),
+    ...(file.path ? { path: file.path } : {}),
     link,
   };
 }

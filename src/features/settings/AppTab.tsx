@@ -1,4 +1,4 @@
-// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호 · ⚠️ 위험 구역(P88 전체 초기화·탈퇴).
+// 환경설정 '앱' 탭 (MENU 3-6): 초기화(P33-2) · 앱으로 설치 · 💻 PC 파일 바로 열기 도우미(P113-2 - PC만) · 이 기기 사본 다시 받기(P2-2 - SPL5는 이 기기 자료·SP5로 옮기기 LiteDataSections) · 빌드 번호 · ⚠️ 위험 구역(P88 전체 초기화·탈퇴).
 import { lazy, Suspense, useState } from 'react';
 import ResetSection from './ResetSection';
 import { installApp, useInstall } from '../../app/install';
@@ -11,6 +11,8 @@ import { Glyph } from '../../ui/Icon';
 import { LITE } from '../../data/lite';
 import { openWindow } from '../../app/windows';
 import { BTN_DANGER } from '../../ui/buttons';
+import { detectDeviceKind } from '../../app/deviceKind';
+import PcHelperSection from './PcHelperSection';
 
 // SPL5(라이트)의 자료 구역 (P66-2·3) - 라이트에서만 나눠 받는다(SP5 앱 파일에 라이트 글·모듈이 남지 않게)
 const LiteDataSections = /* @__PURE__ */ lazy(() => import('./LiteDataSections'));
@@ -113,6 +115,7 @@ export default function AppTab() {
         </button>
         {standalone && <p className="text-xs text-emerald-600 font-bold mt-2">지금 설치한 앱으로 열려 있습니다.</p>}
       </Section>
+      {detectDeviceKind() === 'pc' && <PcHelperSection />}
       {LITE ? (
         <Suspense fallback={null}>
           <LiteDataSections />
