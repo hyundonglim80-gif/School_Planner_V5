@@ -4,7 +4,7 @@
 //   메모 화면 + 새 메모는 { sid, date: null, newDate: 오늘 } - 자리는 메모, 📅 날짜에 오늘이 미리 달린다(12-11).
 // - 수정 칸 = { sid, date, id } - 같은 항목이면 그 탭(자리는 보지 않는다 - 항목은 id로 찾는다, 원칙 2).
 //   있는 메모는 먼저 보기 칸(내용만 - 11-09 사용자 요청)으로 열리고 ✏️ 수정을 누르면 수정 칸. edit: true면 곧바로 수정 칸(카드 ✏️·연결 창 ✏️ 수정·남은 글).
-// - 🔗 링크 추가 칸 = { sid, date, linkTo } - 처음 저장하면 linkTo에 잇는다(P110 links/linkAdd). 잇는 항목마다 따로 탭.
+// - 🔗 연결 칸 = { sid, date, linkTo } - 처음 저장하면 linkTo에 잇는다(P110 links/linkAdd). 잇는 항목마다 따로 탭.
 // - 저장한 새 칸은 그 항목의 수정 칸이 된다(setParams로 id를 더한다 - 적은 것은 그대로 남는다). 메모·기록 모두 같은 칸이다(V4 EntryDrawer).
 import { closeWindow, getWindowDef, openWindow, useShownWindowPick, useWindows } from '../../app/windows';
 import { showToast } from '../../app/toast';
@@ -35,23 +35,24 @@ export interface NotePanelParams {
   /** 링크 연결 창의 '+ 새 00 만들어 연결' 쪽지 - 처음 저장하면 만든 항목을 연결 창에 돌려준다(links/open deliverLinkPick) */
   pickFor?: string;
   /**
-   * 🔗 링크 추가로 연 새 칸 - 처음 저장하면 이 항목(일정·메모·수업·진도 차시)에 곧바로 잇는다(P110 links/linkAdd).
-   * 쪽지(pickFor)와 달리 글자라 팝업창으로도 옮겨 간다. 칸 위 '기존 것 고르기' = 이 항목의 연결 창
+   * 🔗 연결로 연 새 칸 - 처음 저장하면 이 항목(일정·메모·수업·진도 차시)에 곧바로 잇는다(P110 links/linkAdd).
+   * 쪽지(pickFor)와 달리 글자라 팝업창으로도 옮겨 간다. 칸 위 '📌 새 일정' = 같은 항목에 이을 새 일정 칸, '기존 것 고르기' = 이 항목의 연결 창
    */
   linkTo?: { sid: string; id: string };
 }
 
-/** 같은 칸인가 - 새 칸은 자리(날짜)에 더해 잇는 항목도 같아야(🔗 링크 추가 칸은 항목마다 따로, 그냥 새 칸과도 따로 - P110) */
+/** 같은 칸인가 - 새 칸은 자리(날짜)에 더해 잇는 항목도 같아야(🔗 연결 칸은 항목마다 따로, 그냥 새 칸과도 따로 - P110) */
 export const sameNotePanel = (a: NotePanelParams, b: NotePanelParams) =>
   a.sid === b.sid &&
   (a.id || b.id ? a.id === b.id : (a.date ?? null) === (b.date ?? null) && (a.linkTo?.id ?? null) === (b.linkTo?.id ?? null));
 
-export function openNotePanel(params: NotePanelParams) {
+/** 연 창의 key (팝업창으로 열었으면 IN_POPUP, 못 열었으면 undefined - 🔗 연결 칸 위 단추가 빈 칸을 닫을지 본다) */
+export function openNotePanel(params: NotePanelParams): number | undefined {
   if (!getWindowDef(NOTE_PANEL)) {
     showToast('🚧 아직 V5로 옮기지 않은 기능입니다.');
-    return;
+    return undefined;
   }
-  openWindow(NOTE_PANEL, params);
+  return openWindow(NOTE_PANEL, params);
 }
 
 /** 이 항목을 고치던 칸을 모두 닫는다 (지웠을 때) */

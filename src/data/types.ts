@@ -121,7 +121,13 @@ export interface EntryTable {
   createdAt: number;
 }
 
-/** 드라이브 파일 (V4 모양) */
+/**
+ * 연결한 파일 (12-28 사용자 - '파일' 단추의 고르기): 앱이 파일을 갖지 않고 자리만 적는다 - 휴지통을 비워도 지우지 않고 백업에 담지 않는다.
+ *   drive = 구글 드라이브에서 고른 원본(driveId - 공유는 드라이브 설정대로) · url = 웹 주소
+ */
+export type AttachmentLink = 'drive' | 'url';
+
+/** 드라이브 파일 (V4 모양) - link가 없으면 앱이 드라이브(School_Planner 폴더)에 올린 사본 */
 export interface Attachment {
   id?: string;
   name: string;
@@ -129,6 +135,8 @@ export interface Attachment {
   type: string;
   size?: number;
   driveId?: string;
+  /** 연결한 것 (없으면 올린 것) - domain/attachments isLinkedAttachment */
+  link?: AttachmentLink;
 }
 
 /** 가져온 문서의 V4 자리 (DESIGN 8장). V4 가져오기는 11-11 P31에 뗐다 - 이미 가져온 문서에 남은 표시를 읽기만 한다(구글 캘린더 이어 맡기·새 학년도 옛 과목·휴지통 첨부) */

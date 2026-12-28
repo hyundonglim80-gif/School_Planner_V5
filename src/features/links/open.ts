@@ -1,5 +1,6 @@
-// 링크 창 열기 (V4 LinkerModal·LinkViewerModal 여는 길). 창 목록의 'linker'(🔗 링크 연결)·'links'(📑 연결된 항목).
-//   openLinker({ sid, id, tab })   - 🔗 링크 추가 새 메모 칸 위 📌 일정 · 📝 메모 · 🏫 수업 (그 항목에 잇는다 - 🔗 링크 추가 자체는 linkAdd.openLinkAdd, P110)
+// 링크 창 열기 (V4 LinkerModal·LinkViewerModal 여는 길). 창 목록의 'linker'(🔗 연결 창)·'links'(📑 연결된 항목)·'linkChoose'(🔗 고르는 창).
+//   openLinker({ sid, id, tab })   - 🔗 연결로 연 새 칸 위 '기존 것 고르기' 📌 일정 · 📝 메모 · 🏫 수업 (그 항목에 잇는다 - 🔗 연결 자체는 linkAdd.openLinkAdd, P110)
+//   openLinkChoose({ sid, id })    - 🔗 연결 = 고르는 창(환경설정 '연결을 누르면' - 12-28): 새 메모 · 새 일정 / 기존 일정 · 메모 · 수업
 //   openLinkViewer({ sid, id })    - 카드의 '🔗 n' (그 항목에 이은 것을 본다 - 같은 항목이면 그 탭)
 // '+ 새 00 만들어 연결': 연결 창이 쓰는 칸을 열 때 pickFor(쪽지)를 넘기고, 그 칸이 처음 저장하면 deliverLinkPick으로
 // 만든 항목 id를 연결 창에 돌려준다 - 연결 창은 그것을 담아 둔다(V4 handleCreated).
@@ -9,6 +10,7 @@ import type { LinkKind } from './linkOps';
 
 export const LINKER = 'linker';
 export const LINK_VIEWER = 'links';
+export const LINK_CHOOSE = 'linkChoose';
 
 /** 연결 창 탭 - 📌 일정 · 📝 메모 · 🏫 수업 · 📘 진도표 */
 export type LinkerTab = LinkKind | 'lesson' | 'progress';
@@ -18,7 +20,7 @@ export interface LinkWindowParams {
   sid: string;
   /** 링크를 더하거나 볼 항목 */
   id: string;
-  /** 연결 창을 이 탭으로 연다 (🔗 링크 추가 새 메모 칸 위 📌 일정 · 📝 메모 · 🏫 수업 단추 - P110, 이미 열려 있어도 그 탭으로) */
+  /** 연결 창을 이 탭으로 연다 (🔗 연결로 연 새 칸 위 📌 일정 · 📝 메모 · 🏫 수업 단추 - P110, 이미 열려 있어도 그 탭으로) */
   tab?: LinkerTab;
 }
 
@@ -35,6 +37,7 @@ function openIf(id: string, params: LinkWindowParams): number | undefined {
 
 export const openLinker = (params: LinkWindowParams) => openIf(LINKER, params);
 export const openLinkViewer = (params: LinkWindowParams) => openIf(LINK_VIEWER, params);
+export const openLinkChoose = (params: LinkWindowParams) => openIf(LINK_CHOOSE, { sid: params.sid, id: params.id });
 
 // ── '+ 새 00 만들어 연결' 쪽지 ──
 // 쪽지에는 잇는 쪽(공간·항목)을 적는다 - 쓰는 칸이 처음 저장하면 곧바로 잇는다(P28-1 사용자 요청, links/actions deliverLinkPick).

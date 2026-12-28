@@ -156,6 +156,45 @@ function photoViews(google: any, lastParent: string): any[] {
   return views;
 }
 
+export interface PickedDriveFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  /** 드라이브·문서에서 여는 주소 (선택창이 준다 - 없으면 file/d 주소) */
+  url: string;
+  sizeBytes?: number;
+}
+
+/**
+ * 드라이브의 파일을 골라 메모에 잇는다 (12-28 '파일' 단추 - 여러 개도). 취소하면 빈 배열.
+ * 고른 파일은 drive.file 권한 안으로 들어오지만 앱은 받지도 옮기지도 않는다 - 자리(주소)만 적는다(공유는 드라이브 설정대로).
+ * 폴더는 열어 들어가기만(고르지 않는다), 탭 = 내 드라이브 · 모든 파일(찾기) · 공유 문서함 · 공유 드라이브.
+ */
+export async function pickDriveFiles(token: string, title = '메모에 이을 드라이브 파일을 골라 주세요'): Promise<PickedDriveFile[]> {
+  const docs = await showPicker(token, title, fileViews, true);
+  return (docs || [])
+    .filter((d: any) => d?.id && d.mimeType !== 'application/vnd.google-apps.folder')
+    .map((d: any) => ({
+      id: String(d.id),
+      name: String(d.name || '드라이브 파일'),
+      mimeType: String(d.mimeType || ''),
+      url: typeof d.url === 'string' && /^https:\/\//.test(d.url) ? d.url : `https://drive.google.com/file/d/${encodeURIComponent(String(d.id))}/view`,
+      ...(Number(d.sizeBytes) > 0 ? { sizeBytes: Number(d.sizeBytes) } : {}),
+    }));
+}
+
+/** 파일 고르기 선택창의 탭들 - 사진 고르기(photoViews)처럼 폴더를 열어 들어가며 고른다 */
+function fileViews(google: any): any[] {
+  const P = google.picker;
+  const folderView = () => new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(P.DocsViewMode.LIST);
+  return [
+    folderView().setParent('root').setLabel('내 드라이브'),
+    new P.DocsView(P.ViewId.DOCS).setMode(P.DocsViewMode.LIST).setLabel('모든 파일'),
+    new P.DocsView(P.ViewId.DOCS).setOwnedByMe(false).setMode(P.DocsViewMode.LIST).setLabel('공유 문서함'),
+    folderView().setEnableDrives(true).setLabel('공유 드라이브'),
+  ];
+}
+
 const LAST_PARENT_KEY = 'sp4-photo-pick-parent';
 function readLastPhotoParent(): string {
   try {

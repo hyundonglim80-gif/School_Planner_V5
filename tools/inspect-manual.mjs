@@ -532,7 +532,7 @@ try {
     r.check(await has(sel('lesson-panel')), "교시를 누르면 오른쪽 'N교시 수정' 칸 (#94)");
     r.check((await count(sel('lesson-editor'))) === 0, '카드 자리에서 고치는 칸은 없다');
     r.check((await count(sel('lesson-panel-subject'))) === 1 && (await count(sel('lesson-panel-note'))) === 0, '과목 한 칸 (비고 칸 없음 - P91-2)');
-    r.check((await count(sel('lesson-panel-link'))) === 1 && (await count(sel('lesson-panel-evals'))) === 1, '수정 칸에도 🔗 링크 추가 · 📊 조사표');
+    r.check((await count(sel('lesson-panel-link'))) === 1 && (await count(sel('lesson-panel-evals'))) === 1, '수정 칸에도 🔗 연결 · 📊 조사표');
     await page.keyboard.press('Escape');
     r.check(await waitFor(async () => (await count(sel('lesson-panel'))) === 0, 3000), 'ESC로 닫는다');
   });
@@ -541,7 +541,7 @@ try {
     await go(`#/week/${DAY}`, 'week');
     await q(sel('week-lesson')).click();
     r.check(await has(sel('lesson-panel')), "주간 교시 → 오른쪽 'N교시 수정' 칸");
-    r.check((await count(sel('lesson-panel-link'))) === 1 && (await count(sel('lesson-panel-evals'))) === 1, '🔗 링크 추가·📊 조사표');
+    r.check((await count(sel('lesson-panel-link'))) === 1 && (await count(sel('lesson-panel-evals'))) === 1, '🔗 연결·📊 조사표');
     await go(`#/day/${DAY}`, 'day');
   });
 
@@ -672,7 +672,7 @@ try {
   // ════════ 6장 첨부 · 캡처 · 링크 ════════
   await topic('attach', async () => {
     await editNote('insp_man_n1');
-    r.check(await has(sel('note-attach')), '쓰는 칸의 📎 파일 첨부');
+    r.check(await has(sel('note-attach')), '쓰는 칸의 📎 파일');
     r.check(await has(sel('note-attach-public')), "📎 아래 '링크가 있는 사람은 보기' 안내");
   });
 
@@ -723,7 +723,7 @@ try {
     await q(sel('event-card', 'insp_man_e1')).locator(sel('event-text')).click();
     await has(sel('event-panel', 'edit'));
     await q(sel('event-link-add')).click();
-    r.check(await has(sel('note-link-to', 'insp_man_e1')), '🔗 링크 추가 → 이을 새 메모 칸 (저장하면 이어집니다)');
+    r.check(await has(sel('note-link-to', 'insp_man_e1')), '🔗 연결 → 이을 새 메모 칸 (저장하면 이어집니다)');
     r.check((await count(sel('note-link-pick'))) === 3, '기존 것 고르기 - 일정·메모·수업');
     await q(sel('note-link-pick', 'note')).click();
     r.check(await has(sel('linker')), '📝 메모 → 새 데이터 연결하기');

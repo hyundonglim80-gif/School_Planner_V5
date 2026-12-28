@@ -19,19 +19,27 @@ export interface EventPanelParams {
   /** 새 일정 칸에 미리 적어 둘 글 (학사일정 '일정으로 담기' - P6-3) */
   draftText?: string;
   /** 새 일정 칸을 '🔁 반복' 줄을 편 채로 (단축키 '반복 일정' - MENU 3-8) */
-  recur?: boolean;  /** 링크 연결 창의 '+ 새 00 만들어 연결' 쪽지 - 처음 저장하면 만든 항목을 연결 창에 돌려준다(links/open deliverLinkPick) */
+  recur?: boolean;
+  /** 연결 창의 '+ 새 00 만들어 연결' 쪽지 - 처음 저장하면 만든 항목을 연결 창에 돌려준다(links/open deliverLinkPick) */
   pickFor?: string;
+  /**
+   * 🔗 연결로 연 새 일정 칸 - 처음 저장하면 이 항목(일정·메모·수업)에 곧바로 잇는다(12-28 links/linkAdd - 메모 칸 linkTo와 같다).
+   * 칸 위 '📝 새 메모' = 같은 항목에 이을 새 메모 칸, '기존 것 고르기' = 이 항목의 연결 창
+   */
+  linkTo?: { sid: string; id: string };
 }
 
+/** 같은 칸인가 - 새 칸은 날짜에 더해 잇는 항목도 같아야(🔗 연결 칸은 항목마다 따로, 그냥 새 칸과도 따로 - 메모 칸과 같다) */
 export const sameEventPanel = (a: EventPanelParams, b: EventPanelParams) =>
-  a.sid === b.sid && (a.id || b.id ? a.id === b.id : a.date === b.date);
+  a.sid === b.sid && (a.id || b.id ? a.id === b.id : a.date === b.date && (a.linkTo?.id ?? null) === (b.linkTo?.id ?? null));
 
-export function openEventPanel(params: EventPanelParams) {
+/** 연 창의 key (팝업창으로 열었으면 IN_POPUP, 못 열었으면 undefined) */
+export function openEventPanel(params: EventPanelParams): number | undefined {
   if (!getWindowDef(EVENT_PANEL)) {
     showToast('🚧 아직 V5로 옮기지 않은 기능입니다.');
-    return;
+    return undefined;
   }
-  openWindow(EVENT_PANEL, params);
+  return openWindow(EVENT_PANEL, params);
 }
 
 /** 이 일정을 고치던 칸을 모두 닫는다 (지웠을 때) */

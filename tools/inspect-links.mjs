@@ -1,9 +1,9 @@
 // tools/inspect-links.mjs - P4-3: 링크 연결·보기를 실제 크롬에서 본다.
 //   1) 가져온 V4 링크처럼 양쪽에 linkIds를 심은 일정·기록 → 카드마다 🔗 1, 누르면 📑 연결된 데이터(지금 내용·표), 수업 링크·찾을 수 없는 항목.
-//   2) 일정 칸 🔗 링크 추가 = 그 일정에 이을 새 메모 칸(P110 - 저장하면 곧바로 양쪽에) · 칸 위 기존 것 고르기 📌 · 📝 · 🏫 → 연결 창이 그 탭으로 → 담고 연결 저장 = 양쪽 linkIds 한 묶음(서버 문서 둘) → 창이 닫힌다.
+//   2) 일정 칸 🔗 연결 = 그 일정에 이을 새 메모 칸(P110 - 저장하면 곧바로 양쪽에) · 칸 위 기존 것 고르기 📌 · 📝 · 🏫 → 연결 창이 그 탭으로 → 담고 연결 저장 = 양쪽 linkIds 한 묶음(서버 문서 둘) → 창이 닫힌다.
 //   3) '+ 새 메모 만들어 연결' → 같은 쓰는 칸 → 처음 저장하면 곧바로 잇는다(P28-1) - 🛒가 비면 연결 창이 닫히고, 담아 둔 것이 있으면 그대로.
 //   4) 📑의 🗑️ = 양쪽에서 끊기 → 안내의 되돌리기 = 다시 이어진다. 📌 이동 = 그날 하루 화면, ✏️ 수정 = 쓰는 칸.
-//   5) 새 메모 칸의 🔗 링크 추가 = 먼저 저장(수정 칸이 된다) → 그 메모에 이을 새 메모 칸. 다른 항목의 📑은 탭으로 쌓인다.
+//   5) 새 메모 칸의 🔗 연결 = 먼저 저장(수정 칸이 된다) → 그 메모에 이을 새 메모 칸. 다른 항목의 📑은 탭으로 쌓인다.
 //   6) P10-4: 그날 일정·수업 칸에 이은 메모가 그날 '메모' 칸에 한 번씩 (📌·🏫 표시, ▲▼ 없음) - 제 날짜 칸에는 표시 없이.
 //   8) P110: 창 위치 '팝업창'이면 이을 새 메모 칸도 팝업창 - 거기서 저장해도 이어지고, 기존 것 고르기 = 연결 창이 제 팝업창으로(빈 메모 팝업창은 닫힌다).
 //   7) P11-1: 메모에서 연 연결 창의 📘 진도표 탭 - 그 차시를 하는 날로 찾고, 저장 = 진도 쪽 그 행에만(점검 시간표 insp_lkt·진도 insp_lkp를 심고 끝에 지운다).
@@ -102,8 +102,8 @@ try {
   r.check(back[0]?.linkIds?.includes('insp_lkj') && back[1]?.linkIds?.includes('insp_lke'), '되돌리기 = 양쪽 다시 이어진다');
   await escClose(page);
 
-  r.section('🔗 링크 추가 = 이을 새 메모 칸 (P110)');
-  /** 🔗 링크 추가로 연 새 메모 칸 (잇는 항목마다 하나) → 기존 것 고르기 = 연결 창을 그 탭으로 */
+  r.section('🔗 연결 = 이을 새 메모 칸 (P110)');
+  /** 🔗 연결로 연 새 메모 칸 (잇는 항목마다 하나) → 기존 것 고르기 = 연결 창을 그 탭으로 */
   const linkNote = (id) => page.locator(sel('note-panel', 'new')).filter({ has: page.locator(sel('note-link-to', id)) });
   const pickExisting = async (id, tab) => {
     await waitFor(linkNote(id), 8000);
@@ -112,7 +112,7 @@ try {
   await evCard.locator(sel('event-text')).click({ force: true });
   await waitFor(page.locator(sel('event-panel', 'edit')), 8000);
   await page.locator(sel('event-link-add')).click();
-  r.check(await waitFor(linkNote('insp_lke'), 8000), '🔗 링크 추가 = 새 메모 칸 (연결 창이 아니라)');
+  r.check(await waitFor(linkNote('insp_lke'), 8000), '🔗 연결 = 새 메모 칸 (연결 창이 아니라)');
   r.check((await page.locator(sel('linker')).count()) === 0, '연결 창은 아직 열지 않는다');
   r.check((await linkNote('insp_lke').locator(sel('note-link-to-name')).textContent()).includes('점검링크 학부모 상담'), '무엇에 잇는지 적혀 있다');
   r.check((await linkNote('insp_lke').getAttribute('data-note-dates')) === DAY, '그 일정의 날짜가 달려 있다');
@@ -152,7 +152,7 @@ try {
   await linkNote('insp_lke').locator(sel('note-text-input')).fill('');
   await escClose(page);
 
-  r.section('🔗 링크 추가 → 📝 메모 → 연결 창 → 저장');
+  r.section('🔗 연결 → 📝 메모 → 연결 창 → 저장');
   await evCard.locator(sel('event-text')).click({ force: true }); // 일정 글을 누르면 수정 칸 (카드 ✏️는 #200에 뺐다)
   const evPanel = page.locator(sel('event-panel', 'edit'));
   await waitFor(evPanel, 8000);
@@ -230,7 +230,7 @@ try {
   r.check(await waitFor(page.locator(sel('event-panel', 'edit'))), '✏️ 수정 = 일정 칸');
   await escClose(page);
 
-  r.section('새 메모 칸의 🔗 링크 추가');
+  r.section('새 메모 칸의 🔗 연결');
   await page.goto(page.url().replace(/#.*$/, '#/memo'));
   await page.locator(sel('memo-new')).click();
   const memoPanel = page.locator(sel('note-panel'));
@@ -309,7 +309,73 @@ try {
   r.check(await waitFor(own), '제 날짜 칸에도');
   r.check((await own.locator(sel('entry-from')).count()) === 0, '제 날짜 칸에는 표시 없음');
 
-  r.section('창 위치 팝업창 - 🔗 링크 추가 (P110)');
+  r.section('환경설정 🔗 연결을 누르면 (12-28)');
+  const commonRef = doc(em.db, 'spaces', sid, 'settings', 'common');
+  const commonBefore = await getDoc(commonRef);
+  undo.add(() => (commonBefore.exists() ? setDoc(commonRef, commonBefore.data()) : deleteDoc(commonRef)));
+  /** 환경설정 화면 배치 탭 '연결을 누르면' 줄에서 고르기 → 서버 계정 설정까지 */
+  const pickFirst = async (v) => {
+    await page.evaluate(() => window.sp5.openWindow('settings', { tab: 'layout', section: 'linkFirst' }));
+    await waitFor(page.locator(sel('choice', `linkFirst:${v}`)), 8000);
+    await page.locator(sel('choice', `linkFirst:${v}`)).click();
+    // 처음 값(새 메모)은 계정 문서에 적지 않을 수 있다 - 빈 값 = 새 메모
+    const got = await serverUntil(async () => (await getDoc(commonRef)).data(), (d) => (d?.linkFirst ?? 'note') === v);
+    await escClose(page);
+    return (got?.linkFirst ?? 'note') === v;
+  };
+  await page.goto(page.url().replace(/#.*$/, `#/day/${DAY}`));
+  await waitFor(jrCard, 10000);
+  r.check(await pickFirst('event'), "화면 배치 탭 '새 일정' = 계정에 적힌다");
+  const linkEvent = (id) => page.locator(sel('event-panel', 'new')).filter({ has: page.locator(sel('note-link-to', id)) });
+  await jrCard.hover();
+  await jrCard.locator(sel('entry-link-add')).click();
+  r.check(await waitFor(linkEvent('insp_lkj'), 8000), "'새 일정' = 그 메모에 이을 새 일정 칸");
+  r.check((await linkEvent('insp_lkj').locator(sel('note-link-to')).getAttribute('data-link-to-here')) === 'event', '띠 = 일정 칸의 것');
+  r.check((await linkEvent('insp_lkj').locator(sel('link-to-new', 'note')).count()) === 1, "띠에 '📝 새 메모'로 바꾸기");
+  await linkEvent('insp_lkj').locator(sel('event-text-input')).fill('점검링크 이어 만든 일정');
+  await linkEvent('insp_lkj').locator(sel('event-text-input')).press('Control+s');
+  const evSaved = page.locator(sel('event-panel', 'edit'));
+  r.check(await waitFor(evSaved, 8000), '저장 → 일정 수정 칸');
+  const newEvId = await evSaved.getAttribute('data-event-id');
+  const evLinked = await serverUntil(async () => [await read('insp_lkj'), await read(newEvId)], ([m, e]) => m?.linkIds?.includes(newEvId) && e?.linkIds?.includes('insp_lkj'));
+  r.check(evLinked[0]?.linkIds?.includes(newEvId) && evLinked[1]?.linkIds?.[0] === 'insp_lkj', '서버: 새 일정과 메모가 양쪽으로 이어졌다');
+  r.check(evLinked[1]?.kind === 'event' && evLinked[1]?.date === DAY, `새 일정 날짜 = 그 메모의 날짜 (${evLinked[1]?.date})`);
+  await page.locator(sel('toast')).filter({ hasText: '새 일정을 저장하고 연결했습니다' }).last().locator('[data-toast-action="되돌리기"]').click();
+  await serverUntil(async () => read('insp_lkj'), (m) => !m?.linkIds?.includes(newEvId));
+  await escClose(page);
+  // 일정 칸 띠의 📝 새 메모 = 같은 항목에 이을 새 메모 칸으로 (빈 일정 칸은 닫힌다)
+  await jrCard.hover();
+  await jrCard.locator(sel('entry-link-add')).click();
+  await waitFor(linkEvent('insp_lkj'), 8000);
+  await linkEvent('insp_lkj').locator(sel('link-to-new', 'note')).click();
+  r.check(await waitFor(linkNote('insp_lkj'), 8000), "📝 새 메모 = 같은 메모에 이을 새 메모 칸");
+  r.check(await waitFor(async () => (await linkEvent('insp_lkj').count()) === 0), '빈 새 일정 칸은 닫힌다');
+  await escClose(page);
+
+  r.check(await pickFirst('choose'), "'고르는 창' = 계정에 적힌다");
+  await jrCard.hover();
+  await jrCard.locator(sel('entry-link-add')).click();
+  const chooser = page.locator(sel('link-choose', 'insp_lkj'));
+  r.check(await waitFor(chooser, 8000), "'고르는 창' = 🔗 연결 창");
+  const newKinds = await chooser.locator(sel('link-choose-new')).evaluateAll((els) => els.map((e) => e.dataset.linkChooseNew).join(','));
+  const pickKinds = await chooser.locator(sel('link-choose-pick')).evaluateAll((els) => els.map((e) => e.dataset.linkChoosePick).join(','));
+  r.check(newKinds === 'note,event' && pickKinds === 'event,note,lesson', `새로 = 메모·일정 · 기존 = 일정·메모·수업 (${newKinds} / ${pickKinds})`);
+  r.check(((await chooser.locator(sel('link-choose-target')).textContent()) ?? '').includes('점검링크 상담 기록'), '무엇에 잇는지 적혀 있다');
+  await chooser.locator(sel('link-choose-pick', 'note')).click();
+  r.check(await waitFor(page.locator(sel('linker', 'insp_lkj')), 8000), '📝 메모 = 연결 창');
+  r.check((await page.locator(sel('linker-tab', 'note')).getAttribute('aria-pressed')) === 'true', '그 탭(메모)으로');
+  r.check(await waitFor(async () => (await chooser.count()) === 0), '고르는 창은 닫힌다');
+  await escClose(page);
+
+  r.check(await pickFirst('lesson'), "'수업 고르기' = 계정에 적힌다");
+  await jrCard.hover();
+  await jrCard.locator(sel('entry-link-add')).click();
+  r.check(await waitFor(page.locator(sel('linker', 'insp_lkj')), 8000), "'수업 고르기' = 연결 창");
+  r.check((await page.locator(sel('linker-tab', 'lesson')).getAttribute('aria-pressed')) === 'true', '수업 탭으로');
+  await escClose(page);
+  r.check(await pickFirst('note'), "'새 메모'로 되돌린다");
+
+  r.section('창 위치 팝업창 - 🔗 연결 (P110)');
   const pcRef = doc(em.db, 'spaces', sid, 'settings', 'pc');
   const pcBefore = await getDoc(pcRef);
   undo.add(() => (pcBefore.exists() ? setDoc(pcRef, pcBefore.data()) : deleteDoc(pcRef)));

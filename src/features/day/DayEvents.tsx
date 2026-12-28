@@ -621,7 +621,7 @@ function EventCard({ ev, overlay, day, dragProps, picked, onCardClick, onLongPre
                 onOpenLinks();
               }}
               className="inline-flex align-middle ml-1 bg-yellow-100 text-yellow-800 text-xs px-1.5 py-0.5 rounded font-bold border border-yellow-300 hover:bg-yellow-200 transition-colors cursor-pointer items-center gap-1"
-              title={`링크된 항목 ${links}개`}
+              title={`연결된 항목 ${links}개`}
             >
               <Glyph e="🔗" /> {links}
             </button>

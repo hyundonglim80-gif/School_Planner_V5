@@ -1,4 +1,4 @@
-// tools/inspect-popout.mjs - 오른쪽 칸을 새 창으로 옮기기(10-28 사용자 요청)·휴대폰 새 메모 🔗 링크 추가(10-28 보고)·창 머리 ?(P89-6)를 실제 크롬에서 본다.
+// tools/inspect-popout.mjs - 오른쪽 칸을 새 창으로 옮기기(10-28 사용자 요청)·휴대폰 새 메모 🔗 연결(10-28 보고)·창 머리 ?(P89-6)를 실제 크롬에서 본다.
 //   1) 쓰는 칸: 머리 ✕ 왼쪽에 ↗ → 누르면 새 창(팝업). 저장 안 한 새 메모는 먼저 저장하고 그 수정 칸으로 옮긴다 · 오른쪽 칸에서는 탭이 빠진다 ·
 //      새 창은 창 가득 · 그 안에서 연 연결 창은 오른쪽 분할 칸(P43 - 새 창이 옆으로 넓어지고 처음 칸은 가려지지 않는다) ·
 //      분할 칸 ↗ = 또 새 창(분할 칸이 비면 새 창은 제 폭으로) · ESC = 분할 칸만, 한 번 더 = 모두 닫고 새 창도 닫힌다.
@@ -79,7 +79,7 @@ try {
   // (이 창은 크기 흉내라 새 창을 넓히지 못한다 - 넓히기는 맨 끝 묶음 4)
   await popup.locator(sel('note-link-add')).click();
   const splitNote = popup.locator(`#side-column ${sel('note-link-to')}`);
-  r.check(await waitFor(splitNote), '새 창에서 🔗 링크 추가 = 이을 새 메모 칸이 오른쪽 분할 칸에 (P110)');
+  r.check(await waitFor(splitNote), '새 창에서 🔗 연결 = 이을 새 메모 칸이 오른쪽 분할 칸에 (P110)');
   await splitNote.locator(sel('note-link-pick', 'note')).click();
   const splitLinker = popup.locator(`#side-column ${sel('linker')}`);
   r.check(await waitFor(splitLinker), '기존 것 고르기 📝 = 연결 창이 분할 칸에');
@@ -172,7 +172,7 @@ try {
   r.check(errors.length === 0 && popupErrors.length === 0, `화면 오류 없음 ${[...errors, ...popupErrors].join(' / ')}`);
   await ctx.close();
 
-  r.section('휴대폰 390 - 새 메모 🔗 링크 추가');
+  r.section('휴대폰 390 - 새 메모 🔗 연결');
   const m = await newPage(browser, { width: 390, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await open(m.page, `#/day/${DAY}`);
   await m.page.locator(sel('day-journal', DAY)).waitFor({ timeout: 8000 });

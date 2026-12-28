@@ -1,6 +1,6 @@
 // 창 등록 한 곳 (DESIGN 7-2). 창을 만드는 세션이 여기에 한 줄씩 더한다 - ⋮ 구역·학급 도구·수업 머리줄은 MENU.md대로.
 import { EVENT_PANEL, sameEventPanel, type EventPanelParams } from '../features/events/open';
-import { LINK_VIEWER, LINKER, sameLinkWindow, type LinkWindowParams } from '../features/links/open';
+import { LINK_CHOOSE, LINK_VIEWER, LINKER, sameLinkWindow, type LinkWindowParams } from '../features/links/open';
 import { DAY_NOTES, NOTE_PANEL, sameDayNotes, sameNotePanel, type DayNotesParams, type NotePanelParams } from '../features/notes/open';
 import { LESSON_PANEL, sameLessonPanel, type LessonPanelParams } from '../features/lessons/open';
 import type { WeeklyGuideParams } from '../features/weeklyGuide/WeeklyGuideWindow';
@@ -167,10 +167,10 @@ registerWindow<DayNotesParams>({
   load: () => import('../features/notes/DayNotesWindow'),
 });
 
-// 링크 (P4-3) - 쓰는 칸의 '🔗 링크 추가'·카드의 '🔗 n'에서 연다. 같은 항목이면 그 탭
+// 연결 (P4-3) - 쓰는 칸 '🔗 연결' 칸 위 '기존 것 고르기'·카드의 '🔗 n'에서 연다. 같은 항목이면 그 탭
 registerWindow<LinkWindowParams>({
   id: LINKER,
-  title: '링크 연결',
+  title: '연결하기',
   icon: '🔗',
   kind: 'side',
   help: 'links',
@@ -185,6 +185,16 @@ registerWindow<LinkWindowParams>({
   help: 'link-viewer',
   sameAs: sameLinkWindow,
   load: () => import('../features/links/LinkViewerWindow'),
+});
+// 🔗 연결 = 고르는 창 (12-28 - 환경설정 '연결을 누르면'이 '고르는 창'일 때) - 같은 항목이면 그 창
+registerWindow<LinkWindowParams>({
+  id: LINK_CHOOSE,
+  title: '연결',
+  icon: '🔗',
+  kind: 'side',
+  help: 'links',
+  sameAs: sameLinkWindow,
+  load: () => import('../features/links/LinkChooseWindow'),
 });
 
 // 머리줄 🔍 검색 (P5-4) - 단축키 'search'

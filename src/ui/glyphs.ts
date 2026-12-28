@@ -68,6 +68,9 @@ export const GLYPHS: Readonly<Record<string, IconName>> = {
   '🍚': 'utensils',
   '♻': 'archive-restore',
   '📤': 'share-2',
+  // 12-28 메모 '📎 파일' 판 - 기기에서 올리기 · 웹 주소
+  '⬆': 'upload',
+  '🌐': 'globe',
   '📁': 'folder',
   '↪': 'corner-down-right',
   '↩': 'undo-2',

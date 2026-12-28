@@ -40,6 +40,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   { tab: 'layout', section: 'spaceOverlay', title: '공간 겹쳐 보기', words: '공간 칩 Ctrl 누르기 길게 누르기 개인 그룹 일정 섞어 보기 겹쳐' },
   { tab: 'layout', section: 'popupStyle', title: '창 위치', words: '오른쪽 칸 왼쪽 칸 팝업창 가운데 창 새 창 창 열리는 곳' },
   { tab: 'layout', section: 'startupScope', title: '시작 화면', words: '처음 화면 앱을 열 때 마지막에 보던 화면' },
+  { tab: 'layout', section: 'linkFirst', title: '연결을 누르면', words: '연결 링크 추가 새 메모 새 일정 수업 고르는 창 잇기' },
   // 알림
   { tab: 'notify', section: 'alarm-sound', title: '알림 소리', words: '소리 알람 소리 길이 울림 미리 듣기' },
   { tab: 'notify', section: 'push', title: '일정 알림 (앱을 닫아도)', words: '푸시 알림 켜기 이 기기 알림 앱을 닫아도', only: 'sp5' },

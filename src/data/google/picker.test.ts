@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../firebase', () => ({ GOOGLE_API_KEY: 'key', GOOGLE_APP_ID: 'app' }));
-import { pickDriveImages, pickDriveFolder, PICKABLE_IMAGE_TYPES } from './picker';
+import { pickDriveFiles, pickDriveImages, pickDriveFolder, PICKABLE_IMAGE_TYPES } from './picker';
 
 /** 선택창 흉내. setVisible(true)이면 정한 답으로 콜백을 부른다 */
 function fakeGoogle(answer: { action: 'picked' | 'cancel'; docs?: any[] }) {
@@ -115,5 +115,34 @@ describe('pickDriveFolder (예전 그대로)', () => {
     await expect(pickDriveFolder('tok')).resolves.toEqual({ id: 'f', name: '2026-3-1' });
     expect(seen.views.map((v) => v.viewId)).toEqual(['folders']);
     expect(seen.multi).toBe(false);
+  });
+});
+
+describe('pickDriveFiles (12-28 메모 \'파일\' - 드라이브에서 고르기)', () => {
+  it('여러 개 · 폴더는 열어 들어가기만 · 고른 것의 이름·종류·여는 주소·크기 (폴더는 뺀다)', async () => {
+    const seen = fakeGoogle({
+      action: 'picked',
+      docs: [
+        { id: 'h', name: '학급경영.hwp', mimeType: 'application/x-hwp', url: 'https://drive.google.com/file/d/h/view?usp=drive_web', sizeBytes: '2048' },
+        { id: 's', name: '성적', mimeType: 'application/vnd.google-apps.spreadsheet', url: 'https://docs.google.com/spreadsheets/d/s/edit' },
+        { id: 'f', name: '폴더', mimeType: FOLDER },
+        { id: 'x', name: '주소 없음', mimeType: 'application/pdf', url: 'javascript:alert(1)' },
+      ],
+    });
+    const got = await pickDriveFiles('tok');
+    expect(got).toEqual([
+      { id: 'h', name: '학급경영.hwp', mimeType: 'application/x-hwp', url: 'https://drive.google.com/file/d/h/view?usp=drive_web', sizeBytes: 2048 },
+      { id: 's', name: '성적', mimeType: 'application/vnd.google-apps.spreadsheet', url: 'https://docs.google.com/spreadsheets/d/s/edit' },
+      { id: 'x', name: '주소 없음', mimeType: 'application/pdf', url: 'https://drive.google.com/file/d/x/view' },
+    ]);
+    expect(seen.multi).toBe(true);
+    expect(seen.views.map((v) => v.label)).toEqual(['내 드라이브', '모든 파일', '공유 문서함', '공유 드라이브']);
+    expect(seen.views[0]).toMatchObject({ parent: 'root', includeFolders: true, selectFolder: false });
+    expect(seen.views[0].mimeTypes).toBeUndefined();
+  });
+
+  it('취소하면 빈 배열', async () => {
+    fakeGoogle({ action: 'cancel' });
+    await expect(pickDriveFiles('tok')).resolves.toEqual([]);
   });
 });

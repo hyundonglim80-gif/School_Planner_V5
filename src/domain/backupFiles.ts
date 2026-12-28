@@ -43,10 +43,12 @@ export const isUrlKey = (key: string) => /^https?:\/\//.test(key);
 /**
  * 첨부 모양이면 그 파일의 key (아니면 null): url 글이 있고 - driveId가 있으면 그것,
  * 없으면 드라이브 주소(drive.google.com - uc?export=download&id= · thumbnail?id= · file/d/)의 id, 옛 저장소 주소면 그 주소.
- * 구글 문서(docs.google.com) 같은 다른 주소는 앱이 올린 파일이 아니라 뺀다.
+ * 구글 문서(docs.google.com) 같은 다른 주소·연결한 것(link)은 앱이 올린 파일이 아니라 뺀다.
  */
 export function attachmentKey(node: Doc): string | null {
   if (typeof node.url !== 'string') return null;
+  // 연결한 것(드라이브에서 고른 원본·웹 주소 - 12-28)은 앱이 올린 파일이 아니다 - 자리(주소)만 백업 글에 남는다
+  if (typeof node.link === 'string' && node.link) return null;
   if (typeof node.driveId === 'string' && node.driveId) return node.driveId;
   if (isStorageUrl(node.url)) return node.url;
   if (/^https:\/\/drive\.google\.com\//.test(node.url)) return driveFileIdOf(node.url);

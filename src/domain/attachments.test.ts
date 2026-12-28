@@ -1,6 +1,6 @@
 // 붙임 가려내기 - V4 기록('image')·메모(MIME)·드라이브 주소(이름의 확장자)·파일 종류·크기·붙여넣은 이름·새 붙임 모양
 import { describe, expect, it } from 'vitest';
-import { fileIcon, formatFileSize, isImageAttachment, makeAttachment, pastedImageName } from './attachments';
+import { attachmentOpenText, fileIcon, formatFileSize, isImageAttachment, isLinkedAttachment, makeAttachment, makeLinkAttachment, normalizeWebUrl, pastedImageName, urlLinkName } from './attachments';
 
 describe('붙임', () => {
   it('그림인가: type image·MIME·주소나 이름의 확장자', () => {
@@ -35,5 +35,27 @@ describe('붙임', () => {
     expect(a).toEqual({ id: 'file_100_2', name: 'a.hwp', url: 'https://d/a', type: 'application/octet-stream' });
     expect(Object.values(a).includes(undefined)).toBe(false);
     expect(makeAttachment({ name: 'p.png', type: 'image/png', size: 10 }, 'u', 'D1', 0, 1)).toEqual({ id: 'file_1_0', name: 'p.png', url: 'u', type: 'image/png', size: 10, driveId: 'D1' });
+  });
+
+  it('연결한 것(드라이브에서 고른 원본·웹 주소)은 그림으로 펼치지 않고 줄 글이 다르다 (12-28)', () => {
+    const drivePic = makeLinkAttachment('drive', { name: '현장학습.jpg', url: 'https://drive.google.com/file/d/X/view', type: 'image/jpeg', driveId: 'X', size: 0 }, 1, 5);
+    expect(drivePic).toEqual({ id: 'link_5_1', name: '현장학습.jpg', url: 'https://drive.google.com/file/d/X/view', type: 'image/jpeg', driveId: 'X', link: 'drive' });
+    const web = makeLinkAttachment('url', { name: '학교 누리집', url: 'https://school.kr/a.png' }, 0, 5);
+    expect(web.type).toBe('text/uri-list');
+    expect([isLinkedAttachment(drivePic), isLinkedAttachment(web), isLinkedAttachment({ name: 'a', url: 'u' })]).toEqual([true, true, false]);
+    expect([isImageAttachment(drivePic), isImageAttachment(web)]).toEqual([false, false]);
+    expect([fileIcon(drivePic), fileIcon(web), fileIcon({ name: '계획', type: 'application/vnd.google-apps.spreadsheet', link: 'drive' })]).toEqual(['🖼️', '🌐', '📊']);
+    expect([attachmentOpenText(drivePic), attachmentOpenText(web), attachmentOpenText({ name: 'a.hwp' })]).toEqual(['드라이브에서 열기', '열기', '다운로드']);
+  });
+
+  it('웹 주소 - http·https만, 앞을 빼고 적으면 https://, 이름을 비우면 짧은 주소', () => {
+    expect(normalizeWebUrl(' naver.com ')).toBe('https://naver.com/');
+    expect(normalizeWebUrl('https://www.youtube.com/watch?v=abc')).toBe('https://www.youtube.com/watch?v=abc');
+    expect(normalizeWebUrl('http://localhost:5175/x')).toBe('http://localhost:5175/x');
+    expect(normalizeWebUrl('school.kr:8080/notice')).toBe('https://school.kr:8080/notice');
+    for (const bad of ['', 'javascript:alert(1)', 'data:text/html,hi', 'file:///C:/a.hwp', 'mailto:a@b.kr', '그냥 글', 'abc', 'C:\\a.hwp']) expect(normalizeWebUrl(bad)).toBeNull();
+    expect(urlLinkName('https://www.naver.com/')).toBe('naver.com');
+    expect(urlLinkName('https://school.kr/notice/%EA%B3%B5%EC%A7%80')).toBe('school.kr/notice/공지');
+    expect(urlLinkName(`https://a.kr/${'x'.repeat(60)}`)).toHaveLength(40);
   });
 });

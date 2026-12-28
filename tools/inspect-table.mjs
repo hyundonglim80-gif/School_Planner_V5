@@ -607,7 +607,8 @@ try {
     await pp.keyboard.press('Escape');
     for (const op of ['fill', 'sort', 'autosum', 'align']) {
       await pPanel.locator(sel('table-op', op)).click();
-      const menu = pPanel.locator('[role=menu]');
+      // 📎 파일 판(12-28 - 닫혀도 숨은 채 늘 있다)은 뺀다
+      const menu = pPanel.locator('[role=menu]:not([data-note-attach-menu])');
       const mb = (await waitFor(menu, 2000)) ? await menu.boundingBox() : null;
       r.check(!!mb && mb.x >= 0 && mb.x + mb.width <= W, `${op} ▾ 고르기가 화면 안 (${mb ? `${Math.round(mb.x)}~${Math.round(mb.x + mb.width)}` : '안 펼침'})`);
       await pPanel.locator(sel('table-op', op)).click();

@@ -2,7 +2,7 @@
 // 구글 API(tokeninfo·드라이브)는 page.route로 흉내 낸다 - 실제 계정 확인은 사용자 부탁(PLAN P4-2 ■4).
 //   1) 토큰이 만료(tokeninfo 400)인 채 캡처 붙여넣기 → '구글 로그인이 필요합니다' 창(누른 때가 아니라 로그인 창을 바로 못 띄운다)
 //      → 닫기 = 올리지 않고 까닭 안내. 창의 '구글 로그인'은 누른 자리에서 로그인 창을 연다(막히지 않는다).
-//   2) 토큰이 살아 있으면 캡처 Ctrl+V = 드라이브에 원본으로(School_Planner 폴더·공개 읽기) → 그림 첨부, 📎 파일 첨부 = 제 이름.
+//   2) 토큰이 살아 있으면 캡처 Ctrl+V = 드라이브에 원본으로(School_Planner 폴더·공개 읽기) → 그림 첨부, 📎 파일 → ⬆ 기기에서 올리기 = 제 이름 · 📎 판 · 🌐 웹 주소(12-28).
 //      올리는 동안 저장하지 않는다. 엑셀 표 붙여넣기 = 표(함께 온 그림은 올리지 않는다) → 칸 글자 고치기·행 넣기.
 //   3) 저장 = 서버 문서 하나에 attachments(driveId·thumbnail 주소)·tables. 카드: 그림·표·주소 미리보기, 그림 누르기 = 크게 보기(넘기기·ESC는 사진 창만).
 //   4) 📋 클립보드 탭은 P93-9에 걷었다 - 📋 단추가 없고, 옛 판이 남긴 복사 목록(IndexedDB)·기억은 다시 열면 지운다.
@@ -129,7 +129,7 @@ try {
   r.check((await failToast.textContent()).includes('구글 로그인을 하지 않아'), `까닭이 붙는다 (${(await failToast.textContent()).trim().slice(0, 60)})`);
   r.check((await panel.locator(sel('note-attachment')).count()) === 0 && google.uploads.length === 0, '첨부는 붙지 않았다');
 
-  r.section('캡처 붙여넣기·파일 첨부 (드라이브)');
+  r.section('캡처 붙여넣기·기기에서 올리기 (드라이브)');
   google.tokenOk = true;
   await paste(page, { image: true });
   r.check(await waitFor(panel.locator(sel('note-attachment-image')), 8000), '캡처 Ctrl+V = 그림 첨부');
@@ -143,9 +143,29 @@ try {
     { name: '가정통신문.hwp', mimeType: 'application/x-hwp', buffer: Buffer.from('hwp') },
     { name: '사진.png', mimeType: 'image/png', buffer: PNG },
   ]);
-  r.check(await waitFor(panel.locator(sel('note-attachment', '가정통신문.hwp')), 8000), '📎 파일 첨부 = 제 이름으로');
+  r.check(await waitFor(panel.locator(sel('note-attachment', '가정통신문.hwp')), 8000), '⬆ 기기에서 올리기 = 제 이름으로');
   r.check((await panel.locator(sel('note-attachment-image')).count()) === 2, '그림 파일은 그림으로 크게');
   r.check(google.folderLookups === 1, '폴더를 다시 찾지 않는다');
+
+  r.section('📎 파일 = 고르는 판 · 🌐 웹 주소 (12-28)');
+  const attachMenu = panel.locator(`${sel('note-attach-menu')}:not([hidden])`);
+  await panel.locator(sel('note-attach')).click();
+  r.check(await waitFor(attachMenu), '📎 파일 = 고르는 판');
+  const ways = await attachMenu.locator(`${sel('note-attach-upload')}, ${sel('note-attach-drive')}, ${sel('note-attach-url')}`).count();
+  r.check(ways === 3, `판 = 기기에서 올리기 · 구글 드라이브 · 웹 주소 (${ways})`);
+  await page.keyboard.press('Escape');
+  r.check(await waitFor(async () => (await attachMenu.count()) === 0), 'ESC = 판만 닫는다');
+  r.check(await panel.isVisible(), '쓰는 칸은 그대로');
+  await panel.locator(sel('note-attach')).click();
+  await waitFor(attachMenu);
+  await attachMenu.locator(sel('note-attach-url')).click();
+  const urlForm = panel.locator(sel('note-url-form'));
+  r.check(await waitFor(urlForm), '🌐 웹 주소 = 주소 칸');
+  await urlForm.locator(sel('note-url-input')).fill('www.school.go.kr/notice');
+  await urlForm.locator(sel('note-url-input')).press('Enter');
+  r.check(await waitFor(panel.locator(sel('note-attachment-link', 'url'))), '붙이기 = 첨부 목록에 🌐 줄');
+  r.check(await waitFor(panel.locator(sel('note-attachment', 'school.go.kr/notice'))), `이름을 비우면 짧은 주소`);
+  r.check((await urlForm.count()) === 0 && google.uploads.length === 3, '주소 칸은 닫히고 드라이브에 올리지 않는다');
 
   r.section('엑셀 표 붙여넣기');
   await paste(page, { html: EXCEL, image: true });
@@ -174,7 +194,8 @@ try {
   const id = await panel.getAttribute('data-note-id');
   const saved = await serverUntil(async () => (await madeHere()).find((d) => d.id === id)?.data(), (d) => !!d);
   const atts = saved?.attachments ?? [];
-  r.check(atts.length === 3, `서버: 첨부 3 (${atts.map((a) => a.name).join(', ')})`);
+  r.check(atts.length === 4, `서버: 첨부 4 (${atts.map((a) => a.name).join(', ')})`);
+  r.check(atts[3]?.link === 'url' && atts[3]?.url === 'https://www.school.go.kr/notice' && !atts[3]?.driveId, `웹 주소 = link 'url' (${JSON.stringify(atts[3])})`);
   r.check(atts[0]?.driveId === 'DRIVE1' && atts[0]?.url === 'https://drive.google.com/thumbnail?id=DRIVE1&sz=w1000' && atts[0]?.type === 'image/png', '그림 = thumbnail 주소·driveId');
   r.check(atts[1]?.url === 'https://drive.google.com/uc?export=download&id=DRIVE2', '파일 = 내려받기 주소');
   r.check(JSON.stringify(saved?.tables?.[0]?.rows?.map((row) => row.cells.map((c) => c.v))) === '[["이름","점수"],["가","95"],["",""]]', '서버: 표(고친 칸·넣은 행)');
@@ -184,6 +205,8 @@ try {
   const card = page.locator(sel('entry-card', id));
   r.check(await waitFor(card), '기록 카드');
   r.check((await card.locator(sel('entry-image')).count()) === 2, '카드에 그림 둘');
+  const urlFile = card.locator(sel('entry-file', 'url'));
+  r.check((await urlFile.count()) === 1 && (await urlFile.getAttribute('download')) === null && (await urlFile.getAttribute('href')) === 'https://www.school.go.kr/notice', '카드에 웹 주소 줄 (내려받기 없이 그 주소로)');
   r.check((await card.locator(sel('entry-table')).count()) === 1 && (await card.locator(sel('link-preview')).count()) === 1, '카드에 표·주소 미리보기');
   await card.locator(sel('entry-image', 1)).click();
   const viewer = page.locator(sel('image-viewer'));

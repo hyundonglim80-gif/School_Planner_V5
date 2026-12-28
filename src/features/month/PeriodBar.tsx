@@ -138,7 +138,7 @@ export default function PeriodBar({ bar, space, label, compact, multiOn, picked,
               onOpenLinks();
             }}
             className="pointer-events-auto shrink-0 bg-yellow-100 text-yellow-800 text-2xs leading-none px-1 py-0.5 rounded font-bold border border-yellow-300 hover:bg-yellow-200 cursor-pointer"
-            title={`링크된 항목 ${links}개`}
+            title={`연결된 항목 ${links}개`}
           >
             <Glyph e="🔗" /> {links}
           </button>

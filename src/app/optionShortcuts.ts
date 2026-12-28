@@ -17,6 +17,7 @@ import { setEnableScrollNav, setStartupScope, useNav, type StartupScope } from '
 import { setCommonSetting, useCommonSettings } from './prefs';
 import { SCREENS } from './screens';
 import type { WeekStart } from '../domain/dateUtils';
+import { DEFAULT_LINK_FIRST, LINK_FIRST_VALUES, type LinkFirst } from '../domain/linkFirst';
 import { readThemeMode, setThemeMode, type ThemeMode } from './theme';
 import { setPalette } from './palette';
 import { readContrast, readDim, setContrast, setCvd, setDim } from './viewAids';
@@ -91,6 +92,14 @@ export const MONTH_LESSONS_OPTIONS: OptionChoice<MonthLessons>[] = [
   { value: 'count', label: "'수업 n' 한 칩" },
 ];
 
+// 🔗 연결 단추를 누르면 먼저 열 것 (12-28 - 계정에 하나, 첫 값 = 기본 = P110 그대로 새 메모)
+export const LINK_FIRST_OPTIONS: OptionChoice<LinkFirst>[] = [
+  { value: 'note', label: '새 메모' },
+  { value: 'event', label: '새 일정' },
+  { value: 'lesson', label: '수업 고르기' },
+  { value: 'choose', label: '고르는 창' },
+];
+
 export const INTERVAL_OPTIONS: OptionChoice<number>[] = INTERVAL_CHOICES.map((d) => ({ value: d, label: `${d}일마다` }));
 export const KEEP_OPTIONS: OptionChoice<number>[] = KEEP_CHOICES.map((n) => ({ value: n, label: `최근 ${n}개` }));
 
@@ -155,6 +164,14 @@ const OPTIONS: Record<string, OptionDef> = {
     values: () => WEEK_START_OPTIONS,
     get: () => useCommonSettings.getState().weekStart,
     set: (v) => setCommonSetting('weekStart', Number(v) === 1 ? 1 : 0),
+  },
+  linkFirst: {
+    kind: 'choice',
+    title: '연결을 누르면',
+    def: DEFAULT_LINK_FIRST,
+    values: () => LINK_FIRST_OPTIONS,
+    get: () => useCommonSettings.getState().linkFirst,
+    set: (v) => setCommonSetting('linkFirst', LINK_FIRST_VALUES.includes(v as LinkFirst) ? (v as LinkFirst) : DEFAULT_LINK_FIRST),
   },
   memoNavAt: {
     kind: 'choice',

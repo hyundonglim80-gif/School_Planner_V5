@@ -28,6 +28,9 @@ describe('첨부 찾기', () => {
     expect(attachmentKey({ url: 'https://docs.google.com/document/d/DDD/edit' })).toBeNull();
     expect(attachmentKey({ url: 'https://example.com/a.png' })).toBeNull();
     expect(attachmentKey({ name: 'x', driveId: 'E' })).toBeNull(); // url이 없으면 첨부 모양이 아니다
+    // 연결한 것(드라이브에서 고른 원본·웹 주소 - 12-28)은 앱이 올린 파일이 아니다
+    expect(attachmentKey({ url: 'https://drive.google.com/file/d/G1/view', driveId: 'G1', link: 'drive' })).toBeNull();
+    expect(attachmentKey({ url: 'https://drive.google.com/file/d/G2/view', link: 'url' })).toBeNull();
   });
 
   it('메모·일정 attachments · 수업 칸 periods.N.attachments · 이름 없으면 주소에서', () => {

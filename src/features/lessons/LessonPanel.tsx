@@ -170,7 +170,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6 space-y-4" data-scroll-lock>
           <div className="flex flex-wrap gap-2 pb-4 border-b border-slate-100">
             <button type="button" data-lesson-panel-link onClick={() => openLinkAdd({ sid, id })} className={toolClass}>
-              <Glyph e="🔗" /> 링크 추가
+              <Glyph e="🔗" /> 연결
             </button>
             {linkCount > 0 && (
               <button
@@ -179,7 +179,7 @@ export default function LessonPanel({ params, close, raise }: WindowProps<Lesson
                 onClick={() => openLinkViewer({ sid, id })}
                 className={toolClass}
               >
-                <Glyph e="📑" /> 연결된 링크 ({linkCount})
+                <Glyph e="📑" /> 연결된 항목 ({linkCount})
               </button>
             )}
             <button
