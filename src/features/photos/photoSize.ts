@@ -16,6 +16,11 @@ interface PhotoSizePrefs {
 }
 
 export const usePhotoSize = create<PhotoSizePrefs>()(persist((): PhotoSizePrefs => ({ size: null }), { name: 'sp5-photo-size' }));
+/**
+ * 학급 화면 학생 명단 📷 사진의 크기 (12-31 사용자 요청 '학급 메뉴에서 사진을 보는 것도 수업 학생 사진처럼 축소·확대') - 단계·기본은 위와 같다.
+ *   따로 기억한다: PC에서 수업 사진 창은 오른쪽 칸(좁다)이고 학급 화면은 본문 전체라, 한쪽에 알맞은 크기가 다른 쪽에는 너무 작거나 크다.
+ */
+export const useClassPhotoSize = create<PhotoSizePrefs>()(persist((): PhotoSizePrefs => ({ size: null }), { name: 'sp5-class-photo-size' }));
 
 /** 지금 폭 - 고른 것이 단계에 없으면 가장 가까운 단계 */
 export function photoSizeOf(chosen: number | null, phone: boolean): number {

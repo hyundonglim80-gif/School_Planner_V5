@@ -261,6 +261,24 @@ try {
   await page.locator(sel('class-view', 'photo')).click();
   r.check(await waitFor(page.locator('[data-class-photo-grid] [data-photo] img').nth(2), 8000), '📷 사진 = 사진 카드 셋');
   r.check((await page.locator('[data-class-photo-count]').getAttribute('data-class-photo-count')) === '3', '사진 3/3명');
+  // − / + 사진 크기 (12-31 사용자 '수업 학생 사진처럼' - 수업 📷 창과 같은 단계, 이 기기에 따로 sp5-class-photo-size)
+  const hubTileW = () => page.locator(sel('class-photo-card')).first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const hubCols = () => page.locator('[data-class-photo-grid]').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const hubSize = () => page.locator('[data-class-photo-size]').getAttribute('data-class-photo-size');
+  r.check((await hubSize()) === '120', `PC 기본 사진 크기 120 (${await hubSize()})`);
+  const hw0 = await hubTileW();
+  const hc0 = await hubCols();
+  await page.locator('[data-class-photo-smaller]').click();
+  await page.locator('[data-class-photo-smaller]').click();
+  r.check(await waitFor(async () => (await hubTileW()) < hw0 && (await hubCols()) > hc0, 3000), `− − = 사진 작게 (${hc0}열 ${hw0}px → ${await hubCols()}열 ${await hubTileW()}px)`);
+  r.check((await page.evaluate(() => localStorage.getItem('sp5-class-photo-size') ?? '')).includes('76'), '고른 크기는 이 기기에 남는다 (sp5-class-photo-size)');
+  r.check(!(await page.evaluate(() => localStorage.getItem('sp5-photo-size') ?? '')).includes('76'), '수업 📷 창 크기와는 따로');
+  r.check(await page.locator('[data-class-photo-grid] [data-photo] img').nth(2).isVisible(), '작게 해도 사진 카드 셋');
+  for (let i = 0; i < 6; i++) if (await page.locator('[data-class-photo-smaller]').isEnabled()) await page.locator('[data-class-photo-smaller]').click();
+  r.check((await hubSize()) === '48' && !(await page.locator('[data-class-photo-smaller]').isEnabled()), '가장 작으면 − 꺼짐 (48)');
+  await page.locator('[data-class-photo-larger]').click();
+  r.check(await waitFor(async () => (await hubSize()) === '60', 3000), '+ = 한 단계 크게 (60)');
+  await page.evaluate(() => localStorage.removeItem('sp5-class-photo-size'));
 
   r.section('@이름 학생 태그');
   await page.goto(page.url().split('#')[0] + `#/day/${DAY}`);

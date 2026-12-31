@@ -14,10 +14,9 @@ import { useClasses, useHubClassId } from '../class/classes';
 import { PhotoStateLine } from './PhotoParts';
 import StudentPhoto from './StudentPhoto';
 import { usePhotoTools } from './usePhotoTools';
-import { PHOTO_SIZES, photoSizeOf, stepPhotoSize, usePhotoSize } from './photoSize';
+import { photoSizeOf, usePhotoSize } from './photoSize';
+import PhotoSizeButtons from './PhotoSizeButtons';
 import { useIsMobile } from '../../ui/useIsMobile';
-import { Glyph } from '../../ui/Icon';
-import { BTN_SUB } from '../../ui/buttons';
 import type { ClassPhotosParams } from './open';
 
 const select = 'px-2 py-1.5 border border-slate-200 rounded-lg font-bold text-xs bg-white pointer-coarse:min-h-[24px]';
@@ -90,31 +89,7 @@ export default function ClassPhotosWindow({ params, close, raise }: WindowProps<
               {query.trim() ? `${shown.length}/${students.length}명` : `${students.length}명`}
               {photos.status === 'ready' && students.length > 0 && ` · 사진 ${withPhoto}/${students.length}`}
             </span>
-            <span className="flex items-center gap-1 shrink-0" data-class-photos-size={size}>
-              <button
-                type="button"
-                data-class-photos-smaller
-                disabled={size === PHOTO_SIZES[0]}
-                onClick={() => usePhotoSize.setState({ size: stepPhotoSize(size, -1) })}
-                title="사진 작게 (이 기기에 기억)"
-                aria-label="사진 작게"
-                className={`tap-area w-7 h-7 rounded-lg font-black text-sm leading-none cursor-pointer disabled:opacity-30 ${BTN_SUB}`}
-              >
-                −
-              </button>
-              <Glyph e="📷" />
-              <button
-                type="button"
-                data-class-photos-larger
-                disabled={size === PHOTO_SIZES[PHOTO_SIZES.length - 1]}
-                onClick={() => usePhotoSize.setState({ size: stepPhotoSize(size, 1) })}
-                title="사진 크게 (이 기기에 기억)"
-                aria-label="사진 크게"
-                className={`tap-area w-7 h-7 rounded-lg font-black text-sm leading-none cursor-pointer disabled:opacity-30 ${BTN_SUB}`}
-              >
-                +
-              </button>
-            </span>
+            <PhotoSizeButtons name="class-photos" size={size} onChange={(next) => usePhotoSize.setState({ size: next })} />
           </div>
           <PhotoStateLine panel={panel} count={students.length} />
           {students.length === 0 ? (

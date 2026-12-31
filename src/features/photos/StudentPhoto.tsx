@@ -31,6 +31,11 @@ interface StudentPhotoProps {
    * 주지 않으면 그 단추가 없다. 칸의 나머지를 누르면 예전처럼 기기에서 고른다.
    */
   onPickDrive?: () => void;
+  /**
+   * 작은 카드(학급 화면 사진을 − 로 줄였을 때 - 12-31): 빈 칸의 '사진 올리기' 글을 빼고 '☁️ 드라이브에서'는 그림만 구석에.
+   * 60px 칸에 글을 그대로 두면 칸 밖으로 넘친다. 누르는 일은 그대로(이름은 title·aria-label).
+   */
+  compact?: boolean;
   className?: string;
 }
 
@@ -64,6 +69,7 @@ export default function StudentPhoto({
   loose = false,
   onOpen,
   onPickDrive,
+  compact = false,
   className = '',
 }: StudentPhotoProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -156,8 +162,8 @@ export default function StudentPhoto({
         <span className="text-2xs font-bold text-blue-600">올리는 중</span>
       ) : (
         <>
-          <CameraIcon size={isCircle ? Math.round(size * 0.42) : 22} />
-          {!isCircle && canUpload && <span className="text-2xs font-bold">사진 올리기</span>}
+          <CameraIcon size={isCircle ? Math.round(size * 0.42) : compact ? 16 : 22} />
+          {!isCircle && canUpload && !compact && <span className="text-2xs font-bold">사진 올리기</span>}
         </>
       )}
     </div>
@@ -187,9 +193,13 @@ export default function StudentPhoto({
               onPickDrive();
             }}
             title={`구글 드라이브에 있는 ${name} 사진을 고릅니다`}
-            className="absolute bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-2xs font-bold text-slate-600 hover:text-blue-600 hover:border-blue-300 shadow-xs cursor-pointer"
+            aria-label={compact ? `${name} 사진 드라이브에서 고르기` : undefined}
+            className={`absolute whitespace-nowrap rounded-lg bg-white border border-slate-200 text-2xs font-bold text-slate-600 hover:text-blue-600 hover:border-blue-300 shadow-xs cursor-pointer ${
+              compact ? 'tap-area-abs bottom-0.5 right-0.5 px-0.5 leading-none' : 'bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5'
+            }`}
           >
-            <Glyph e="☁" /> 드라이브에서
+            <Glyph e="☁" />
+            {!compact && ' 드라이브에서'}
           </button>
         )}
         {hidden}
