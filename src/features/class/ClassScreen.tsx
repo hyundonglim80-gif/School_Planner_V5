@@ -1,6 +1,7 @@
 // 학급 화면 (V4 features/class/ClassScreen.tsx) = 🏫 학급 도구 | 🧑‍🤝‍🧑 명렬표 (관리 · 검색 · 암기) - MENU 3-3.
 //   학급 도구: 학급을 고르면(이 기기에 남는다 - 도구가 그 학급으로 연다) 도구 카드(CLASS_TOOLS)·학생 명단. 이름을 누르면 그 학생의 누가기록.
 //   학생 명단은 '이름 / 📷 사진'으로 본다(명렬표 관리의 사진 보기와 같은 것, 켜 둔 것은 이 기기 sp5-class-photos). 사진을 누르면 크게(아래 '사진 바꾸기').
+//   사진 보기는 − / + 로 사진 크기(12-31 사용자 '수업 학생 사진처럼 한 페이지에' - 수업 📷 창과 같은 단계·기본, 이 기기에 따로 sp5-class-photo-size).
 //   교과 모드: 올해 반을 학년별 줄의 반 색 칩으로 고른다. 교과 + 담임은 담임반에서만 담임 도구.
 //   📋 오늘 출결 = 출석부 카드 안 글(P59-3 - 따로 있던 한 줄을 합쳤다 · 적힌 학생만, 누르면 출석부) · 명렬표는 위 탭(카드 없음). 도구는 그 기능을 옮기는 세션이 창을 등록하면 열린다(그 전에는 🚧 안내).
 import { useMemo, useState } from 'react';
@@ -20,7 +21,10 @@ import { useMirrorStatus } from '../../data/select';
 import { currentSpaceId, usePersonalSpaceId } from '../../data/session';
 import { useClassColorOf, useTeaching } from '../lessons/teaching';
 import StudentPhoto from '../photos/StudentPhoto';
+import PhotoSizeButtons from '../photos/PhotoSizeButtons';
+import { photoSizeOf, useClassPhotoSize } from '../photos/photoSize';
 import { readOn, usePhotoTools, writeOn } from '../photos/usePhotoTools';
+import { useIsMobile } from '../../ui/useIsMobile';
 import { rememberHubClass, useClasses, useHubClassId, type ClassItem } from './classes';
 import RosterView from './RosterView';
 import { CLASS_TOOLS, type ClassTool } from './tools';
@@ -62,6 +66,11 @@ function ClassHub() {
   const [showPhotos, setShowPhotos] = useState(() => readOn(PHOTOS_KEY));
   const panel = usePhotoTools(cls, students, showPhotos);
   const photos = panel.photos;
+  // 사진 크기 (12-31 - 수업 📷 학생 사진 창과 같게: 휴대폰은 작게 시작해 한 반이 한 화면에, − / + 로 이 기기에 기억)
+  const phone = useIsMobile();
+  const chosenSize = useClassPhotoSize((s) => s.size);
+  const photoSize = photoSizeOf(chosenSize, phone);
+  const small = photoSize < 80;
   const setPhotoMode = (next: boolean) => {
     if (next === showPhotos) return;
     writeOn(PHOTOS_KEY, next);
@@ -215,7 +224,12 @@ function ClassHub() {
               사진 {students.length - photos.missing.length}/{students.length}명
             </span>
           )}
-          <div className="ml-auto flex gap-1 bg-slate-100 rounded-lg p-1" role="group" aria-label="명단 보기">
+          {showPhotos && students.length > 0 && (
+            <span className="ml-auto">
+              <PhotoSizeButtons name="class-photo" size={photoSize} onChange={(next) => useClassPhotoSize.setState({ size: next })} />
+            </span>
+          )}
+          <div className={`${showPhotos && students.length > 0 ? '' : 'ml-auto '}flex gap-1 bg-slate-100 rounded-lg p-1`} role="group" aria-label="명단 보기">
             {([false, true] as const).map((on) => (
               <button
                 key={String(on)}
@@ -258,8 +272,8 @@ function ClassHub() {
         {students.length === 0 ? (
           <p className="text-sm text-slate-500">이 학급에 학생이 없습니다. 위의 <Glyph e="🧑‍🤝‍🧑" /> 명렬표에서 더합니다.</p>
         ) : showPhotos ? (
-          /* 명렬표 관리의 타일 보기와 같은 카드 - 휴대폰 세 칸(한 칸이 너무 좁으면 얼굴·이름을 못 읽는다) */
-          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-2" data-class-photo-grid>
+          /* 명렬표 관리의 타일 보기와 같은 카드 - 칸 폭 = 고른 크기 이상, 칸 폭에 드는 만큼 열 (12-31 - 수업 📷 창과 같다. 전에는 휴대폰 세 칸이라 한 반이 몇 화면이었다) */
+          <div className={`grid ${small ? 'gap-1.5' : 'gap-2'}`} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${photoSize}px, 1fr))` }} data-class-photo-grid>
             {students.map((s) => {
               const photo = photos.photos.get(s.num);
               return (
@@ -274,16 +288,18 @@ function ClassHub() {
                     loose={photo?.exact === false}
                     onOpen={photo?.url ? () => panel.openViewer(s, photo.url) : undefined}
                     onPickDrive={() => void panel.pickDrive(s)}
+                    compact={small}
+                    className={small ? 'aspect-square!' : ''}
                   />
                   <button
                     type="button"
                     data-class-student={s.num}
                     onClick={() => cls && openStudentRecord({ classId: classIdOf(cls), sid: s.sid })}
-                    title="이 학생의 누가기록"
-                    className="w-full flex items-center gap-1 px-1.5 py-1.5 sm:gap-1.5 sm:px-2 hover:bg-primary/5 text-left min-w-0 cursor-pointer"
+                    title={`${s.name || '이름 없음'} - 이 학생의 누가기록`}
+                    className={`w-full flex items-center gap-1 hover:bg-primary/5 text-left min-w-0 cursor-pointer ${small ? 'px-1 py-0.5' : 'px-1.5 py-1.5 sm:gap-1.5 sm:px-2'}`}
                   >
-                    <span className="bg-blue-50 text-primary rounded text-2xs font-extrabold px-1 sm:px-1.5 py-0.5 shrink-0">{s.num}</span>
-                    <span className="text-xs font-extrabold text-slate-800 truncate">{s.name || '이름 없음'}</span>
+                    <span className={`bg-blue-50 text-primary rounded text-2xs font-extrabold shrink-0 ${small ? 'px-0.5' : 'px-1 sm:px-1.5 py-0.5'}`}>{s.num}</span>
+                    <span className={`font-extrabold text-slate-800 truncate ${small ? 'text-2xs' : 'text-xs'}`}>{s.name || '이름 없음'}</span>
                   </button>
                 </div>
               );
